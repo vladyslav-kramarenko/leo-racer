@@ -22,9 +22,11 @@ export default defineConfig(({ command, isPreview }) => {
       __LEO_AI_ENABLED__: JSON.stringify(aiDev),
       __APP_VERSION__: JSON.stringify(process.env.npm_package_version ?? '0.0.0'),
     },
+    environments: {
+      client: { build: { rollupOptions: { input: { game: 'index.html', parents: 'for-parents/index.html' } } } },
+    },
     build: {
       chunkSizeWarningLimit: 1200,
-      rollupOptions: { input: { game: 'index.html', parents: 'for-parents/index.html' } },
     },
   };
 });

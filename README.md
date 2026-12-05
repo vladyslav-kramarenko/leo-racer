@@ -159,6 +159,10 @@ Connect the repository to a Worker named `leo-racer` in Cloudflare Workers & Pag
 
 Connect `dev-leo-racer` to the same repository with production branch `dev`, build command `npm run build`, deploy command `npx wrangler deploy`, and build variable `CLOUDFLARE_ENV=dev`. Set this in Workers Builds, not runtime variables. The `dev` environment in `wrangler.jsonc` targets `dev.leo-racer.kramarenko.info` with workers.dev and preview URLs disabled. Leave `CLOUDFLARE_ENV` unset on the production Worker. Neither public environment uses AI or D1. The production HTML is indexable; the DEV and local development HTML retain `noindex, nofollow`. Both use the production canonical URL and social preview metadata.
 
+## Adult feedback
+
+The parent guide includes an optional spam-protected feedback form. It is disabled until Cloudflare Turnstile and a verified email binding are configured. See [docs/feedback-setup.md](docs/feedback-setup.md). No tracking, drawings or child-identifying fields are added.
+
 ## Testing with families
 
 See [docs/family-testing.md](docs/family-testing.md) for what to observe and how to share diagnostics without personal data.
