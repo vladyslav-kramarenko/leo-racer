@@ -245,6 +245,9 @@ export class ParentMenu {
         ),
         copyStatus,
       ),
+      h('section', {}, h('h3', {}, 'Feedback'),
+        h('p', { class: 'hint' }, 'Adults only. Share a suggestion or report a problem.'),
+        h('a', { class: 'link-button', href: '/for-parents/#feedback', target: '_blank', rel: 'noopener noreferrer' }, 'Send parent feedback')),
       h('section', {}, h('h3', {}, 'Privacy'), h('p', { class: 'privacy' }, PRIVACY_NOTE)),
       h('p', { class: 'hint' }, `Leo Racer ${__APP_VERSION__} · Hold ESC for 2 seconds to open this menu.`),
     );
