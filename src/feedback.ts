@@ -1,10 +1,12 @@
+export {};
+
 type Turnstile = {
   render(container: string, options: { sitekey: string; action: string; callback: (token: string) => void; 'expired-callback': () => void; 'error-callback': () => void; theme: string; size: string }): string;
   reset(id: string): void;
 };
 
 const form = document.querySelector<HTMLFormElement>('#feedback-form')!;
-const status = document.querySelector<HTMLElement>('#feedback-status')!;
+const statusElement = document.querySelector<HTMLElement>('#feedback-status')!;
 const submit = form.querySelector<HTMLButtonElement>('button[type=submit]')!;
 const adult = form.elements.namedItem('adult') as HTMLInputElement;
 let token = '';
@@ -16,7 +18,7 @@ let sitekey = '';
 
 function update(): void { submit.disabled = !adult.checked || !token || sending; }
 function reset(): void { token = ''; if (widgetId !== undefined) api?.reset(widgetId); update(); }
-function message(text: string): void { status.textContent = text; }
+function message(text: string): void { statusElement.textContent = text; }
 async function loadChallenge(): Promise<void> {
   if (api || loading || !adult.checked) return;
   loading = true;
@@ -33,7 +35,7 @@ async function loadChallenge(): Promise<void> {
     api = (window as unknown as { turnstile: Turnstile }).turnstile;
     widgetId = api.render('#feedback-challenge', {
       sitekey, action: 'parent_feedback', theme: 'auto', size: 'flexible',
-      callback: (value) => { token = value; message('Ready to send your feedback.'); update(); },
+      callback: (value) => { token = adult.checked ? value : ''; if (adult.checked) message('Ready to send your feedback.'); update(); },
       'expired-callback': () => { token = ''; update(); message('Verification expired. Please verify again.'); },
       'error-callback': () => { token = ''; update(); message('Verification unavailable. Please reload the page and try again.'); },
     });
@@ -49,7 +51,7 @@ form.addEventListener('submit', async (event) => {
   try {
     const response = await fetch('/api/v1/feedback', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ adult: true, category: fields.get('category'), device: fields.get('device'), controls: fields.get('controls'), message: fields.get('message'), website: fields.get('website'), token }),
+      body: JSON.stringify({ adult: true, message: fields.get('message'), website: fields.get('website'), token }),
       cache: 'no-store', credentials: 'same-origin',
     });
     if (response.ok) { form.reset(); message('Thank you! Your feedback was accepted for delivery.'); }

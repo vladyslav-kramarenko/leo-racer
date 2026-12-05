@@ -1,6 +1,6 @@
 # Parent feedback setup (DEV first)
 
-The public game has no analytics. Only the adult-facing form at /for-parents/#feedback loads Turnstile after adult confirmation. Feedback has no accounts, attachments, child age or contact fields. The optional free text must not contain personal information. Messages are emailed to contact@kramarenko.info with a fixed subject prefix. No database is required. IP is used transiently for Cloudflare rate limiting (3 attempts per 60 seconds per IP per location); it is not included in the message. No message body is logged by this code.
+The public game has no analytics. Only the adult-facing form at /for-parents/#feedback loads Turnstile after adult confirmation. Feedback has no accounts, attachments, child age or contact fields. The only visible inputs are adult confirmation and a required feedback message (3–1500 characters). The free text must not contain personal information. Messages are emailed to contact@kramarenko.info with the fixed subject [Leo Racer Feedback]. No database is required. IP is used transiently for Cloudflare rate limiting (3 attempts per 60 seconds per IP per location); it is not included in the message. No message body is logged by this code.
 
 The form is intentionally disabled until all required bindings are configured. Do not use public test keys on production.
 

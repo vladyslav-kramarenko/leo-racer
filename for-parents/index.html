@@ -62,23 +62,14 @@
     <h3>Which devices work?</h3><p>Current desktop and tablet browsers such as Chrome, Edge, Firefox or Safari with WebGL support. Older devices or some configurations may not run the 3D scene smoothly. Motion and controller support vary.</p>
     <section id="feedback">
       <h2>Help improve Leo Racer</h2>
-      <p>Parents and guardians aged 18 or older can share feedback about the game. No account is needed. Please do not include names, contact details, photos or any information identifying a child.</p>
+      <p>Share an idea or report a problem. No account needed.</p>
       <form id="feedback-form" hidden>
-        <label class="adult-check"><input type="checkbox" name="adult" required /> I am 18 or older and am providing feedback as an adult.</label>
-        <label>What would you like to tell us?
-          <select name="category" required><option value="">Choose a topic</option><option value="experience">Play experience</option><option value="bug">Bug or technical issue</option><option value="wheel">Steering wheel or controls</option><option value="idea">Feature suggestion</option><option value="other">Other</option></select>
-        </label>
-        <label>Device (optional)
-          <select name="device"><option value="">Prefer not to say</option><option value="desktop">Desktop / laptop</option><option value="tablet">Tablet</option><option value="phone">Phone</option><option value="other">Other</option></select>
-        </label>
-        <label>Controls (optional)
-          <select name="controls"><option value="">Prefer not to say</option><option value="keyboard">Keyboard</option><option value="wheel">Steering wheel / pedals</option><option value="tilt">Tablet tilt</option><option value="gamepad">Gamepad</option><option value="touch">Touch</option><option value="other">Other</option></select>
-        </label>
-        <label>Your feedback (10–1500 characters)
-          <textarea name="message" required minlength="10" maxlength="1500" rows="5" placeholder="What worked well? What could be improved?"></textarea>
+        <label class="adult-check"><input type="checkbox" name="adult" required /> I’m a parent or guardian aged 18+.</label>
+        <label>Your feedback
+          <textarea name="message" required minlength="3" maxlength="1500" rows="5" placeholder="What worked well? What could be improved?"></textarea>
         </label>
         <div hidden aria-hidden="true"><label>Leave blank <input name="website" tabindex="-1" autocomplete="off" /></label></div>
-        <p class="note">Your message will be emailed privately to the developer. Cloudflare Turnstile checks for spam; see its <a href="https://www.cloudflare.com/privacypolicy/" rel="noopener noreferrer">privacy policy</a>. Do not include personal data. No drawings or diagnostics are attached.</p>
+        <p class="note">Feedback is emailed privately to the developer. Cloudflare Turnstile checks for spam; see its <a href="https://www.cloudflare.com/privacypolicy/" rel="noopener noreferrer">privacy policy</a>. Please do not include names, contact details or other personal information.</p>
         <div id="feedback-challenge"></div>
         <button class="play" type="submit" disabled>Send feedback</button>
       </form>

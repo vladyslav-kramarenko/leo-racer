@@ -8,9 +8,6 @@ export interface FeedbackEnv {
 }
 const RECIPIENT = 'contact@kramarenko.info';
 const HOSTS = new Set(['leo-racer.kramarenko.info', 'dev.leo-racer.kramarenko.info']);
-const CATEGORIES = ['experience', 'bug', 'wheel', 'idea', 'other'];
-const DEVICES = ['', 'desktop', 'tablet', 'phone', 'other'];
-const CONTROLS = ['', 'keyboard', 'wheel', 'tilt', 'gamepad', 'touch', 'other'];
 const MAX_BYTES = 8192;
 function reply(status: number, data: object): Response {
   return Response.json(data, { status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
@@ -51,10 +48,9 @@ export async function handleFeedback(request: Request, env: FeedbackEnv): Promis
     if (!(await env.FEEDBACK_LIMIT!.limit({ key: ip })).success) return reply(429, { error: 'rate limited' });
     let data: Record<string, unknown>;
     try { data = await boundedJson(request); } catch { return reply(400, { error: 'invalid request' }); }
-    const { adult, category, device, controls, message, website, token } = data;
-    if (adult !== true || website !== '' || typeof category !== 'string' || !CATEGORIES.includes(category) ||
-        typeof device !== 'string' || !DEVICES.includes(device) || typeof controls !== 'string' || !CONTROLS.includes(controls) ||
-        typeof message !== 'string' || message.trim().length < 10 || message.length > 1500 ||
+    const { adult, message, website, token } = data;
+    if (adult !== true || website !== '' ||
+        typeof message !== 'string' || message.trim().length < 3 || message.length > 1500 ||
         typeof token !== 'string' || !token || token.length > 2048) return reply(400, { error: 'invalid request' });
     const verify = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
       method: 'POST', body: new URLSearchParams({ secret: env.FEEDBACK_SECRET_KEY!, response: token }),
@@ -64,8 +60,8 @@ export async function handleFeedback(request: Request, env: FeedbackEnv): Promis
     if (result.success !== true || result.hostname !== url.hostname || result.action !== 'parent_feedback') return reply(403, { error: 'verification failed' });
     await env.FEEDBACK_EMAIL!.send({
       to: RECIPIENT, from: env.FEEDBACK_FROM!,
-      subject: '[Leo Racer Feedback] ' + category,
-      text: ['Source: ' + url.hostname, 'Topic: ' + category, 'Device: ' + (device || 'not specified'), 'Controls: ' + (controls || 'not specified'), '', message.trim()].join('\n'),
+      subject: '[Leo Racer Feedback]',
+      text: ['Source: ' + url.hostname, '', message.trim()].join('\n'),
     });
     return reply(200, { ok: true });
   } catch { return reply(503, { error: 'temporarily unavailable' }); }
