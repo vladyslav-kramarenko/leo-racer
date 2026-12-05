@@ -841,3 +841,23 @@ body {
   .gear-indicator { animation: none; }
 }
 
+
+/* Readable product information before WebGL loads and on the welcome screen. */
+.site-intro {
+  box-sizing: border-box;
+  width: min(100%, 680px);
+  margin: 12px auto;
+  padding: 8px 14px;
+  color: #193851;
+  background: rgba(255, 255, 255, 0.92);
+  border-radius: 12px;
+  font: 500 14px/1.45 system-ui, sans-serif;
+  text-align: center;
+  flex-shrink: 0;
+  user-select: text;
+}
+.site-intro p { margin: 0 0 4px; }
+.site-intro a { color: #174e7d; text-decoration: underline; }
+.site-intro a:focus-visible { outline: 2px solid #174e7d; outline-offset: 3px; }
+.fatal + .site-intro { position: relative; z-index: 1; }
+.start-screen .site-intro { margin: 0 auto; }

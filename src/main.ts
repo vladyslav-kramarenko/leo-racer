@@ -28,6 +28,7 @@ function showFatal(root: HTMLElement, message: string): void {
 
 async function main(): Promise<void> {
   const root = document.getElementById('app')!;
+  const intro = document.getElementById('leo-intro');
   const params = new URLSearchParams(location.search);
   let settings = loadSettings();
   const preset = getPreset(settings.worldId);
@@ -50,8 +51,10 @@ async function main(): Promise<void> {
   } catch (err) {
     console.error(err);
     showFatal(root, 'Leo Racer needs WebGL. Please try an up-to-date Chrome, Edge or Firefox.');
+    if (intro) root.append(intro);
     return;
   }
+  intro?.remove();
   game.setCalibration(settings.calibration);
   game.input.setDefaultHorn(settings.defaultHorn);
   game.input.tilt.setInverted(settings.tiltInvert);
@@ -235,6 +238,10 @@ async function main(): Promise<void> {
       start.hide();
     }, { worlds: listPresets(), currentId: preset.id, onSelect: selectWorld }, () => audio.mascotRoar());
     start.mount(root);
+    if (intro) {
+      intro.querySelector('h1')?.remove(); // The existing game logo is the welcome screen H1.
+      start.el.append(intro);
+    }
   }
 
   if (import.meta.env.DEV) {
