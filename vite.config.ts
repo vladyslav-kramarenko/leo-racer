@@ -24,6 +24,7 @@ export default defineConfig(({ command, isPreview }) => {
     },
     build: {
       chunkSizeWarningLimit: 1200,
+      rollupOptions: { input: { game: 'index.html', parents: 'for-parents/index.html' } },
     },
   };
 });
