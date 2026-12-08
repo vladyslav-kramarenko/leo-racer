@@ -30,6 +30,10 @@ export interface TrafficVehicle {
   /** Signed speed along the road (negative = oncoming). */
   speed: number;
   halfWidth: number;
+  halfLength: number;
+  speedScale: number;
+  contactSide: number;
+  contactActive: boolean;
   age: number;
   /** Comes from behind and passes the bus. */
   overtaking: boolean;
