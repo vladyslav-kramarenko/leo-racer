@@ -203,11 +203,11 @@ describe('sports car and police', () => {
     const pool = (traffic as unknown as { pool: import('../../src/traffic/TrafficVehicle').TrafficVehicle[] }).pool;
     traffic.update(0, 2, { s: 0, d: 0 });
     const first = pool.find(v => v.active)!;
-    Object.assign(first, { s: -35, d: -1.8, laneD: -1.8, speed: 12 });
+    Object.assign(first, { s: -35, d: 1.8, laneD: 1.8, speed: 12 });
     const second = pool.find(v => !v.active)!;
-    Object.assign(second, { active: true, s: 35, d: 1.8, laneD: 1.8, speed: -8, halfLength: 2.5 });
+    Object.assign(second, { active: true, s: 35, d: -1.8, laneD: -1.8, speed: -8, halfLength: 2.5 });
     const third = pool.find(v => !v.active)!;
-    Object.assign(third, { active: true, s: -55, d: -1.8, laneD: -1.8, speed: 12, halfLength: 2.5 });
+    Object.assign(third, { active: true, s: -55, d: 1.8, laneD: 1.8, speed: 12, halfLength: 2.5 });
     for (let i = 0; i < 100; i++) traffic.update(0.1, 2+i*0.1, { s: 0, d: 0, speed: 0, stopArmActive: true });
     expect(first.s).toBeLessThan(-9);
     expect(second.s).toBeGreaterThan(9);
@@ -215,7 +215,7 @@ describe('sports car and police', () => {
     expect(second.speedScale).toBeCloseTo(0);
     expect(third.s).toBeLessThan(first.s - 5);
     const before = first.s;
-    for (let i = 0; i < 20; i++) traffic.update(0.1, 12+i*0.1, { s: 0, d: 0, speed: 0, stopArmActive: false });
+    for (let i = 0; i < 20; i++) traffic.update(0.1, 12+i*0.1, { s: (i+1)*0.8, d: 0, speed: 8, stopArmActive: false });
     expect(first.s).toBeGreaterThan(before);
   });
 });
