@@ -25,6 +25,7 @@ export const nature: WorldPreset = {
       { kind: 'bush', weight: 3, minDistance: 1.2, maxDistance: 20, scale: [0.7, 1.2], maxPerChunk: 4 },
       { kind: 'flowers', weight: 3, minDistance: 0.8, maxDistance: 3.5, scale: [0.9, 1.4], maxPerChunk: 4 },
       { kind: 'log', weight: 1, minDistance: 2, maxDistance: 7, scale: [0.8, 1.2], maxPerChunk: 2 },
+      { kind: 'alpineWaterfall', weight: 1, minDistance: 13, maxDistance: 16, scale: [1.2, 1.2], maxPerChunk: 1, facing: 'road', side: 'right', every: { chunks: 12, offset: 5 } },
       { kind: 'viewpoint', weight: 1, minDistance: 0.8, maxDistance: 1.1, scale: [1.2, 1.2], maxPerChunk: 1, facing: 'traffic', side: 'left', every: { chunks: 8, offset: 4 } },
       { kind: 'elk', weight: 1.1, minDistance: 3, maxDistance: 13, scale: [1, 1.2], maxPerChunk: 3, facing: 'road' },
       { kind: 'moose', weight: 0.45, minDistance: 5, maxDistance: 15, scale: [1, 1.1], maxPerChunk: 1, facing: 'road' },
