@@ -8,7 +8,7 @@ export const nature: WorldPreset = {
   alpineScenery: true,
   sky: {
     top: '#3e91d1', horizon: '#e0eef3', fogColor: '#c8dfe8', fogNear: 100, fogFar: 280,
-    sunColor: '#fff1d5', sunIntensity: 2.25, hemiSky: '#d8eaff', hemiGround: '#526a46', hemiIntensity: 1.15,
+    sunColor: '#fff0d5', sunIntensity: 2.0, hemiSky: '#cfe7ff', hemiGround: '#536e4d', hemiIntensity: 1.35,
     hills: { colors: ['#627476', '#72888b', '#566c70', '#899895'], height: [27, 52], width: [24, 42], snowCap: '#faf9f4', alpineRelief: true },
   },
   terrain: { base: '#688f50', speckles: ['#567741', '#96b16a', '#456740'], patches: ['#b0bd7e', '#4b7545', '#88a05c'] },
@@ -39,6 +39,6 @@ export const nature: WorldPreset = {
   // An early shower introduces the weather; later showers are uncommon.
   weather: { firstRainSec: 15, clearIntervalSec: [60, 120], rainDurationSec: [10, 14],
     rainbowDurationSec: 16, rainbowChance: 0.5, firstRainbow: true, drops: 240 },
-  traffic: { enabled: true, contactShadows: true, vehicles: ['alpineSuv', 'alpineSuv', 'pickup', 'camper', 'canoeVan', 'parkShuttle', 'car'] },
+  traffic: { enabled: true, contactShadows: true, polishedMaterials: true, vehicles: ['alpineSuv', 'alpineSuv', 'pickup', 'camper', 'canoeVan', 'parkShuttle', 'car'] },
   audio: { engineBaseHz: 50, ambience: { noiseLevel: 0.035, noiseCutoff: 550, events: ['chirp'], eventInterval: [3, 7] } },
 };
