@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CONFIG } from '../game/config';
+import { railwayPropClear } from './railClearance';
 import { snowmanFragments } from './winterProps';
 import { snowballPose, SNOWMAN_FALL_SECONDS } from './snowmanContact';
 import { conePose, touchesCone, CONE_FALL_SECONDS, type ConeState, type ConeBus } from './coneContact';
@@ -80,6 +81,7 @@ export class ObjectSpawner {
     private readonly groundHeight?: (s: number, d: number) => number,
     detailedFoliage = false,
     farmShadows = false,
+    private readonly railwayOffset?: number,
   ) {
     this.shoulderProp = preset.shoulderProp ?? 'cone';
     const shadowMaterial = this.placementAllowed || farmShadows ? contactShadowMaterial() : null;
@@ -205,7 +207,9 @@ export class ObjectSpawner {
       const side = pickSide(spec, rng);
       const s = s0 + L * (0.4 + rng() * 0.2);
       const d = spec.roadCentered ? 0 : side * (EDGE + randRange(rng, spec.minDistance, spec.maxDistance));
+      const before = used.get(spec.kind) ?? 0;
       this.place(slot, used, spec.kind, s, d, randRange(rng, spec.scale[0], spec.scale[1]), this.yawFor(spec.facing, s, side, rng), rng);
+      if ((used.get(spec.kind) ?? 0) === before) continue;
       const pool = this.pools.get(spec.kind);
       if (pool?.exclusion) {
         const idx = slot * pool.perSlot + (used.get(spec.kind) ?? 1) - 1;
@@ -617,6 +621,11 @@ export class ObjectSpawner {
     if (!pool) return;
     const n = used.get(kind) ?? 0;
     if (n >= pool.perSlot) return;
+    if (this.railwayOffset !== undefined) {
+      if (!pool.mesh.geometry.boundingBox) pool.mesh.geometry.computeBoundingBox();
+      const bounds = pool.mesh.geometry.boundingBox;
+      if (bounds && !railwayPropClear(this.road, this.railwayOffset, s, d, scale, yaw, bounds)) return;
+    }
     used.set(kind, n + 1);
     const idx = slot * pool.perSlot + n;
     const p = this.road.point(s, d);
