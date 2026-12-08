@@ -1,17 +1,28 @@
 import * as THREE from 'three';
 import { CONFIG } from './config';
-import { selectGraphicsMode } from './graphicsMode';
+import { selectGraphicsMode, type GraphicsMode } from './graphicsMode';
+import { UnlitCompatibility } from './UnlitCompatibility';
 
 /** Owns the renderer, scene and camera; handles resize and pixel-ratio capping. */
 export class SceneManager {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
   readonly camera: THREE.PerspectiveCamera;
-  readonly graphicsMode = selectGraphicsMode(window.location.search, navigator.userAgent);
-  private readonly pixelRatioCap = this.graphicsMode === 'low' ? 1 : CONFIG.renderer.maxPixelRatio;
+  readonly graphicsMode: GraphicsMode;
+  private readonly pixelRatioCap: number;
+  private readonly compatibility: UnlitCompatibility | null;
 
   constructor(private readonly container: HTMLElement, alpineLighting = false) {
-    this.renderer = new THREE.WebGLRenderer({ antialias: this.graphicsMode !== 'low', powerPreference: 'high-performance' });
+    const search = window.location.search;
+    const ua = navigator.userAgent;
+    const initialMode = selectGraphicsMode(search, ua);
+    this.renderer = new THREE.WebGLRenderer({ antialias: initialMode !== 'low', powerPreference: 'high-performance' });
+    const gl = this.renderer.getContext();
+    const debug = gl.getExtension('WEBGL_debug_renderer_info');
+    const gpu = String(gl.getParameter(debug?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER));
+    this.graphicsMode = selectGraphicsMode(search, ua, gpu);
+    this.pixelRatioCap = this.graphicsMode === 'low' ? 1 : CONFIG.renderer.maxPixelRatio;
+    this.compatibility = this.graphicsMode === 'low' ? new UnlitCompatibility() : null;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.pixelRatioCap));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = alpineLighting && this.graphicsMode === 'high';
@@ -26,6 +37,7 @@ export class SceneManager {
   }
 
   render(): void {
+    this.compatibility?.apply(this.scene);
     this.renderer.render(this.scene, this.camera);
   }
 
