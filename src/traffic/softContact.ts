@@ -24,6 +24,9 @@ export interface ContactBus {
   previousYaw?: number;
   /** Optional longitudinal stop line for this traffic vehicle. */
   stopAt?: number;
+  /** Traffic planner may choose a safe lane and speed. */
+  targetD?: number;
+  speedLimit?: number;
 }
 export interface TrafficStep {
   lateralSpeed: number;
@@ -78,13 +81,14 @@ export function stepTraffic(v: TrafficContactState, bus: ContactBus, seconds: nu
   }
   const side = v.contactSide || Math.sign(v.d - bus.d) || Math.sign(v.laneD) || 1;
   const escape = side * Math.max(lanes.shoulderOffset, side * bus.d + clearance + 0.12);
-  const target = bus.stopAt !== undefined ? v.d : v.contactActive ? escape : avoidanceTarget(
+  const target = bus.stopAt !== undefined ? v.d : v.contactActive ? escape : bus.targetD ?? avoidanceTarget(
     { s: v.s, laneD: v.laneD, d: v.d, busS: bus.s, busD: bus.d, clearance },
     { ...lanes, lookAhead: ahead, lookBehind: behind },
   );
   const threatened = near && Math.abs(v.d - bus.d) < clearance + 0.65 &&
     (relativeClosing > 0 || v.contactActive);
-  const desiredScale = v.contactActive ? 0.35 : threatened ? 0.62 : 1;
+  const desiredScale = Math.min(v.contactActive ? 0.35 : threatened ? 0.62 : 1,
+    (bus.speedLimit ?? Math.abs(v.speed)) / Math.max(0.001, Math.abs(v.speed)));
   if (bus.stopAt === undefined) {
     v.speedScale += (desiredScale - v.speedScale) * (1 - Math.exp(-4 * dt));
   } else {
