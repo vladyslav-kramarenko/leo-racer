@@ -34,7 +34,7 @@ export class TrafficManager {
   private readonly pool: TrafficVehicle[] = [];
   private readonly shadows = new Map<TrafficVehicle, THREE.Mesh>();
   private readonly geometries: Map<TrafficKind, THREE.BufferGeometry[]>;
-  private readonly material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  private readonly material: THREE.Material;
   private density: TrafficDensity;
   private nextSpawnIn = 2;
   private passListener: ((kind: TrafficKind) => void) | null = null;
@@ -49,12 +49,17 @@ export class TrafficManager {
     private readonly rng: () => number = Math.random,
   ) {
     this.density = preset.enabled ? density : 'off';
-    this.geometries = buildTrafficGeometries(preset.enabled ? preset.vehicles : []);
+    this.material = preset.polishedMaterials
+      ? new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 45, specular: '#353c43' })
+      : new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    this.geometries = buildTrafficGeometries(preset.enabled ? preset.vehicles : [], preset.polishedMaterials);
     const shadowMaterial = preset.contactShadows ? contactShadowMaterial() : null;
     const shadowGeometry = shadowMaterial ? contactShadowGeometry() : null;
     for (let i = 0; i < CONFIG.traffic.maxVehicles; i++) {
       const mesh = new THREE.Mesh(undefined, this.material);
       mesh.visible = false;
+      mesh.castShadow = preset.polishedMaterials === true;
+      mesh.receiveShadow = preset.polishedMaterials === true;
       mesh.matrixAutoUpdate = true;
       this.group.add(mesh);
       this.pool.push({
