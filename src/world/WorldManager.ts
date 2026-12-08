@@ -220,10 +220,10 @@ function createHills(hills: HillsPreset): THREE.Mesh {
   const rng = createRng(42);
   const parts: Parameters<typeof buildColoredGeometry>[0] = [];
   const radius = CONFIG.camera.far * 0.75;
-  const count = 46;
+  const count = hills.alpineRelief ? 25 : 46;
   if (hills.snowCap) {
     const mesh = new THREE.Mesh(createMountainRange(hills, radius, count),
-      new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, fog: false }));
+      new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, fog: hills.alpineRelief === true }));
     mesh.frustumCulled = false;
     return mesh;
   }
