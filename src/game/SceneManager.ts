@@ -11,6 +11,8 @@ export class SceneManager {
   readonly graphicsMode: GraphicsMode;
   private readonly pixelRatioCap: number;
   private readonly compatibility: UnlitCompatibility | null;
+  private readonly debugPanel: HTMLPreElement | null;
+  private readonly debugLines: string[] = [];
 
   constructor(private readonly container: HTMLElement, alpineLighting = false) {
     const search = window.location.search;
@@ -30,6 +32,20 @@ export class SceneManager {
     this.renderer.domElement.id = 'game-canvas';
     this.renderer.domElement.dataset.graphicsMode = this.graphicsMode;
     container.appendChild(this.renderer.domElement);
+    this.debugPanel = new URLSearchParams(search).has('gpuDebug') ? document.createElement('pre') : null;
+    if (this.debugPanel) {
+      this.debugLines.push('Nature v2 / unlit-low-v2', 'Mode: ' + this.graphicsMode,
+        'Lighting: ' + (this.compatibility ? 'OFF (Basic)' : 'ON'), 'GPU: ' + gpu);
+      this.debugPanel.style.cssText = 'position:fixed;top:65px;left:5px;right:5px;z-index:9999;max-height:40vh;background:#111d;color:white;font:11px monospace;white-space:pre-wrap;padding:8px;pointer-events:none';
+      this.debugPanel.textContent = this.debugLines.join('\n');
+      container.appendChild(this.debugPanel);
+      this.renderer.debug.onShaderError = (ctx, program, vs, fs) => {
+        const message = 'Shader error: ' + ([ctx.getProgramInfoLog(program), ctx.getShaderInfoLog(vs), ctx.getShaderInfoLog(fs)].filter(Boolean).join(' ') || '(no driver log)');
+        console.error(message);
+        if (!this.debugLines.includes(message) && this.debugLines.length < 10) this.debugLines.push(message);
+        this.debugPanel!.textContent = this.debugLines.join('\n').slice(0, 3000);
+      };
+    }
 
     this.camera = new THREE.PerspectiveCamera(CONFIG.camera.fov, 1, 0.5, CONFIG.camera.far);
     this.resize();
