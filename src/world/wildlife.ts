@@ -30,11 +30,20 @@ export function animalParts(kind: WildlifeKind, articulate = false): { body: Col
   const bodyY = legHeight + 0.4;
   const width = bear ? 1.3 : wolf ? 0.65 : moose ? 1.1 : 0.85;
   const length = bear ? 2.1 : moose ? 2.4 : 1.8;
+  // One continuous torso instead of intersecting low-poly belly and rump shells.
+  // The shoulder and hip subtly widen, and the belly is rounder than the back.
+  const torso = new THREE.SphereGeometry(1, 24, 16);
+  const pos = torso.getAttribute('position');
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    const shoulder = Math.exp(-Math.pow((z + 0.42) / 0.34, 2));
+    const hip = Math.exp(-Math.pow((z - 0.44) / 0.34, 2));
+    pos.setXYZ(i, x * (1 + 0.10 * shoulder + 0.07 * hip),
+      y * (y < 0 ? 1.07 : 1) + 0.06 * shoulder, z);
+  }
+  torso.computeVertexNormals();
   const body: ColoredPart[] = [
-    { geometry: ico(1, 2), color, position: [0, bodyY, 0], scale: [width * 0.56, bear ? 0.64 : 0.49, length * 0.57] },
-    { geometry: ico(1, 1), color: bear ? '#956748' : moose ? '#765e47' : wolf ? '#a6abad' : '#d0aa77',
-      position: [0, bodyY - 0.22, 0.05], scale: [width * 0.49, 0.31, length * 0.44] },
-    { geometry: ico(1, 1), color, position: [0, bodyY + 0.03, length * 0.29], scale: [width * 0.53, 0.46, length * 0.29] },
+    { geometry: torso, color, position: [0, bodyY, 0], scale: [width * 0.56, bear ? 0.64 : 0.52, length * 0.59] },
   ];
   for (const x of [-width * 0.32, width * 0.32]) {
     for (const z of [-length * 0.32, length * 0.32]) {
