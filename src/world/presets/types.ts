@@ -19,6 +19,7 @@ export type PropKind =
   | 'unfinishedBuilding'
   // Nature
   | 'pine'
+  | 'alpinePine'
   | 'roundTree'
   | 'rock'
   | 'bush'
