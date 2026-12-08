@@ -1,0 +1,16 @@
+{
+  "name": "leo-racer-android",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "prepareNative": "cap add android",
+    "sync": "cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.0.0",
+    "@capacitor/core": "8.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.0.0"
+  }
+}
