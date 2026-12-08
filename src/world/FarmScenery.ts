@@ -24,9 +24,45 @@ export function farmHills(): THREE.Mesh {
   return mesh;
 }
 
+/** A natural golden sun with a feathered atmospheric halo, baked into one texture. */
+function sunTexture(): THREE.DataTexture {
+  const size=128, pixels=new Uint8Array(size*size*4);
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const r=Math.hypot((x+0.5)/size*2-1,(y+0.5)/size*2-1);
+    const core=1-THREE.MathUtils.smoothstep(r,0.345,0.37);
+    const halo=0.34*Math.exp(-Math.max(0,r-0.35)*5.4)*(1-THREE.MathUtils.smoothstep(r,0.78,1));
+    const alpha=core+(1-core)*halo;
+    const i=(y*size+x)*4;
+    pixels[i]=255;
+    pixels[i+1]=Math.round(204+38*core);
+    pixels[i+2]=Math.round(120+54*core);
+    pixels[i+3]=Math.round(255*alpha);
+  }
+  const t=new THREE.DataTexture(pixels,size,size,THREE.RGBAFormat);
+  t.colorSpace=THREE.SRGBColorSpace;
+  t.minFilter=t.magFilter=THREE.LinearFilter;
+  t.needsUpdate=true;
+  return t;
+}
+
+const sunLocal=new THREE.Vector3();
+const SUN_DISTANCE=185;
+/** Keep the sky ornament in view on portrait and landscape cameras, not the HUD. */
+export function updateFarmSun(group: THREE.Group, camera: THREE.PerspectiveCamera): void {
+  const sun=group.getObjectByName('farm-sun');
+  if(!sun)return;
+  const halfHeight=SUN_DISTANCE*Math.tan(THREE.MathUtils.degToRad(camera.fov*0.5))/camera.zoom;
+  sunLocal.set(halfHeight*camera.aspect*0.53,halfHeight*0.64,-SUN_DISTANCE);
+  sunLocal.applyQuaternion(camera.quaternion).add(camera.position).sub(group.position);
+  sun.position.copy(sunLocal);
+  const size=halfHeight*0.25;
+  sun.scale.set(size,size,1);
+}
+
 /** Bright, gentle cloud forms and a small warm sun; no extra dynamic lights. */
-export function farmSkyDecor(): THREE.Group {
+export function farmSkyDecor(detailed=true): THREE.Group {
   const group=new THREE.Group();
+  if(detailed){
   const rng=createRng(71);
   const parts:ColoredPart[]=[];
   for(let i=0;i<10;i++){
@@ -45,8 +81,12 @@ export function farmSkyDecor(): THREE.Group {
     c.setXYZ(i,c.getX(i)*t,c.getY(i)*t,c.getZ(i)*t);
   }
   group.add(new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,fog:false})));
-  const sun=new THREE.Mesh(new THREE.SphereGeometry(5.6,20,12),new THREE.MeshBasicMaterial({color:'#fff0ae',fog:false,toneMapped:false}));
-  sun.position.set(78,90,-180);
+  }
+  const sun=new THREE.Sprite(new THREE.SpriteMaterial({map:sunTexture(),color:'#ffffff',transparent:true,
+    depthWrite:false,depthTest:true,fog:false,toneMapped:false}));
+  sun.name='farm-sun';
+  sun.position.set(25,36,-185);
+  sun.scale.set(25,25,1);
   group.add(sun);
   return group;
 }
