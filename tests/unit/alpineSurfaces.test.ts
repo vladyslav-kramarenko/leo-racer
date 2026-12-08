@@ -31,6 +31,7 @@ describe('Nature High surfaces', () => {
       expect(texture.wrapT).toBe(THREE.RepeatWrapping);
       expect(texture.generateMipmaps).toBe(true);
       const data = texture.image.data;
+      if (!data) throw new Error('Missing ripple texture data');
       expect(data.length).toBe(32 * 32 * 4);
       for (let i = 0; i < data.length; i += 4) {
         const x = data[i] / 127.5 - 1;
