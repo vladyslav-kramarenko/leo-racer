@@ -343,6 +343,7 @@ export class Game {
     if (santa) this.audio.setSantaSound(santa.isFlying() ? santa.group.position.distanceTo(this.busPosition) : Infinity, soundActive, santa.getFlightProgress());
     this.sprites.update(dt, state.progress, state.lateralOffset);
     this.cameraRig.update(dt, state.progress, state.lateralOffset, this.mixedSteer);
+    this.world.updateCameraDecor(this.scenes.camera);
     this.audio.update(dt, this.mixedSteer, state.speed / CONFIG.driving.speed, this.driving,
       braking ? 1 : speedMultiplier, this.vehicle.gearbox.getRatios().rpm);
     if (this.driving) this.metrics.tick(dtMs, this.mixer.getMode(), this.loop.getFps());
