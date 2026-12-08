@@ -30,7 +30,7 @@ const DEFAULTS: Settings = {
   worldId: 'construction',
   calibration: null,
   alphaToken: '',
-  playTimeMinutes: null,
+  playTimeMinutes: 15,
   trafficDensity: 'normal',
   tiltEnabled: null,
   tiltInvert: false,
