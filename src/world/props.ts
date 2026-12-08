@@ -1210,6 +1210,7 @@ const BUILDERS: Record<PropKind, () => PropModel> = {
 
 export function buildPropModel(kind: PropKind, detailedFoliage = false): PropModel {
   if (kind === 'barn' && detailedFoliage) return barn(true);
+  if (kind === 'autumnTree' && detailedFoliage) return autumnTree(true);
   if (kind === 'alpinePine' && detailedFoliage) return alpinePineDetailed();
   if (kind === 'pine' && detailedFoliage) return alpinePineDetailed(true);
   if (kind === 'snowPine') return snowPine(detailedFoliage);
