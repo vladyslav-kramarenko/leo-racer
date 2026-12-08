@@ -43,6 +43,7 @@ export class ObjectSpawner {
   private readonly exclusionAreas: { bounds: THREE.Vector4; rotation: THREE.Vector2 }[] = [];
   private readonly pools = new Map<PropKind, PropPool>();
   private readonly lit = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  private readonly wildlifeMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: false });
   private readonly unlit = new THREE.MeshBasicMaterial({ vertexColors: true });
   private readonly totalWeight: number;
   /** Randomly picked roadside items vs. landmarks placed every N chunks. */
@@ -90,14 +91,23 @@ export class ObjectSpawner {
           this.groundCutoutRotations.push(new THREE.Vector2(1, 0));
         }
       }
-      const mesh = this.instanced(model.body, this.lit, capacity);
+      const isWildlife = ['elk', 'moose', 'bear', 'bighorn', 'wolf'].includes(kind);
+      const litMaterial = this.groundHeight && isWildlife ? this.wildlifeMaterial : this.lit;
+      const mesh = this.instanced(model.body, litMaterial, capacity);
+      const sunShadow = !!this.groundHeight && (kind === 'alpinePine' || kind === 'wildlifeBridge' || kind === 'roundTree');
+      mesh.castShadow = sunShadow;
+      mesh.receiveShadow = !!this.groundHeight;
       const shadow = shadowMaterial && kind !== 'wildlifeBridge' && kind !== 'flowers'
         ? this.instanced(contactShadowGeometry(), shadowMaterial, capacity) : undefined;
       const parts = (model.parts ?? []).map((p) => ({
-        mesh: this.instanced(p.geometry, p.unlit ? this.unlit : this.lit, capacity),
+        mesh: this.instanced(p.geometry, p.unlit ? this.unlit : litMaterial, capacity),
         pivot: new THREE.Vector3(...p.pivot),
         anim: p.anim,
       }));
+      for (const part of parts) {
+        part.mesh.castShadow = sunShadow;
+        part.mesh.receiveShadow = !!this.groundHeight;
+      }
       const tints = model.tints?.map((c) => new THREE.Color(c)) ?? null;
       if (tints) for (let i = 0; i < capacity; i++) mesh.setColorAt(i, tints[0]);
       this.pools.set(kind, {
