@@ -47,6 +47,11 @@ export class VehicleController {
     this.cruiseScale = clamp(Number.isFinite(scale) ? scale : 1, 0, 1);
   }
 
+  /** A toy-like bump: bounded slowdown, never a crash or reversal. */
+  softBump(): void {
+    this.state.speed *= 0.85;
+  }
+
   getCruisingSpeed(): number {
     return this.cfg.speed * this.gearbox.getRatios().speed;
   }
