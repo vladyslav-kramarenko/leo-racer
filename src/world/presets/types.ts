@@ -107,6 +107,8 @@ export interface HillsPreset {
   width: [number, number];
   /** Optional snow cap colour for mountains. */
   snowCap?: string;
+  /** Optional less uniform mountain skyline; preserves legacy worlds by default. */
+  alpineRelief?: boolean;
 }
 
 /** A distant ring of tower silhouettes (city skyline); follows the vehicle like the hills. */
