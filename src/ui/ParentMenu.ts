@@ -17,6 +17,8 @@ export interface ParentMenuHost {
   previewHorn(): void;
   isFullscreen(): boolean;
   toggleFullscreen(): void;
+  isFpsVisible(): boolean;
+  setFpsVisible(visible: boolean): void;
   isDiagnosticsVisible(): boolean;
   setDiagnosticsVisible(visible: boolean): void;
   exportDiagnostics(): void;
@@ -234,6 +236,7 @@ export class ParentMenu {
         'section',
         {},
         h('h3', {}, 'Diagnostics'),
+        row('Show FPS', toggle(() => host.isFpsVisible(), (v) => host.setFpsVisible(v), ['On', 'Off'], 'fps-toggle')),
         row('Overlay', toggle(() => host.isDiagnosticsVisible(), (v) => host.setDiagnosticsVisible(v), ['Shown', 'Hidden'])),
         h(
           'div',
