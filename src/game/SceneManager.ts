@@ -34,8 +34,11 @@ export class SceneManager {
     container.appendChild(this.renderer.domElement);
     this.debugPanel = new URLSearchParams(search).has('gpuDebug') ? document.createElement('pre') : null;
     if (this.debugPanel) {
-      this.debugLines.push('Nature v2 / unlit-low-v2', 'Mode: ' + this.graphicsMode,
-        'Lighting: ' + (this.compatibility ? 'OFF (Basic)' : 'ON'), 'GPU: ' + gpu);
+      const build = typeof __LEO_BUILD__ !== 'undefined' ? __LEO_BUILD__ : { branch: 'unknown', commit: 'unknown', builtAt: 'unknown' };
+      this.debugLines.push('Branch: ' + build.branch, 'Commit: ' + build.commit.slice(0, 8), 'Built: ' + build.builtAt,
+        'Mode: ' + this.graphicsMode,
+        'Lighting: ' + (this.compatibility ? 'OFF (Basic)' : 'ON'),
+        'Shadows: ' + (this.renderer.shadowMap.enabled ? 'ON' : 'OFF'), 'GPU: ' + gpu);
       this.debugPanel.style.cssText = 'position:fixed;top:65px;left:5px;right:5px;z-index:9999;max-height:40vh;background:#111d;color:white;font:11px monospace;white-space:pre-wrap;padding:8px;pointer-events:none';
       this.debugPanel.textContent = this.debugLines.join('\n');
       container.appendChild(this.debugPanel);
