@@ -1,0 +1,15 @@
+{
+  "appId": "info.kramarenko.leoracer",
+  "appName": "Leo Racer",
+  "webDir": "www",
+  "appendUserAgent": " LeoRacerAndroid",
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#5fb4ff"
+  },
+  "server": {
+    "hostname": "localhost",
+    "androidScheme": "https",
+    "cleartext": false
+  }
+}
