@@ -15,6 +15,7 @@ import { SessionManager } from '../session/SessionManager';
 import type { SessionPhase } from '../session/SessionState';
 import { TrafficManager, type TrafficDensity } from '../traffic/TrafficManager';
 import { Bus } from '../vehicle/Bus';
+import { VehicleHeadlights } from '../world/VehicleHeadlights';
 import type { VehicleModel } from '../vehicle/VehicleModel';
 import type { WorldPreset } from '../world/presets/types';
 import { WorldManager } from '../world/WorldManager';
@@ -86,6 +87,7 @@ export class Game {
     this.world = new WorldManager(preset, this.scenes.scene, this.scenes.renderer.shadowMap.enabled,
       this.scenes.graphicsMode === 'high' ? this.scenes.renderer : undefined);
     this.bus = new Bus();
+    if (preset.sky.night) this.bus.object.add(new VehicleHeadlights().group);
     this.scenes.scene.add(this.bus.object);
     if (this.scenes.renderer.shadowMap.enabled) this.bus.object.traverse(object => {
       if (object instanceof THREE.Mesh && !Array.isArray(object.material) && !object.material.transparent) {
@@ -94,7 +96,7 @@ export class Game {
       }
     });
     const trafficPreset = this.scenes.graphicsMode === 'low' ? { ...preset.traffic, polishedMaterials: false } : preset.traffic;
-    this.traffic = new TrafficManager(this.world.road, trafficPreset, options.trafficDensity);
+    this.traffic = new TrafficManager(this.world.road, trafficPreset, options.trafficDensity, Math.random, !!preset.sky.night);
     this.scenes.scene.add(this.traffic.group);
     this.traffic.onPass(() => {
       if (this.driving && !this.paused) this.audio.zoom();
