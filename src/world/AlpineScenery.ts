@@ -252,7 +252,7 @@ function lakeWidth(s: number): number {
 }
 
 function lakeInner(s: number): number {
-  return 12 + 1.8 * Math.sin(s * 0.045);
+  return 15.5 + 1.8 * Math.sin(s * 0.045);
 }
 
 /** Keep dry-land props clear of the lake and shoreline, including their footprint. */
