@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildPropModel } from '../../src/world/props';
 import { firTier } from '../../src/world/firGeometry';
 
-describe('Nature fir quality', () => {
+describe('World fir quality', () => {
   it('produces bounded closed tier geometry with finite normals', () => {
     const g = firTier(1.8, 1.6, 2);
     const p = g.getAttribute('position');
@@ -23,6 +23,20 @@ describe('Nature fir quality', () => {
     const triangles = high.parts![0].geometry.getAttribute('position').count / 3;
     expect(triangles).toBeGreaterThan(low.parts![0].geometry.getAttribute('position').count / 3);
     expect(triangles).toBeLessThan(1400);
+  });
+
+  it.each(['pine', 'snowPine', 'gondola', 'skiSlope', 'iceRink', 'sledHill'] as const)('adds detail to %s with no extra meshes', (kind) => {
+    const low = buildPropModel(kind);
+    const high = buildPropModel(kind, true);
+    const vertices = (m: typeof low) => m.body.getAttribute('position').count + (m.parts ?? []).reduce((n, p) => n + p.geometry.getAttribute('position').count, 0);
+    expect(vertices(high)).toBeGreaterThan(vertices(low));
+    expect(high.parts?.length).toBe(low.parts?.length);
+    expect(high.placementExclusion).toEqual(low.placementExclusion);
+    for (const m of [low, high]) {
+      expect(Array.from(m.body.getAttribute('position').array).every(Number.isFinite)).toBe(true);
+      m.body.dispose();
+      m.parts?.forEach(p => p.geometry.dispose());
+    }
   });
 
   it('adds detail to bridge trees without changing the crossing footprint or elk animation', () => {
