@@ -888,9 +888,8 @@ body {
 }
 .gear-indicator-number {
   display: block;
-  width: auto;
+  width: clamp(27px, 8.46vw, 42px);
   height: clamp(35px, 11vw, 54px);
-  aspect-ratio: 50 / 65;
   flex: none;
 }
 .gear-indicator-number svg {
@@ -906,7 +905,7 @@ body {
 }
 @media (orientation: landscape) and (max-height: 420px) {
   .gear-indicator { width: clamp(80px, 28vh, 110px); top: calc(6px + env(safe-area-inset-top, 0px)); }
-  .gear-indicator-number { height: clamp(29px, 10vh, 40px); }
+  .gear-indicator-number { width: clamp(23px, 7.69vh, 31px); height: clamp(29px, 10vh, 40px); }
 }
 @media (max-width: 360px) and (orientation: portrait) {
   .gear-indicator { top: calc(54px + env(safe-area-inset-top, 0px)); }
