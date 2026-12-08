@@ -197,6 +197,9 @@ export type TrafficKind =
   | 'tractor'
   | 'cityBus'
   | 'camper'
+  | 'alpineSuv'
+  | 'canoeVan'
+  | 'parkShuttle'
   /** Low sports car; zooms past where the world lists it under `overtaking`. */
   | 'sportsCar'
   /** Light bar flashes red/blue (below 3 Hz). */
