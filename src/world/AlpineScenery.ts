@@ -61,8 +61,10 @@ export class AlpineScenery {
     this.group.add(this.clouds);
 
     this.waterTexture = createWaterTexture();
-    const material = new THREE.MeshBasicMaterial({
+    const material = new THREE.MeshPhongMaterial({
       map: this.waterTexture, vertexColors: true, side: THREE.DoubleSide,
+      emissive: '#164d53', emissiveIntensity: 0.17,
+      shininess: 72, specular: '#667c85',
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     });
     const rows = this.segments + 1;
@@ -88,7 +90,11 @@ export class AlpineScenery {
       }
       geometry.setAttribute('color', new THREE.BufferAttribute(color, 3));
       geometry.setIndex(index);
+      const normals = new Float32Array(rows * across * 3);
+      for (let i = 0; i < rows * across; i++) normals[i * 3 + 1] = 1;
+      geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
       const mesh = new THREE.Mesh(geometry, material);
+      mesh.receiveShadow = true;
       this.lakeMeshes.push(mesh);
       this.group.add(mesh);
     }
@@ -97,6 +103,8 @@ export class AlpineScenery {
     for (let slot = 0; slot < chunks.poolSize; slot++) {
       const relief = new THREE.Mesh(makeStrip(this.segments, 9), reliefMaterial);
       const shore = new THREE.Mesh(makeStrip(this.segments, 3), shoreMaterial);
+      relief.receiveShadow = true;
+      shore.receiveShadow = true;
       this.reliefMeshes.push(relief);
       this.shoreMeshes.push(shore);
       this.group.add(relief, shore);
