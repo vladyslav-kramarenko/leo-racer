@@ -20,6 +20,7 @@ export type PropKind =
   // Nature
   | 'pine'
   | 'alpinePine'
+  | 'alpineWaterfall'
   | 'roundTree'
   | 'rock'
   | 'bush'
