@@ -67,6 +67,7 @@ export class DiagnosticsOverlay {
       ``,
       `mode           ${d.mode} (manual ${Math.round(d.manualWeight * 100)}%)`,
       `session        ${d.session}`,
+      `screen awake   ${gpu?.wakeLock ?? 'unknown'}`,
       ``,
       `world          ${d.world}`,
       `world chunks   ${d.worldChunks}`,
