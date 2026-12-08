@@ -72,10 +72,16 @@ export class Game {
     private readonly audio: AudioManager,
     options: GameOptions,
   ) {
-    this.scenes = new SceneManager(container);
+    this.scenes = new SceneManager(container, preset.alpineScenery === true);
     this.world = new WorldManager(preset, this.scenes.scene);
     this.bus = new Bus();
     this.scenes.scene.add(this.bus.object);
+    if (preset.alpineScenery) this.bus.object.traverse(object => {
+      if (object instanceof THREE.Mesh && !object.material.transparent) {
+        object.castShadow = true;
+        object.receiveShadow = true;
+      }
+    });
     this.traffic = new TrafficManager(this.world.road, preset.traffic, options.trafficDensity);
     this.scenes.scene.add(this.traffic.group);
     this.traffic.onPass(() => {
