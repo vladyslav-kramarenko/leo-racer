@@ -126,21 +126,40 @@ async function main(): Promise<void> {
     location.reload();
   };
 
+  // The native Android build also pauses gameplay and mutes sound in the
+  // background. Keep the parent-menu pause independent from app visibility.
+  const isAndroidApp = navigator.userAgent.includes('LeoRacerAndroid');
+  let parentMenuPaused = false;
+  let appHidden = isAndroidApp && document.hidden;
+  const syncPause = () => {
+    const paused = parentMenuPaused || appHidden;
+    if (paused) gearIndicator.hide();
+    game.setPaused(paused);
+    audio.setDucked(parentMenuPaused);
+    audio.setEnabled(settings.soundOn && !appHidden);
+  };
+  if (isAndroidApp) {
+    document.addEventListener('visibilitychange', () => {
+      appHidden = document.hidden;
+      syncPause();
+    });
+    syncPause();
+  }
+
   const menu = new ParentMenu(
     {
       pause: () => {
-        gearIndicator.hide();
-        game.setPaused(true);
-        audio.setDucked(true);
+        parentMenuPaused = true;
+        syncPause();
       },
       resume: () => {
-        game.setPaused(false);
-        audio.setDucked(false);
+        parentMenuPaused = false;
+        syncPause();
       },
       isSoundOn: () => settings.soundOn,
       setSound: (on) => {
         settings = saveSettings({ soundOn: on });
-        audio.setEnabled(on);
+        audio.setEnabled(on && !appHidden);
       },
       defaultHorn: () => settings.defaultHorn,
       setDefaultHorn: (variant) => {
