@@ -67,6 +67,7 @@ export class ObjectSpawner {
     night?: NightPreset,
     private readonly placementAllowed?: (s: number, d: number, scale: number) => boolean,
     private readonly groundHeight?: (s: number, d: number) => number,
+    detailedFoliage = false,
   ) {
     this.shoulderProp = preset.shoulderProp ?? 'cone';
     const shadowMaterial = this.placementAllowed ? contactShadowMaterial() : null;
@@ -77,7 +78,7 @@ export class ObjectSpawner {
     }
 
     for (const [kind, perSlot] of kinds) {
-      const model = buildPropModel(kind);
+      const model = buildPropModel(kind, detailedFoliage);
       const glow = night ? nightPropGeometry(kind, night) : null;
       if (glow) (model.parts ??= []).push({ geometry: glow, pivot: [0, 0, 0], anim: { type: 'steady' }, unlit: true });
       const capacity = perSlot * slots;
