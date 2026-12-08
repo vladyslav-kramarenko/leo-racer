@@ -116,3 +116,20 @@ describe('Nature v2', () => {
     }
   });
 });
+
+describe('reference deer', () => {
+  it('retains painted fur colors, smooth finite normals and four animated legs', () => {
+    const deer=wildlife('elk',true);
+    expect(deer.parts).toHaveLength(5);
+    expect(deer.parts!.filter(p=>p.anim.type==='wildlifeStride')).toHaveLength(4);
+    expect(new Set(Array.from(deer.body.getAttribute('color').array)).size).toBeGreaterThan(100);
+    const geometries=[deer.body,...deer.parts!.map(p=>p.geometry)];
+    const triangles=geometries.reduce((sum,g)=>sum+g.getAttribute('position').count/3,0);
+    expect(triangles).toBeLessThan(25000);
+    for(const g of geometries){
+      expect(g.getAttribute('position').count).toBeGreaterThan(0);
+      expect(Array.from(g.getAttribute('normal').array).every(Number.isFinite)).toBe(true);
+      g.dispose();
+    }
+  });
+});
