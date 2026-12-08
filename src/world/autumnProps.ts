@@ -156,6 +156,11 @@ export function leafPile(): PropModel {
   ]);
 }
 
+/** One rollable pumpkin, upright origin on the ground. */
+export function roadPumpkin(): PropModel {
+  return model(pumpkin(0,0,0,0.62,'#ee932b'));
+}
+
 export function pumpkinPile(): PropModel {
   return model([
     ...pumpkin(0, 0.02, 0, 0.8),
