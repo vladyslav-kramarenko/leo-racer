@@ -5,7 +5,8 @@ export default defineConfig(({ command, isPreview }) => {
   // AI is an opt-in local development feature; production builds can never enable it.
   const aiDev = command === 'serve' && !isPreview && process.env.LEO_AI_DEV === '1';
   // The public production build is indexable. Local and DEV builds keep the source noindex.
-  const indexable = command === 'build' && !process.env.CLOUDFLARE_ENV;
+  const ciBranch = process.env.WORKERS_CI_BRANCH;
+  const indexable = command === 'build' && !process.env.CLOUDFLARE_ENV && (!ciBranch || ciBranch === 'main');
   return {
     plugins: [
       cloudflare({ configPath: aiDev ? 'wrangler.ai-dev.jsonc' : 'wrangler.jsonc' }),
