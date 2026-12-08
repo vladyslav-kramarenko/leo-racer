@@ -79,7 +79,7 @@ export class ObjectSpawner {
     const kinds = new Map<PropKind, number>();
     for (const item of preset.items) kinds.set(item.kind, Math.max(kinds.get(item.kind) ?? 0, item.maxPerChunk));
     if (preset.shoulderCones > 0) {
-      kinds.set(this.shoulderProp, (kinds.get(this.shoulderProp) ?? 0) + preset.shoulderCones);
+      kinds.set(this.shoulderProp, (kinds.get(this.shoulderProp) ?? 0) + preset.shoulderCones * (preset.shoulderBothSides ? 2 : 1));
     }
 
     for (const [kind, perSlot] of kinds) {
@@ -165,10 +165,25 @@ export class ObjectSpawner {
     // A tidy row along the shoulder (cones, fences, street lamps), alternating sides per chunk.
     const rowSide = chunkIndex % 2 === 0 ? 1 : -1;
     const rowDistance = this.preset.shoulderDistance ?? -1.6;
-    for (let i = 0; i < this.preset.shoulderCones; i++) {
-      const s = s0 + ((i + 0.5) / this.preset.shoulderCones) * L;
-      const yaw = this.shoulderProp === 'cone' ? rng() * Math.PI : this.yawFor('road', s, rowSide, rng);
-      this.place(slot, used, this.shoulderProp, s, rowSide * (EDGE + rowDistance), 1, yaw, rng);
+    for (const side of this.preset.shoulderBothSides ? [-1, 1] : [rowSide]) {
+      for (let i = 0; i < this.preset.shoulderCones; i++) {
+        const s = s0 + ((i + 0.5) / this.preset.shoulderCones) * L;
+        const yaw = this.shoulderProp === 'cone' ? rng() * Math.PI : this.yawFor('road', s, side, rng);
+        this.place(slot, used, this.shoulderProp, s, side * (EDGE + rowDistance), 1, yaw, rng);
+        if (this.shoulderProp === 'fence') {
+          const pool = this.pools.get('fence')!;
+          const idx = slot * pool.perSlot + used.get('fence')! - 1;
+          // Join the rails across curved road segments; keep post height and depth unchanged.
+          const a = this.road.point(s - L / this.preset.shoulderCones / 2, side * (EDGE + rowDistance));
+          const b = this.road.point(s + L / this.preset.shoulderCones / 2, side * (EDGE + rowDistance));
+          const length = Math.hypot(b.x - a.x, b.z - a.z);
+          this.v.set((a.x + b.x) / 2, 0, (a.z + b.z) / 2);
+          this.q.setFromAxisAngle(this.up, Math.atan2(a.z - b.z, b.x - a.x));
+          this.sc.set((length + 0.08) / 3.9, 1, 1);
+          pool.base[idx].compose(this.v, this.q, this.sc);
+          pool.mesh.setMatrixAt(idx, pool.base[idx]);
+        }
+      }
     }
 
     // Landmarks: exactly one in every N-th chunk, in the middle of it.
