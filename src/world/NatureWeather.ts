@@ -9,26 +9,31 @@ const wrap = (v: number, min: number, span: number): number => min + ((v - min) 
 export function rainbowGeometry(): THREE.BufferGeometry {
   const positions: number[] = [];
   const colors: number[] = [];
-  const palette = ['#f87976', '#ffc18a', '#ffe89a', '#9bdb9a', '#92d9f2', '#a8b9f1', '#c5a5e5'];
-  const point = (r: number, a: number): [number, number, number] => [r * Math.cos(a), r * Math.sin(a), 0];
-  for (let band = 0; band < palette.length; band++) {
-    const outer = 36 - band * 0.95;
-    const inner = outer - 0.95;
-    const color = new THREE.Color(palette[band]);
-    for (let j = 0; j < 40; j++) {
-      const a = j / 40 * Math.PI;
-      const b = (j + 1) / 40 * Math.PI;
-      const vertices = [point(outer, a), point(inner, a), point(outer, b),
-        point(outer, b), point(inner, a), point(inner, b)];
-      for (const v of vertices) {
-        positions.push(...v);
-        colors.push(color.r, color.g, color.b);
-      }
+  // Continuous spectral gradients and transparent edges; no hard coloured stripes.
+  const palette = ['#f24b49', '#ffa33e', '#ffe65d', '#62d47d', '#58cde9', '#6686ef', '#b07ce3'].map(c => new THREE.Color(c));
+  const steps = 42;
+  const angles = 80;
+  const sample = (j: number, k: number) => {
+    const t = k / steps;
+    const angle = j / angles * Math.PI;
+    const r = 40 - t * 6.6;
+    const p = t * (palette.length - 1);
+    const lo = Math.floor(p);
+    const c = palette[lo].clone().lerp(palette[Math.min(lo + 1, palette.length - 1)], p - lo);
+    const edge = Math.min(1, t * 9, (1 - t) * 9);
+    const alpha = Math.pow(edge, 0.85) * (0.66 + 0.34 * Math.sin(angle));
+    positions.push(r * Math.cos(angle), r * Math.sin(angle), 0);
+    colors.push(c.r, c.g, c.b, alpha);
+  };
+  for (let k = 0; k < steps; k++) {
+    for (let j = 0; j < angles; j++) {
+      sample(j, k); sample(j, k + 1); sample(j + 1, k);
+      sample(j + 1, k); sample(j, k + 1); sample(j + 1, k + 1);
     }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4));
   g.computeBoundingSphere();
   return g;
 }
