@@ -12,6 +12,8 @@
       "/api/*"
     ]
   },
+  "preview_urls": true,
+  "previews": {},
   "observability": {
     "enabled": false
   },
