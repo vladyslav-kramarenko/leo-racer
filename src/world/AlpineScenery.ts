@@ -20,8 +20,8 @@ export class AlpineScenery {
     // The distant range peeks above the existing, darker foreground range.
     const distant = createMountainRange({
       colors: ['#8da4b8', '#9aafbe', '#849bad', '#a4b8c5'],
-      height: [83, 110], width: [26, 38], snowCap: '#eaf3fa',
-    }, CONFIG.camera.far * 0.79, 29);
+      height: [44, 72], width: [24, 35], snowCap: '#eaf3fa', alpineRelief: true,
+    }, CONFIG.camera.far * 0.79, 23);
     this.peaks = new THREE.Mesh(distant, new THREE.MeshBasicMaterial({
       vertexColors: true, fog: false,
     }));
@@ -35,7 +35,7 @@ export class AlpineScenery {
       const radius = 135 + rng() * 35;
       const x = Math.cos(angle) * radius;
       const z = Math.sin(angle) * radius;
-      const y = 82 + rng() * 25;
+      const y = 45 + rng() * 20;
       for (let j = 0; j < 5; j++) {
         cloudParts.push({
           geometry: ico(1, 2),
