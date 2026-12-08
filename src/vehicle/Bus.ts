@@ -165,6 +165,9 @@ export class Bus implements VehicleModel {
   private readonly body = new THREE.Group();
   private readonly wheels: THREE.Mesh[] = [];
   private readonly lights: BrakeLight[] = [];
+  private readonly amberLights: THREE.MeshBasicMaterial[] = [];
+  private hornStart = -Infinity;
+  private hornEnd = -Infinity;
   /** Stop-sign arm on the driver's side; swings out when the bus stands still. */
   private readonly stopArm = new THREE.Group();
   private prevSpeed: number | null = null;
@@ -206,6 +209,19 @@ export class Bus implements VehicleModel {
       this.lights.push({ material: lightMaterial, glow });
     }
 
+    // Amber lenses use a shared unlit finish and remain visible in compatibility Low.
+    for (const side of [-1, 1]) {
+      const amber = new THREE.MeshBasicMaterial({ color: '#e7a025', map: lensTexture });
+      const rear = new THREE.Mesh(lightGeometry, amber);
+      rear.scale.setScalar(0.087);
+      rear.position.set(side * 0.65, 2.49, 3.608);
+      const front = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.13), amber);
+      front.rotation.y = Math.PI;
+      front.position.set(side * 0.8, 2.45, -2.745);
+      this.body.add(rear, front);
+      this.amberLights.push(amber);
+    }
+
     const frontWheel = buildColoredGeometry(wheelParts(0.42));
     const rearWheel = buildColoredGeometry(wheelParts(0.56)); // dual rear wheels read wider
     for (const [x, z, geometry] of [
@@ -221,6 +237,11 @@ export class Bus implements VehicleModel {
     }
 
     this.object.add(this.body, createBlobShadow());
+  }
+
+  flashHorn(timeSec: number): void {
+    if (timeSec >= this.hornEnd) this.hornStart = timeSec;
+    this.hornEnd = timeSec + 0.9;
   }
 
   animate(dtSec: number, state: VehicleState, timeSec: number): void {
@@ -251,6 +272,9 @@ export class Bus implements VehicleModel {
       light.material.color.copy(on ? LIGHT_ON : LIGHT_DIM);
       light.glow.visible = on;
     }
+    // Use the brake flash phase when both signals are active, avoiding competing flashes.
+    const hornOn = timeSec < this.hornEnd && Math.floor((timeSec - (this.brakeStart ?? this.hornStart)) * Math.min(2, CONFIG.driving.brakeLightHz) * 2) % 2 === 0;
+    for (const amber of this.amberLights) amber.color.set(hornOn ? '#fff3a0' : '#e7a025');
   }
 
   private createStopArm(material: THREE.Material): THREE.Group {
