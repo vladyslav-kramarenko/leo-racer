@@ -113,7 +113,9 @@ export class WorldManager {
       this.group.add(this.alpine.group);
       if (highRenderer) this.alpine.enableReflections(highRenderer, this.sky, this.hills);
     }
-    this.props = new ObjectSpawner(this.road, preset.props, this.chunks.poolSize, preset.sky.night,
+    const props = this.scenicHigh ? { ...preset.props, perChunk: [24, 30] as [number, number],
+      items: preset.props.items.map(item => item.kind === 'flowers' ? { ...item, weight: 7, maxPerChunk: 5 } : item) } : preset.props;
+    this.props = new ObjectSpawner(this.road, props, this.chunks.poolSize, preset.sky.night,
       this.alpine ? alpinePropClear : undefined, this.alpine ? alpineGroundHeight : undefined, !!highRenderer);
     applyGroundCutouts(this.terrain.material as THREE.MeshLambertMaterial, this.props.groundCutouts, this.props.groundCutoutRotations);
     this.chunks.onChunkAssigned((slot, index) => this.props.populate(slot, index));
