@@ -28,6 +28,7 @@ interface PropPool {
   base: THREE.Matrix4[];
   active: boolean[];
   cones?: ConeState[];
+  pumpkins?: ConeState[];
   snowmen?: ConeState[];
   fragments?: THREE.InstancedMesh[];
   animals?: { s: number; d: number; homeD: number; scale: number; yaw: number; stride: number; moving: number }[];
@@ -63,6 +64,7 @@ export class ObjectSpawner {
   private readonly q = new THREE.Quaternion();
   private readonly coneTilt = new THREE.Quaternion();
   private readonly coneAxis = new THREE.Vector3(0, 0, 1);
+  private readonly pumpkinRollAxis = new THREE.Vector3(1,0,0);
   private readonly v = new THREE.Vector3();
   private readonly sc = new THREE.Vector3();
   private readonly up = new THREE.Vector3(0, 1, 0);
@@ -134,6 +136,7 @@ export class ObjectSpawner {
         active: new Array(capacity).fill(false),
         fragments: kind === 'snowman' ? snowmanFragments().map(g => this.instanced(g, this.lit, capacity)) : undefined,
         snowmen: kind === 'snowman' ? Array.from({ length: capacity }, () => ({ s: 0, d: 0, scale: 1, yaw: 0, elapsed: -1, side: 1, push: 0 })) : undefined,
+        pumpkins: kind === 'roadPumpkin' ? Array.from({ length: capacity }, () => ({ s: 0, d: 0, scale: 1, yaw: 0, elapsed: -1, side: 1, push: 0 })) : undefined,
         cones: kind === 'cone' ? Array.from({ length: capacity }, () => ({ s: 0, d: 0, scale: 1, yaw: 0, elapsed: -1, side: 1, push: 0 })) : undefined,
         animals: isWildlife ? Array.from({ length: capacity }, () => ({ s: 0, d: 0, homeD: 0, scale: 1, yaw: 0, stride: 0, moving: 0 })) : undefined,
         cutout,
@@ -290,6 +293,49 @@ export class ObjectSpawner {
       this.v.set(p.x, pose.y, p.z);
       this.sc.setScalar(cone.scale);
       pool.mesh.setMatrixAt(i, this.m.compose(this.v, this.q, this.sc));
+      dirty = true;
+    }
+    if (dirty) pool.mesh.instanceMatrix.needsUpdate = true;
+    return hits;
+  }
+
+  /** Roll pumpkins along the shoulder, never through the farm fence. */
+  updatePumpkins(dt: number, bus?: ConeBus): number {
+    const pool = this.pools.get('roadPumpkin');
+    if (!pool?.pumpkins || dt <= 0) return 0;
+    let hits = 0, dirty = false;
+    for (let i = 0; i < pool.pumpkins.length; i++) {
+      if (!pool.active[i]) continue;
+      const pumpkin = pool.pumpkins[i];
+      if (pumpkin.elapsed < 0) {
+        if (!bus || !touchesCone(pumpkin, bus, 0.62)) continue;
+        pumpkin.elapsed = 0;
+        pumpkin.side = Math.sign(pumpkin.d) || 1;
+        pumpkin.push = Math.min(3.8, 1.5 + bus.speed * 0.15);
+        hits++;
+      }
+      if (pumpkin.elapsed >= 1.5) continue;
+      pumpkin.elapsed = Math.min(1.5, pumpkin.elapsed + dt);
+      const t = pumpkin.elapsed / 1.5;
+      const slide = 1 - Math.pow(1-t,3);
+      const s = pumpkin.s + pumpkin.push * slide;
+      const d = pumpkin.d + pumpkin.side * Math.min(0.85, pumpkin.push * 0.35) * slide;
+      const p = this.road.point(s,d);
+      const heading = this.road.frame(s).heading;
+      const radius = 0.62 * pumpkin.scale;
+      const roll = -pumpkin.push * slide / radius;
+      this.q.setFromAxisAngle(this.up,-heading);
+      this.coneTilt.setFromAxisAngle(this.coneAxis, pumpkin.side * slide * 0.26);
+      this.q.multiply(this.coneTilt);
+      // Use local X to roll along the road, with a small outward wobble.
+      this.coneTilt.setFromAxisAngle(this.pumpkinRollAxis,roll);
+      this.q.multiply(this.coneTilt);
+      const height = radius * Math.sqrt(0.75*0.75*Math.cos(roll)**2+Math.sin(roll)**2);
+      const hop = radius*0.28*Math.sin(Math.PI*Math.min(1,t*2));
+      this.sc.setScalar(pumpkin.scale);
+      this.v.set(0,0.77*radius,0).applyQuaternion(this.q);
+      this.v.set(p.x-this.v.x,height+hop-this.v.y,p.z-this.v.z);
+      pool.mesh.setMatrixAt(i,this.m.compose(this.v,this.q,this.sc));
       dirty = true;
     }
     if (dirty) pool.mesh.instanceMatrix.needsUpdate = true;
@@ -583,6 +629,8 @@ export class ObjectSpawner {
     pool.active[idx] = true;
     const snowman = pool.snowmen?.[idx];
     if (snowman) Object.assign(snowman, { s, d, scale, yaw, elapsed: -1, side: 1, push: 0 });
+    const pumpkin = pool.pumpkins?.[idx];
+    if (pumpkin) Object.assign(pumpkin, { s, d, scale, yaw, elapsed: -1, side: 1, push: 0 });
     const cone = pool.cones?.[idx];
     if (cone) Object.assign(cone, { s, d, scale, yaw: 0, elapsed: -1, side: 1, push: 0 });
     const animal = pool.animals?.[idx];
