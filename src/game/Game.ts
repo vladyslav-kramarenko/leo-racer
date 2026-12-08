@@ -51,6 +51,7 @@ export class Game {
   private readonly mixer = new SteeringMixer();
   private readonly autopilot = new Autopilot();
   private readonly vehicle: VehicleController;
+  private readonly boundary: { softLimit: number; hardLimit: number; fenceOffset?: number };
   private readonly automaticGearbox = new AutomaticGearbox();
   private transmission: TransmissionMode | null = null;
   private readonly world: WorldManager;
@@ -77,7 +78,10 @@ export class Game {
     private readonly audio: AudioManager,
     options: GameOptions,
   ) {
-    this.vehicle = new VehicleController(CONFIG.driving, preset.alpineScenery ? CONFIG.natureBoundary : CONFIG.driving);
+    this.boundary = preset.alpineScenery ? CONFIG.natureBoundary : preset.props.shoulderProp === 'fence'
+      ? { ...CONFIG.shoulderBoundary, fenceOffset: CONFIG.road.halfWidth + CONFIG.road.shoulderWidth + (preset.props.shoulderDistance ?? 1) }
+      : CONFIG.shoulderBoundary;
+    this.vehicle = new VehicleController(CONFIG.driving, this.boundary);
     this.scenes = new SceneManager(container, preset.alpineScenery === true);
     this.world = new WorldManager(preset, this.scenes.scene, this.scenes.renderer.shadowMap.enabled,
       this.scenes.graphicsMode === 'high' ? this.scenes.renderer : undefined);
@@ -269,7 +273,7 @@ export class Game {
     const automatic = this.isAutomaticTransmission();
     const gear = this.automaticGearbox.update(dt, this.vehicle.gearbox.getGear(),
       this.driving && !ending && automatic, braking,
-      Math.abs(state.lateralOffset) >= (this.preset.alpineScenery ? CONFIG.automaticGearbox.asphaltLimit : CONFIG.driving.softLimit), state.speed > 0.5);
+      Math.abs(state.lateralOffset) >= CONFIG.automaticGearbox.asphaltLimit, state.speed > 0.5);
     this.changeGear(gear);
     this.scenes.renderer.domElement.dataset.transmission = automatic ? 'Automatic' : 'Manual';
 
@@ -300,7 +304,7 @@ export class Game {
     this.traffic.update(dt, this.timeSec, { s: state.progress, d: state.lateralOffset, speed: state.speed, previousS, previousD, yaw: state.yaw, previousYaw,
       stopArmActive: this.bus instanceof Bus && this.bus.isStopArmActive(state) });
     if (this.driving && !ending) {
-      this.input.gamepad.haptics.roadEdge(now, roadEdgeStrength(state.lateralOffset, manual, state.speed, this.preset.alpineScenery ? CONFIG.natureBoundary : CONFIG.driving));
+      this.input.gamepad.haptics.roadEdge(now, roadEdgeStrength(state.lateralOffset, manual, state.speed, this.boundary));
     }
 
     // Place the bus on the road.
