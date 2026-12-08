@@ -45,20 +45,6 @@ function sunTexture(): THREE.DataTexture {
   return t;
 }
 
-const sunLocal=new THREE.Vector3();
-const SUN_DISTANCE=185;
-/** Keep the sky ornament in view on portrait and landscape cameras, not the HUD. */
-export function updateFarmSun(group: THREE.Group, camera: THREE.PerspectiveCamera): void {
-  const sun=group.getObjectByName('farm-sun');
-  if(!sun)return;
-  const halfHeight=SUN_DISTANCE*Math.tan(THREE.MathUtils.degToRad(camera.fov*0.5))/camera.zoom;
-  sunLocal.set(halfHeight*camera.aspect*0.53,halfHeight*0.64,-SUN_DISTANCE);
-  sunLocal.applyQuaternion(camera.quaternion).add(camera.position).sub(group.position);
-  sun.position.copy(sunLocal);
-  const size=halfHeight*0.25;
-  sun.scale.set(size,size,1);
-}
-
 /** Bright, gentle cloud forms and a small warm sun; no extra dynamic lights. */
 export function farmSkyDecor(detailed=true): THREE.Group {
   const group=new THREE.Group();
@@ -85,7 +71,9 @@ export function farmSkyDecor(detailed=true): THREE.Group {
   const sun=new THREE.Sprite(new THREE.SpriteMaterial({map:sunTexture(),color:'#ffffff',transparent:true,
     depthWrite:false,depthTest:true,fog:false,toneMapped:false}));
   sun.name='farm-sun';
-  sun.position.set(25,36,-185);
+  // Like the City moon: a fixed compass direction in the travelling sky group.
+  // Only the group translates with progress; camera heading and aspect never move the sun.
+  sun.position.set(62,43,-185);
   sun.scale.set(25,25,1);
   group.add(sun);
   return group;
