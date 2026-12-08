@@ -59,7 +59,7 @@ export class DiagnosticsOverlay {
       `all axes       ${d.gamepadAxes}`,
       `brake pedal    ${d.pedalBrake}`,
       `accelerator    ${d.pedalThrottle}`,
-      `auto throttle  ${gpu?.autoThrottle ?? '1.00'}x`,
+      `transmission   ${gpu?.transmission ?? 'Manual'}`,
       `normalized     ${d.normalizedSteering.toFixed(3)}`,
       `tilt           ${d.tilt}`,
       `speed          ${d.speedKmh.toFixed(1)} km/h${d.braking ? ' (braking)' : ''}`,
