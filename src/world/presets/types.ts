@@ -108,6 +108,8 @@ export interface HillsPreset {
   width: [number, number];
   /** Optional snow cap colour for mountains. */
   snowCap?: string;
+  /** High-detail snowline, expressed as a relief band index (0–8). */
+  detailedSnowline?: number;
   /** Optional less uniform mountain skyline; preserves legacy worlds by default. */
   alpineRelief?: boolean;
 }
