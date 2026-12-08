@@ -388,17 +388,17 @@ function pine(): PropModel {
 }
 
 /** A narrow Rocky Mountain spruce: irregular layered boughs, not stacked cylinders. */
-function alpinePineDetailed(): PropModel {
+function alpinePineDetailed(coastal = false): PropModel {
   const foliage: ColoredPart[] = [];
-  const greens = ['#285d32', '#34723b', '#3f8340', '#509345', '#609e44', '#72ac49', '#86b74f'];
+  const greens = coastal ? ['#24573c', '#2d6342', '#36744b', '#408254', '#4a8e5b', '#579b63', '#67a66c'] : ['#285d32', '#34723b', '#3f8340', '#509345', '#609e44', '#72ac49', '#86b74f'];
   for (let layer = 0; layer < 7; layer++) {
-    const radius = 1.83 - layer * 0.235;
+    const radius = (1.83 - layer * 0.235) * (coastal ? 1.13 : 1);
     const height = 1.8 - layer * 0.105;
     const y = 1.87 + layer * 0.61;
     foliage.push({ geometry: firTier(radius, height, layer), color: greens[layer],
       position: [Math.sin(layer * 1.8) * 0.075, y, Math.cos(layer * 1.7) * 0.06] });
   }
-  foliage.push({ geometry: cone(0.34, 0.99, 9), color: '#82b549', position: [0, 5.84, 0] });
+  foliage.push({ geometry: cone(0.34, 0.99, 9), color: coastal ? '#67a66c' : '#82b549', position: [0, 5.84, 0] });
   return model([
     { geometry: cyl(0.08, 0.24, 5.9, 9), color: '#705740', position: [0, 2.95, 0] },
     { geometry: ico(0.48, 0), color: '#5c7043', position: [0, 0.04, 0], scale: [1.2, 0.22, 1.1] },
@@ -583,7 +583,7 @@ function rod(a: [number, number, number], b: [number, number, number], r: number
  * Faces the road (-Z): base station near the road, summit station up the slope behind.
  * Cabins glide up one cable and down the other, disappearing into the stations.
  */
-function gondola(): PropModel {
+function gondola(detailed = false): PropModel {
   const CABLE = '#3c3f44';
   const STATION = '#7a5a3e';
   // Mountain: apex at (0, 40, 30); its surface height at horizontal distance ρ is 40·(1 − ρ/28).
@@ -608,7 +608,14 @@ function gondola(): PropModel {
   ]) {
     const rho = Math.hypot(x, z - 30);
     const y = 40 * (1 - rho / 28);
-    parts.push({ geometry: cone(1.6, 4, 7), color: PINE_GREEN, position: [x, y + 1.8, z] });
+    if (detailed) {
+      parts.push({ geometry: cyl(0.10, 0.19, 3.7, 7), color: BROWN, position: [x, y + 1.85, z] });
+      for (let tier = 0; tier < 5; tier++) {
+        parts.push({ geometry: firTier(1.35 - tier * 0.23, 1.32 - tier * 0.10, tier, 12),
+          color: ['#24573c', '#306946', '#3d7a50', '#4b8b5a', '#5b9b65'][tier],
+          position: [x, y + 0.9 + tier * 0.67, z] });
+      }
+    } else parts.push({ geometry: cone(1.6, 4, 7), color: PINE_GREEN, position: [x, y + 1.8, z] });
   }
 
   // Two cables (up on the left, down on the right), with two pylons.
@@ -1113,6 +1120,12 @@ const BUILDERS: Record<PropKind, () => PropModel> = {
 
 export function buildPropModel(kind: PropKind, detailedFoliage = false): PropModel {
   if (kind === 'alpinePine' && detailedFoliage) return alpinePineDetailed();
+  if (kind === 'pine' && detailedFoliage) return alpinePineDetailed(true);
+  if (kind === 'snowPine') return snowPine(detailedFoliage);
+  if (kind === 'skiSlope') return skiSlope(detailedFoliage);
+  if (kind === 'iceRink') return iceRink(detailedFoliage);
+  if (kind === 'sledHill') return sledHill(detailedFoliage);
+  if (kind === 'gondola') return gondola(detailedFoliage);
   if (kind === 'wildlifeBridge') return wildlifeBridge(detailedFoliage);
   if (kind === 'elk' && detailedFoliage) return wildlife('elk', true);
   if (kind === 'flowers' && detailedFoliage) return alpineFlowers();
