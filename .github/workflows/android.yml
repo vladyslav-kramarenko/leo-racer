@@ -43,6 +43,10 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run test
+      - name: Install browser for child world smoke test
+        run: npx playwright install --with-deps chromium
+      - name: Test in-game world picker
+        run: npm run test:e2e -- tests/e2e/child-world-menu.spec.ts
       - name: Generate offline Android project
         run: bash mobile/android/prepare.sh
       - name: Assemble APK
