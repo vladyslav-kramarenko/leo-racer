@@ -700,26 +700,85 @@ function fence(): PropModel {
   return model(parts);
 }
 
-function barn(): PropModel {
-  return model([
-    { geometry: rbox(6.4, 4.5, 8, 0.12), color: '#c8402f', position: [0, 2.25, 0] },
-    { geometry: prism(7, 2.8, 8.6), color: '#8f2a22', position: [0, 4.5, 0] },
-    // White corner trims.
-    { geometry: rbox(0.2, 4.5, 0.2, 0.05), color: WHITE, position: [-3.2, 2.25, -4.0] },
-    { geometry: rbox(0.2, 4.5, 0.2, 0.05), color: WHITE, position: [3.2, 2.25, -4.0] },
-    { geometry: rbox(6.6, 0.2, 0.2, 0.05), color: WHITE, position: [0, 4.5, -4.05] },
-    // Big doors with the classic X.
-    { geometry: rbox(2.7, 3.1, 0.1, 0.04), color: WHITE, position: [0, 1.55, -4.02] },
-    { geometry: rbox(2.4, 2.8, 0.12, 0.03), color: '#a8352a', position: [0, 1.55, -4.05] },
-    { geometry: box(0.15, 3.4, 0.14), color: WHITE, position: [0, 1.55, -4.1], rotation: [0, 0, 0.71] },
-    { geometry: box(0.15, 3.4, 0.14), color: WHITE, position: [0, 1.55, -4.1], rotation: [0, 0, -0.71] },
-    // Hayloft door.
-    { geometry: rbox(1.3, 1.1, 0.1, 0.04), color: WHITE, position: [0, 5.35, -4.05] },
-    { geometry: rbox(1.05, 0.85, 0.12, 0.03), color: '#5a2a1e', position: [0, 5.35, -4.08] },
-    // Little cupola on the ridge.
-    { geometry: rbox(0.9, 0.8, 0.9, 0.06), color: WHITE, position: [0, 7.6, 0] },
-    { geometry: cone(0.75, 0.6, 4), color: '#8f2a22', position: [0, 8.3, 0], rotation: [0, Math.PI / 4, 0] },
-  ]);
+/** A single farmstead with a deliberately separated wooden mill tower.
+ * The rotor is mounted above the highest point of the barn and annex. */
+function barn(detailed = false): PropModel {
+  const red = '#c83b2e', darkRed = '#ab3028', cream = '#fff0d8', roof = '#48484b';
+  const profile: [number, number][] = [[-3.55,0],[-2.65,1.75],[-1.35,2.8],[1.35,2.8],[2.65,1.75],[3.55,0]];
+  const parts: ColoredPart[] = [
+    { geometry: rbox(6.5,4.4,8,0.12), color: red, position: [0,2.2,0] },
+    { geometry: extrudeProfile(profile,8.55,0.03), color: red, position: [0,4.4,0] },
+    // Four pitched roof faces and cream gable fascia.
+    ...profile.slice(0,-1).flatMap((p,i): ColoredPart[] => {
+      const n=profile[i+1], dx=n[0]-p[0], dy=n[1]-p[1], len=Math.hypot(dx,dy);
+      const angle=Math.atan2(dy,dx), x=(p[0]+n[0])/2, y=4.4+(p[1]+n[1])/2;
+      return [
+        { geometry: rbox(len+0.08,0.16,8.9,0.035), color: roof, position: [x,y+0.1,0], rotation:[0,0,angle] },
+        { geometry: box(len+0.1,0.16,0.17), color: cream, position:[x,y+0.10,-4.46],rotation:[0,0,angle] },
+      ];
+    }),
+    { geometry: rbox(4.9,3.05,5.2,0.10), color: red, position:[5.5,1.525,1.2] },
+    { geometry: prism(5.35,1.3,5.6), color:'#a65a42', position:[5.5,3.05,1.2] },
+    { geometry: box(1.1,1.22,0.12), color:cream, position:[5.6,1.65,-1.43] },
+    { geometry: box(0.87,0.96,0.14), color:GLASS, position:[5.6,1.65,-1.50] },
+    { geometry: box(0.075,1.0,0.15), color:cream, position:[5.6,1.65,-1.52] },
+    { geometry: box(1.0,0.075,0.15), color:cream, position:[5.6,1.65,-1.52] },
+    { geometry: rbox(1.0,0.85,1.0,0.055), color:cream, position:[0,7.65,1.7] },
+    { geometry: box(0.6,0.45,0.08), color:darkRed, position:[0,7.65,1.16] },
+    { geometry: cone(0.8,0.65,4), color:'#9b382a', position:[0,8.35,1.7],rotation:[0,Math.PI/4,0] },
+  ];
+  for (const x of [-3.22,3.22]) parts.push({geometry:box(0.19,4.4,0.19),color:cream,position:[x,2.2,-4.02]});
+  for (const x of [-1.14,1.14]) {
+    parts.push({geometry:rbox(2.2,3.15,0.1,0.035),color:cream,position:[x,1.6,-4.06]});
+    parts.push({geometry:box(1.91,2.87,0.1),color:darkRed,position:[x,1.6,-4.13]});
+    for (const angle of [-0.57,0.57]) parts.push({geometry:box(0.13,3.28,0.11),color:cream,position:[x,1.6,-4.20],rotation:[0,0,angle]});
+  }
+  parts.push(
+    {geometry:box(1.35,1.25,0.10),color:cream,position:[0,5.68,-4.32]},
+    {geometry:box(1.09,1.0,0.12),color:'#34434b',position:[0,5.68,-4.39]},
+    {geometry:box(0.09,1.0,0.13),color:cream,position:[0,5.68,-4.45]},
+    {geometry:box(1.1,0.09,0.13),color:cream,position:[0,5.68,-4.45]},
+  );
+  if (detailed) {
+    for (let x=-3.0;x<=3.0;x+=0.44) parts.push({geometry:box(0.025,4.32,0.025),color:'#ad3029',position:[x,2.18,-4.01]});
+    for (let z=-3.8;z<=3.8;z+=0.48) for(const x of [-3.255,3.255])
+      parts.push({geometry:box(0.025,4.32,0.025),color:'#ad3029',position:[x,2.18,z]});
+  }
+  // The tower stands independently behind the left end, not inside the roof.
+  const tx=-6.4,tz=2.0,hubY=13.3,hubZ=tz-1.05;
+  const timber='#986339', trim='#c18c53';
+  const strut=(a:[number,number,number],b:[number,number,number],w:number,color:string):ColoredPart=>{
+    const av=new THREE.Vector3(...a),bv=new THREE.Vector3(...b),delta=bv.clone().sub(av);
+    const q=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),delta.clone().normalize());
+    const e=new THREE.Euler().setFromQuaternion(q);
+    return {geometry:box(w,delta.length(),w),color,position:[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2],rotation:[e.x,e.y,e.z]};
+  };
+  for(const x of [-1,1]) for(const z of [-1,1]) {
+    parts.push(strut([tx+x*1.45,0,tz+z*1.45],[tx+x*0.60,12.8,tz+z*0.60],0.26,timber));
+    for(let k=0;k<3;k++){
+      const y=k*4.0, r=1.45-y*0.066, next=r-0.26;
+      parts.push(strut([tx+x*r,y,tz+z*r],[tx-x*next,y+4,tz+z*next],0.12,trim));
+    }
+  }
+  for(const y of [4.1,8.1,12.5]) {
+    const r=1.5-y*0.055;
+    parts.push({geometry:box(r*2+0.35,0.18,r*2+0.35),color:timber,position:[tx,y,tz]});
+  }
+  parts.push({geometry:rbox(1.55,1.35,1.6,0.13),color:'#b94731',position:[tx,hubY,tz]});
+  parts.push({geometry:cyl(0.26,0.26,0.65,12),color:'#885633',position:[tx,hubY,tz-0.84],rotation:FACING_Z});
+  const blades: ColoredPart[] = [
+    {geometry:cyl(0.42,0.42,0.34,16),color:'#b83c27',position:[tx,hubY,hubZ-0.22],rotation:FACING_Z},
+    {geometry:cyl(0.19,0.19,0.39,12),color:cream,position:[tx,hubY,hubZ-0.25],rotation:FACING_Z},
+  ];
+  for(let i=0;i<4;i++){
+    const a=i*Math.PI/2;
+    const pos=(r:number,side=0,z=hubZ):[number,number,number]=>[tx+Math.sin(a)*r+Math.cos(a)*side,hubY+Math.cos(a)*r-Math.sin(a)*side,z];
+    blades.push({geometry:box(0.14,3.35,0.13),color:timber,position:pos(1.94),rotation:[0,0,-a]});
+    blades.push({geometry:rbox(0.66,2.55,0.11,0.025),color:cream,position:pos(2.12,0.26,hubZ-0.12),rotation:[0,0,-a]});
+    blades.push({geometry:box(0.68,0.18,0.13),color:'#d95c3e',position:pos(3.36,0.26,hubZ-0.13),rotation:[0,0,-a]});
+    if(detailed) for(let k=0;k<5;k++) blades.push({geometry:box(0.67,0.035,0.03),color:'#c4aa87',position:pos(1.12+k*0.5,0.26,hubZ-0.19),rotation:[0,0,-a]});
+  }
+  return model(parts,{placementExclusion:[25,19],parts:[part(blades,[tx,hubY,hubZ],{type:'spin',axis:'z',speed:0.65})]});
 }
 
 function silo(): PropModel {
@@ -1150,6 +1209,7 @@ const BUILDERS: Record<PropKind, () => PropModel> = {
 };
 
 export function buildPropModel(kind: PropKind, detailedFoliage = false): PropModel {
+  if (kind === 'barn' && detailedFoliage) return barn(true);
   if (kind === 'alpinePine' && detailedFoliage) return alpinePineDetailed();
   if (kind === 'pine' && detailedFoliage) return alpinePineDetailed(true);
   if (kind === 'snowPine') return snowPine(detailedFoliage);
