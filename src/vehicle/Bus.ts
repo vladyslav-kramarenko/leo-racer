@@ -87,12 +87,13 @@ function bodyParts(): ColoredPart[] {
     // Rear emergency door (yellow, black outline) with two windows and a handle.
     { geometry: rbox(1.15, 1.8, 0.04, 0.03, 1), color: BLACK, position: [0, 1.5, 3.505] },
     { geometry: rbox(1.03, 1.68, 0.04, 0.03, 1), color: BUS_YELLOW, position: [0, 1.5, 3.515] },
-    { geometry: rbox(0.42, 0.6, 0.05, 0.03, 1), color: GLASS, position: [-0.25, 2.0, 3.53] },
-    { geometry: rbox(0.42, 0.6, 0.05, 0.03, 1), color: GLASS, position: [0.25, 2.0, 3.53] },
+    { geometry: rbox(0.42, 0.6, 0.05, 0.03, 1), color: BLACK, position: [-0.25, 2.0, 3.53] },
+    { geometry: rbox(0.42, 0.6, 0.05, 0.03, 1), color: BLACK, position: [0.25, 2.0, 3.53] },
     { geometry: box(0.3, 0.05, 0.06), color: CHROME, position: [0.3, 1.45, 3.54] },
 
     // Boards for the SCHOOL BUS signs on the roof edge.
-    { geometry: rbox(1.56, 0.3, 0.06, 0.03, 1), color: BLACK, position: [0, 2.68, 3.43] },
+    { geometry: rbox(2.36, 0.36, 0.30, 0.12, 3), color: BUS_YELLOW, position: [0, 2.49, 3.39] },
+    { geometry: rbox(1.12, 0.23, 0.045, 0.025, 2), color: BLACK, position: [0, 2.51, 3.55] },
     { geometry: rbox(1.56, 0.3, 0.06, 0.03, 1), color: BLACK, position: [0, 2.68, -2.63] },
 
     // Amber roof warning lights at the front.
@@ -117,6 +118,24 @@ function bodyParts(): ColoredPart[] {
     { geometry: cyl(0.09, 0.09, 0.03, 10), color: CHROME, position: [-1.27, 1.0, 1.3], rotation: [0, 0, Math.PI / 2] },
   ];
 
+  // Recessed rear lamps, attached to the body instead of floating above the roof.
+  for (const side of [-1, 1]) {
+    for (const [x, y, radius, z] of [[0.96, 2.49, 0.145, 3.54], [0.96, 1.08, 0.163, 3.50]]) {
+      parts.push(
+        { geometry: cyl(radius + 0.034, radius + 0.034, 0.095, 20), color: BLACK, position: [side * x, y, z], rotation: [Math.PI / 2, 0, 0] },
+        { geometry: cyl(radius + 0.012, radius + 0.012, 0.04, 20), color: '#9da0a0', position: [side * x, y, z + 0.055], rotation: [Math.PI / 2, 0, 0] },
+      );
+    }
+    parts.push(
+      { geometry: cyl(0.115, 0.115, 0.075, 16), color: BLACK, position: [side * 0.65, 2.49, 3.53], rotation: [Math.PI / 2, 0, 0] },
+      { geometry: cyl(0.087, 0.087, 0.04, 16), color: '#e7a025', position: [side * 0.65, 2.49, 3.58], rotation: [Math.PI / 2, 0, 0] },
+      { geometry: rbox(0.23, 0.11, 0.075, 0.025, 2), color: DARK, position: [side * 0.96, 0.87, 3.50] },
+      { geometry: rbox(0.17, 0.067, 0.04, 0.02, 2), color: '#e6e7df', position: [side * 0.96, 0.87, 3.55] },
+      { geometry: rbox(0.085, 0.18, 0.065, 0.02, 2), color: DARK, position: [-0.51, 1.5 + side * 0.52, 3.54] },
+      { geometry: rbox(0.052, 0.13, 0.035, 0.01, 1), color: CHROME, position: [-0.51, 1.5 + side * 0.52, 3.58] },
+      { geometry: rbox(0.24, 0.065, 0.045, 0.014, 1), color: '#a72e26', position: [side * 1.0, 0.62, 3.68] },
+    );
+  }
   // Five side windows per side.
   for (let i = 0; i < 5; i++) {
     const z = -1.55 + i * 1.08;
@@ -154,21 +173,23 @@ export class Bus implements VehicleModel {
   constructor() {
     const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     this.body.add(new THREE.Mesh(buildColoredGeometry(bodyParts()), material));
-    this.body.add(...createSchoolBusSigns());
+    this.body.add(...createSchoolBusSigns(), createRearCabinWindow());
     this.body.add(this.createStopArm(material));
 
     // Tail lights and school-bus roof lights, all flashing together.
     const glowTexture = createGlowTexture();
-    const lightGeometry = new RoundedBoxGeometry(0.34, 0.34, 0.06, 2, 0.06);
-    for (const [x, y, size] of [
-      [-0.95, 1.1, 1.3],
-      [0.95, 1.1, 1.3],
-      [-0.8, 2.45, 1.1],
-      [0.8, 2.45, 1.1],
+    const lightGeometry = new THREE.CircleGeometry(1, 24);
+    const lensTexture = createLensTexture();
+    for (const [x, y, size, radius, z] of [
+      [-0.96, 1.08, 1.05, 0.158, 3.58],
+      [0.96, 1.08, 1.05, 0.158, 3.58],
+      [-0.96, 2.49, 0.92, 0.14, 3.62],
+      [0.96, 2.49, 0.92, 0.14, 3.62],
     ] as const) {
-      const lightMaterial = new THREE.MeshBasicMaterial({ color: LIGHT_DIM.clone() });
+      const lightMaterial = new THREE.MeshBasicMaterial({ color: LIGHT_DIM.clone(), map: lensTexture });
       const light = new THREE.Mesh(lightGeometry, lightMaterial);
-      light.position.set(x, y, 3.53);
+      light.scale.setScalar(radius);
+      light.position.set(x, y, z);
       const glow = new THREE.Sprite(
         new THREE.SpriteMaterial({
           map: glowTexture,
@@ -178,7 +199,7 @@ export class Bus implements VehicleModel {
           transparent: true,
         }),
       );
-      glow.position.set(x, y, 3.75);
+      glow.position.set(x, y, z + 0.05);
       glow.scale.setScalar(size);
       glow.visible = false;
       this.body.add(light, glow);
@@ -272,12 +293,65 @@ function createSchoolBusSigns(): THREE.Mesh[] {
   const material = new THREE.MeshBasicMaterial({ map: texture });
   const geometry = new THREE.PlaneGeometry(1.46, 0.24);
 
-  const rear = new THREE.Mesh(geometry, material);
-  rear.position.set(0, 2.68, 3.465);
+  const rear = new THREE.Mesh(new THREE.PlaneGeometry(1.04, 0.20), material);
+  rear.position.set(0, 2.51, 3.576);
   const front = new THREE.Mesh(geometry, material);
   front.position.set(0, 2.68, -2.665);
   front.rotation.y = Math.PI;
   return [rear, front];
+}
+
+/** Baked cabin perspective: no expensive transparent geometry, works in Low. */
+function createRearCabinWindow(): THREE.Mesh {
+  const { canvas, ctx } = makeCanvas(128, 128);
+  ctx.fillStyle = '#ffc21a';
+  ctx.fillRect(0, 0, 128, 128);
+  for (const left of [3, 70]) {
+    ctx.save();
+    ctx.beginPath(); ctx.rect(left, 3, 55, 122); ctx.clip();
+    const glass = ctx.createLinearGradient(0, 0, 0, 128);
+    glass.addColorStop(0, '#b4ced8'); glass.addColorStop(0.36, '#789aa9'); glass.addColorStop(1, '#293f50');
+    ctx.fillStyle = glass; ctx.fillRect(left, 3, 55, 122);
+    const cx = left + (left < 64 ? 51 : 4);
+    ctx.fillStyle = '#d1d7c9';
+    ctx.beginPath(); ctx.moveTo(left, 3); ctx.lineTo(left + 55, 3);
+    ctx.lineTo(cx + 7, 28); ctx.lineTo(cx - 7, 28); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#abd8e4'; ctx.fillRect(cx - 6, 28, 12, 15);
+    const dir = left < 64 ? -1 : 1;
+    for (let row = 3; row >= 0; row--) {
+      const depth = row / 3;
+      const w = 30 - 21 * depth, h = 39 - 26 * depth;
+      const y = 113 - 66 * depth, x = cx + dir * (10 + 22 * (1 - depth));
+      const gradient = ctx.createLinearGradient(0, y - h, 0, y);
+      gradient.addColorStop(0, '#6e9aa9'); gradient.addColorStop(1, '#304d61');
+      ctx.fillStyle = gradient; ctx.strokeStyle = '#2b414e'; ctx.lineWidth = 1.3;
+      ctx.fillRect(x - w / 2, y - h, w, h); ctx.strokeRect(x - w / 2, y - h, w, h);
+    }
+    ctx.fillStyle = 'rgba(208,235,255,0.13)'; ctx.fillRect(left, 3, 55, 122);
+    ctx.beginPath(); ctx.moveTo(left + 5, 4); ctx.lineTo(left + 12, 4); ctx.lineTo(left + 43, 124); ctx.lineTo(left + 37, 124); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#26353c'; ctx.lineWidth = 3; ctx.strokeRect(left + 1, 4, 53, 120);
+    ctx.restore();
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.59), new THREE.MeshBasicMaterial({ map: texture }));
+  mesh.position.set(0, 2.0, 3.565);
+  return mesh;
+}
+
+function createLensTexture(): THREE.Texture {
+  const { canvas, ctx } = makeCanvas(64, 64);
+  const gradient = ctx.createRadialGradient(22, 17, 2, 32, 32, 34);
+  gradient.addColorStop(0, '#ffffff'); gradient.addColorStop(0.58, '#dedede'); gradient.addColorStop(1, '#888888');
+  ctx.fillStyle = gradient; ctx.fillRect(0, 0, 64, 64);
+  ctx.strokeStyle = 'rgba(50,50,50,0.19)'; ctx.lineWidth = 1.5;
+  for (let x = 6; x < 64; x += 6) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 64); ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(17, 13, 20, 4);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
 }
 
 function createGlowTexture(): THREE.Texture {
