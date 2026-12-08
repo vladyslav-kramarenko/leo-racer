@@ -46,6 +46,16 @@ describe('saved pedal defaults', () => {
     expect(loadSettings().worldId).toBe('nature');
   });
 
+  it('defaults to fifteen minutes without overriding saved parental preferences', () => {
+    expect(loadSettings().playTimeMinutes).toBe(15);
+    values.set('leo.settings', JSON.stringify({ soundOn: false }));
+    expect(loadSettings().playTimeMinutes).toBe(15);
+    saveSettings({ playTimeMinutes: null });
+    expect(loadSettings().playTimeMinutes).toBeNull();
+    saveSettings({ playTimeMinutes: 5 });
+    expect(loadSettings().playTimeMinutes).toBe(5);
+  });
+
   it('defaults to the bus horn and preserves valid choices across reloads', () => {
     expect(loadSettings().defaultHorn).toBe(DEFAULT_HORN);
     saveSettings({ defaultHorn: 0 });
