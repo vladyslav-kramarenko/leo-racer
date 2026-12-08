@@ -38,7 +38,7 @@ function fallenLeaves(x = 0, z = 0): ColoredPart[] {
   });
 }
 
-export function autumnTree(): PropModel {
+export function autumnTree(detailed = false): PropModel {
   const parts: ColoredPart[] = [
     { geometry: cyl(0.24, 0.4, 3.8, 8), color: WOOD, position: [0, 1.9, 0] },
     { geometry: cyl(0.12, 0.2, 1.8, 6), color: WOOD, position: [-0.5, 3, 0], rotation: [0, 0, 0.7] },
@@ -49,6 +49,16 @@ export function autumnTree(): PropModel {
     { geometry: ico(1.15, 1), color: LEAVES[3], position: [0.25, 5.55, 0.1] },
     ...fallenLeaves(),
   ];
+  if (detailed) {
+    // Add smaller overlapping crown lobes instead of simply subdividing the old silhouette.
+    for (let i=0;i<9;i++) {
+      const a=i*2.399;
+      parts.push({geometry:ico(0.72+(i%3)*0.09,2),color:LEAVES[i%LEAVES.length],
+        position:[Math.cos(a)*1.45,4.85+(i%3)*0.48,Math.sin(a)*1.23],
+        scale:[1.15,1.05,1]});
+    }
+    return {body:buildColoredGeometry(parts,true)};
+  }
   return model(parts);
 }
 
