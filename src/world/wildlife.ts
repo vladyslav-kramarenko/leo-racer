@@ -105,7 +105,36 @@ export function wildlifeBridge(): PropModel {
   const shape = new THREE.Shape(profile.map(([x, y]) => new THREE.Vector2(x, y)));
   const arch = new THREE.ExtrudeGeometry(shape, { depth: 14, bevelEnabled: false });
   arch.translate(0, 0, -7);
-  parts.push({ geometry: arch, color: '#a89d86' });
+  parts.push({ geometry: arch, color: '#98958a' });
+  // Stone voussoirs follow the existing portal without reducing vehicle clearance.
+  const portal: V3[] = [[-11, 0, 0], [-9, 4.8, 0], [-7, 6.5, 0], [7, 6.5, 0], [9, 4.8, 0], [11, 0, 0]];
+  for (const faceZ of [-7.12, 7.12]) {
+    for (let segment = 0; segment < portal.length - 1; segment++) {
+      const a = portal[segment], b = portal[segment + 1];
+      const dx = b[0] - a[0], dy = b[1] - a[1];
+      const length = Math.hypot(dx, dy);
+      const count = Math.ceil(length / 1.15);
+      for (let j = 0; j < count; j++) {
+        const t = (j + 0.5) / count;
+        const palette = ['#c1b8a5', '#aba897', '#b5b19e', '#9e9c8c'];
+        parts.push({ geometry: rbox(length / count - 0.055, 0.48, 0.24, 0.055),
+          color: palette[(segment + j) % palette.length],
+          position: [a[0] + dx * t - dy / length * 0.25, a[1] + dy * t + dx / length * 0.25, faceZ],
+          rotation: [0, 0, Math.atan2(dy, dx)] });
+      }
+    }
+    // Rounded rock clusters and shrubs turn the broad concrete wings into rocky slopes.
+    for (const side of [-1, 1]) {
+      for (let j = 0; j < 6; j++) {
+        const x = side * (13 + j * 2.9);
+        const y = 8.25 * (32 - Math.abs(x)) / 21;
+        parts.push({ geometry: ico(1, 1), color: j % 2 ? '#858b81' : '#a4a497',
+          position: [x, y * 0.43, faceZ + Math.sign(faceZ) * 0.12], scale: [1.5, 0.9, 0.45] });
+        parts.push({ geometry: ico(1, 1), color: j % 2 ? '#547947' : '#62884f',
+          position: [x, Math.max(0.3, y * 0.85), faceZ + Math.sign(faceZ) * 0.15], scale: [1.1, 0.6, 0.45] });
+      }
+    }
+  }
   const turfProfile: [number, number][] = [[-32, 0.2], [-11, 8.5], [11, 8.5], [32, 0.2], [32, 0], [11, 8.25], [-11, 8.25], [-32, 0]];
   const turfShape = new THREE.Shape(turfProfile.map(([x, y]) => new THREE.Vector2(x, y)));
   const turf = new THREE.ExtrudeGeometry(turfShape, { depth: 14.6, bevelEnabled: false });
