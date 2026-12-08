@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CONFIG } from '../game/config';
 import { buildColoredGeometry, ico, makeCanvas, type ColoredPart } from './geometry';
 import { createMountainRange } from './mountains';
+import { captureAlpineHorizon, rippleNormalTexture } from './alpineSurfaces';
 import { createRng } from './random';
 import type { RoadGenerator } from './RoadGenerator';
 import type { ChunkManager } from './ChunkManager';
@@ -13,6 +14,9 @@ export class AlpineScenery {
   private readonly peaks: THREE.Mesh;
   private readonly clouds: THREE.Group;
   private readonly waterTexture: THREE.CanvasTexture;
+  private readonly waterMaterial: THREE.MeshPhongMaterial;
+  private rippleNormals: THREE.DataTexture | null = null;
+  private horizonCapture: THREE.WebGLCubeRenderTarget | null = null;
   private readonly lakeMeshes: THREE.Mesh[] = [];
   private readonly reliefMeshes: THREE.Mesh[] = [];
   private readonly shoreMeshes: THREE.Mesh[] = [];
@@ -61,7 +65,7 @@ export class AlpineScenery {
     this.group.add(this.clouds);
 
     this.waterTexture = createWaterTexture();
-    const material = new THREE.MeshPhongMaterial({
+    const material = this.waterMaterial = new THREE.MeshPhongMaterial({
       map: this.waterTexture, vertexColors: true, side: THREE.DoubleSide,
       emissive: '#164d53', emissiveIntensity: 0.17,
       shininess: 72, specular: '#667c85',
@@ -188,11 +192,36 @@ export class AlpineScenery {
     shore.visible = shoreVisible;
   }
 
+  /** High only: capture the surrounding mountain/sky geometry once. */
+  enableReflections(renderer: THREE.WebGLRenderer, sky: THREE.Mesh, hills: THREE.Mesh): void {
+    if (this.horizonCapture) return;
+    try {
+      this.horizonCapture = captureAlpineHorizon(renderer, [sky, hills, this.peaks]);
+      this.waterMaterial.envMap = this.horizonCapture.texture;
+      this.waterMaterial.combine = THREE.MixOperation;
+      this.waterMaterial.reflectivity = 0.42;
+      this.rippleNormals = rippleNormalTexture();
+      this.waterMaterial.normalMap = this.rippleNormals;
+      this.waterMaterial.normalScale.set(0.45, 0.45);
+      this.waterMaterial.needsUpdate = true;
+    } catch (error) {
+      // The existing lake remains playable if the optional cube capture fails.
+      console.warn('[leo] alpine reflections unavailable', error);
+    }
+  }
+
+  setRain(rain: number): void {
+    if (!this.rippleNormals) return;
+    this.waterMaterial.normalScale.setScalar(0.42 + 0.48 * rain);
+    this.waterMaterial.reflectivity = 0.42 - 0.14 * rain;
+  }
+
   update(focus: THREE.Vector3, timeSec: number): void {
     this.peaks.position.set(focus.x, 0, focus.z);
     this.clouds.position.set(focus.x, 0, focus.z);
     this.clouds.rotation.y = timeSec * 0.0015;
     this.waterTexture.offset.set(timeSec * 0.012, timeSec * 0.006);
+    this.rippleNormals?.offset.set(-timeSec * 0.017, timeSec * 0.011);
   }
 }
 
