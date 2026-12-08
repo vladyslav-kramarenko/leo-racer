@@ -468,6 +468,29 @@ function bush(): PropModel {
   return model(parts);
 }
 
+function alpineFlowers(): PropModel {
+  const parts: ColoredPart[] = [];
+  for (let i = 0; i < 12; i++) {
+    const a = i * 2.39996;
+    const r = 0.17 + 0.77 * Math.sqrt(i / 12);
+    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    const h = 0.24 + (i % 5) * 0.105;
+    const color = i % 4 === 0 ? '#fff3b2' : i % 4 === 1 ? '#ffe144' : i % 4 === 2 ? '#a46df1' : '#f6f5ec';
+    parts.push({ geometry: cyl(0.019, 0.026, h, 4), color: '#558e36', position: [x, h / 2, z] });
+    parts.push({ geometry: ico(0.105, 0), color: '#80ad43', position: [x + 0.06, h * 0.36, z], scale: [1.2, 0.25, 0.55], rotation: [0, a, 0.35] });
+    if (i % 4 === 2) {
+      for (let j = 0; j < 3; j++) parts.push({ geometry: ico(0.10 - j * 0.02, 0), color, position: [x, h + 0.055 + j * 0.09, z] });
+    } else {
+      for (let j = 0; j < 5; j++) {
+        const t = j * Math.PI * 2 / 5;
+        parts.push({ geometry: ico(0.069, 0), color, position: [x + 0.072 * Math.cos(t), h + 0.05, z + 0.072 * Math.sin(t)], scale: [1, 0.42, 1] });
+      }
+      parts.push({ geometry: ico(0.055, 0), color: '#f1ac27', position: [x, h + 0.075, z] });
+    }
+  }
+  return model(parts);
+}
+
 function flowers(): PropModel {
   const parts: ColoredPart[] = [{ geometry: ico(0.75, 1), color: '#5aa646', position: [0, 0.18, 0], scale: [1.3, 0.32, 1.1] }];
   const colors = ['#ff5b6e', '#ffd23f', '#ff8fd0', '#ffffff', '#b07cff'];
@@ -1092,6 +1115,7 @@ export function buildPropModel(kind: PropKind, detailedFoliage = false): PropMod
   if (kind === 'alpinePine' && detailedFoliage) return alpinePineDetailed();
   if (kind === 'wildlifeBridge') return wildlifeBridge(detailedFoliage);
   if (kind === 'elk' && detailedFoliage) return wildlife('elk', true);
+  if (kind === 'flowers' && detailedFoliage) return alpineFlowers();
   return BUILDERS[kind]();
 }
 
