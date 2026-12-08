@@ -61,6 +61,7 @@ export class ObjectSpawner {
     private readonly preset: PropsPreset,
     slots: number,
     night?: NightPreset,
+    private readonly placementAllowed?: (s: number, d: number, scale: number) => boolean,
   ) {
     this.shoulderProp = preset.shoulderProp ?? 'cone';
     const kinds = new Map<PropKind, number>();
@@ -165,6 +166,7 @@ export class ObjectSpawner {
       const s = s0 + rng() * L;
       const d = side * (EDGE + randRange(rng, spec.minDistance, spec.maxDistance));
       const scale = randRange(rng, spec.scale[0], spec.scale[1]);
+      if (this.placementAllowed && !this.placementAllowed(s, d, scale)) continue;
       const point = this.road.point(s, d);
       if (this.exclusionAreas.some(({ bounds, rotation }) => {
         const dx = point.x - bounds.x;
