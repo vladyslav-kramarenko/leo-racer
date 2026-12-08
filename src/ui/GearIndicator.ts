@@ -4,11 +4,14 @@ import { h } from './dom';
 export class GearIndicator {
   private readonly label = h('span', { class: 'gear-indicator-label', 'aria-hidden': 'true' }, 'GEAR');
   private readonly number = h('span', { class: 'gear-indicator-number' });
+  private readonly mascot = h('img', { class: 'gear-indicator-leo', src: '/images/leo-mascot.webp',
+    alt: '', width: 320, height: 213, draggable: 'false', 'aria-hidden': 'true' });
   readonly el = h('div', { class: 'gear-indicator hidden', role: 'status', 'data-testid': 'gear-indicator' },
-    this.label, this.number);
+    this.mascot, h('div', { class: 'gear-indicator-board' }, this.label, this.number));
   private timer: ReturnType<typeof setTimeout> | undefined;
 
   mount(parent: HTMLElement): void {
+    this.mascot.addEventListener('error', () => this.mascot.classList.add('hidden'));
     parent.append(this.el);
   }
 
