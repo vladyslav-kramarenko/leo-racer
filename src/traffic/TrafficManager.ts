@@ -125,7 +125,11 @@ export class TrafficManager {
       v.age += dt;
       const speed = bus.speed ?? CONFIG.driving.speed;
       const result = stepTraffic(v, { ...bus, speed, previousS: bus.previousS ?? bus.s - speed * dt }, dt);
-      if (result.contact) this.contactListener?.(result.side);
+      if (result.contact) {
+        v.mesh.rotation.z = result.side * Math.sign(v.speed) * 0.065;
+        this.contactListener?.(result.side);
+      }
+      v.mesh.rotation.z *= Math.exp(-3.8 * dt);
       const ds = v.s - bus.s;
       if (v.overtaking && !v.passed && ds > 0) {
         v.passed = true;
@@ -172,6 +176,7 @@ export class TrafficManager {
     v.speedScale = 1;
     v.contactActive = false;
     v.contactSide = 0;
+    v.mesh.rotation.z = 0;
     v.overtaking = overtaking;
     v.passed = false;
     v.mesh.geometry = FLASHING.has(kind) ? variants[0] : variants[Math.floor(this.rng() * variants.length)];
