@@ -38,15 +38,15 @@ export interface TrafficVehicle {
 }
 
 /** Geometry variants per kind (cars come in several colours). Built once, shared by the pool. */
-export function buildTrafficGeometries(kinds: readonly TrafficKind[]): Map<TrafficKind, THREE.BufferGeometry[]> {
+export function buildTrafficGeometries(kinds: readonly TrafficKind[], preserveNormals = false): Map<TrafficKind, THREE.BufferGeometry[]> {
   const out = new Map<TrafficKind, THREE.BufferGeometry[]>();
   for (const kind of new Set(kinds)) {
     switch (kind) {
       case 'car':
-        out.set(kind, CAR_COLORS.map((c) => buildColoredGeometry(carParts(c))));
+        out.set(kind, CAR_COLORS.map((c) => buildColoredGeometry(carParts(c), preserveNormals)));
         break;
       case 'pickup':
-        out.set(kind, ['#3d7be0', '#e8453c', '#6b6f75'].map((c) => buildColoredGeometry(pickupParts(c))));
+        out.set(kind, ['#3d7be0', '#e8453c', '#6b6f75'].map((c) => buildColoredGeometry(pickupParts(c), preserveNormals)));
         break;
       case 'skiPickup':
         out.set(kind, ['#318caa', '#c65a53'].map((c) => buildColoredGeometry(skiPickupParts(c))));
@@ -73,16 +73,16 @@ export function buildTrafficGeometries(kinds: readonly TrafficKind[]): Map<Traff
         out.set(kind, [buildColoredGeometry(cityBusParts())]);
         break;
       case 'camper':
-        out.set(kind, [buildColoredGeometry(camperParts())]);
+        out.set(kind, [buildColoredGeometry(camperParts(), preserveNormals)]);
         break;
       case 'alpineSuv':
-        out.set(kind, ['#a64637', '#286b83', '#e4e2d8', '#48684e'].map(c => buildColoredGeometry(alpineSuvParts(c))));
+        out.set(kind, ['#a64637', '#286b83', '#e4e2d8', '#48684e'].map(c => buildColoredGeometry(alpineSuvParts(c), preserveNormals)));
         break;
       case 'canoeVan':
-        out.set(kind, ['#469d9b', '#d4d5c4'].map(c => buildColoredGeometry(canoeVanParts(c))));
+        out.set(kind, ['#469d9b', '#d4d5c4'].map(c => buildColoredGeometry(canoeVanParts(c), preserveNormals)));
         break;
       case 'parkShuttle':
-        out.set(kind, [buildColoredGeometry(parkShuttleParts())]);
+        out.set(kind, [buildColoredGeometry(parkShuttleParts(), preserveNormals)]);
         break;
       case 'sportsCar':
         // Classic 80s supercar colours.
