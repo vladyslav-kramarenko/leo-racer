@@ -211,6 +211,8 @@ export type TrafficKind =
 export interface TrafficPreset {
   enabled: boolean;
   contactShadows?: boolean;
+  /** Smooth painted toy finish for this world's traffic. */
+  polishedMaterials?: boolean;
   vehicles: TrafficKind[];
   /** Kinds that come from behind and zoom past the bus here; elsewhere they drive like normal traffic. */
   overtaking?: TrafficKind[];
