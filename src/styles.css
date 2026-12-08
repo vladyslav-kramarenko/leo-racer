@@ -805,8 +805,9 @@ body {
 }
 .gear-indicator {
   position: absolute;
-  top: calc(26px + env(safe-area-inset-top, 0px));
-  right: calc(26px + env(safe-area-inset-right, 0px));
+  z-index: 2;
+  top: calc(68px + env(safe-area-inset-top, 0px));
+  right: calc(18px + env(safe-area-inset-right, 0px));
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -943,6 +944,5 @@ body {
 .child-world-panel .world-card { padding: 4px; gap: 3px; font-size: clamp(12px, 3.6vh, 16px); }
 .child-world-panel .world-card img, .child-world-panel .world-card-blank { height: clamp(44px, 25vh, 120px); }
 .child-world-panel .world-card span { line-height: 1.2; }
-#app:has(.child-world-trigger:not(.hidden)) .gear-indicator { top: calc(68px + env(safe-area-inset-top, 0px)); }
 #app:has(.child-world-trigger:not(.hidden)) .diagnostics { top: calc(68px + env(safe-area-inset-top, 0px)); }
 
