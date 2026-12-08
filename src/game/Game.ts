@@ -93,7 +93,13 @@ export class Game {
     const contact = () => {
       if (this.driving && !this.paused && !this.isEnding()) this.input.gamepad.haptics.impact(performance.now());
     };
-    this.traffic.onContact(contact);
+    this.traffic.onContact(side => {
+      if (!this.driving || this.paused || this.isEnding()) return;
+      this.vehicle.softBump();
+      if (this.bus instanceof Bus) this.bus.softBump(side);
+      this.audio.softBump();
+      contact();
+    });
     this.sprites.onContact(contact);
     this.sprites.onSpawn((id) => this.metrics.markImpression(id));
     this.scenes.scene.add(this.sprites.group);
@@ -255,7 +261,9 @@ export class Game {
     this.mixedSteer = this.mixer.update(manual, this.autoSteer, now, dtMs, held);
     if (this.mixer.getLastActivityMs() !== before) this.metrics.markInput();
 
+    const previousS = state.progress;
     this.vehicle.update(dt, this.mixedSteer, braking, speedMultiplier);
+    this.traffic.update(dt, this.timeSec, { s: state.progress, d: state.lateralOffset, speed: state.speed, previousS });
     if (this.driving && !ending) {
       this.input.gamepad.haptics.roadEdge(now, roadEdgeStrength(state.lateralOffset, manual, state.speed));
     }
@@ -273,7 +281,6 @@ export class Game {
     if (this.world.freightRailway) this.audio.setTrainSound(this.world.freightRailway.soundDistance(this.busPosition), soundActive);
     const santa = this.world.santaSleigh;
     if (santa) this.audio.setSantaSound(santa.isFlying() ? santa.group.position.distanceTo(this.busPosition) : Infinity, soundActive, santa.getFlightProgress());
-    this.traffic.update(dt, this.timeSec, { s: state.progress, d: state.lateralOffset });
     this.sprites.update(dt, state.progress, state.lateralOffset);
     this.cameraRig.update(dt, state.progress, state.lateralOffset, this.mixedSteer);
     this.audio.update(dt, this.mixedSteer, state.speed / CONFIG.driving.speed, this.driving,
