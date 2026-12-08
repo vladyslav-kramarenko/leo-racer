@@ -169,6 +169,7 @@ export const CONFIG = {
   traffic: {
     /** Pool size; also the hard cap for the busiest setting. */
     maxVehicles: 8,
+    stopArm: { bumperGap: 5, queueGap: 3, deceleration: 3.5 },
     sameDirectionSpeed: 0.65,
     oppositeDirectionSpeed: 0.75,
     /** Overtakers (e.g. the sports car in Nature) drive this many times the bus speed. */
