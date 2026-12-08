@@ -3,6 +3,7 @@ import { AudioManager } from './audio/AudioManager';
 import { DrawingManager } from './drawings/DrawingManager';
 import { effectiveCanMove } from './drawings/DrawingStorage';
 import { Game } from './game/Game';
+import { ScreenAwake } from './game/ScreenAwake';
 import { TiltInput } from './input/TiltInput';
 import { loadSettings, saveSettings } from './storage/settings';
 import type { SessionState } from './session/SessionState';
@@ -74,6 +75,10 @@ async function main(): Promise<void> {
   });
   void drawings.load();
 
+  const screenAwake = new ScreenAwake(
+    navigator.wakeLock?.request ? () => navigator.wakeLock.request('screen') : undefined,
+    status => { const canvas = root.querySelector('canvas'); if (canvas) canvas.dataset.wakeLock = status; },
+  );
   const diagnostics = new DiagnosticsOverlay(() => game.getLive());
   diagnostics.mount(root);
 
@@ -92,6 +97,7 @@ async function main(): Promise<void> {
     if (phase !== 'running') gearIndicator.hide();
     if (phase === 'finished') endScreen.show();
     else if (phase === 'running') endScreen.hide();
+    syncScreenAwake();
   });
 
   // Tilt: automatic on touch-first devices unless the parent decided otherwise.
@@ -146,6 +152,7 @@ async function main(): Promise<void> {
   let parentMenuPaused = false;
   let worldMenuPaused = false;
   let appHidden = document.hidden;
+  const syncScreenAwake = () => screenAwake.setActive(!appHidden && !document.hidden && !parentMenuPaused && !worldMenuPaused && (game.session.phase === 'running' || game.session.phase === 'ending'));
   const syncPause = () => {
     const paused = parentMenuPaused || worldMenuPaused || appHidden;
     if (paused) gearIndicator.hide();
@@ -153,6 +160,7 @@ async function main(): Promise<void> {
     audio.setDucked(parentMenuPaused || worldMenuPaused);
     audio.setEnabled(settings.soundOn && !appHidden);
     audio.setBackgrounded(appHidden);
+    syncScreenAwake();
   };
   const syncVisibility = () => {
     appHidden = document.hidden;
@@ -164,6 +172,8 @@ async function main(): Promise<void> {
     syncPause();
   });
   window.addEventListener('pageshow', syncVisibility);
+  window.addEventListener('pointerdown', () => screenAwake.retry());
+  window.addEventListener('keydown', () => screenAwake.retry());
   syncPause();
 
   const menu = new ParentMenu(
@@ -266,6 +276,7 @@ async function main(): Promise<void> {
     if (fullscreen) void toggleFullscreen();
     if (resumedSession) game.session.restoreAfterWorldChange(resumedSession);
     game.startDriving();
+    syncScreenAwake();
     childWorldMenu.setAvailable(game.session.phase === 'running');
     // Parent gestures only once driving started, so the start screen stays simple.
     new ParentGesture(menu).attach(root);
