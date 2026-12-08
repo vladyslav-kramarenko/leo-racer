@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../game/config';
 import { ChunkManager } from './ChunkManager';
-import { AlpineScenery, alpinePropClear } from './AlpineScenery';
+import { AlpineScenery, alpinePropClear, alpineGroundHeight } from './AlpineScenery';
 import { Guideway } from './Guideway';
 import { FreightRailway } from './FreightRailway';
 import { Snowfall } from './Snowfall';
@@ -77,7 +77,7 @@ export class WorldManager {
     this.alpine = preset.alpineScenery ? new AlpineScenery(this.road, this.chunks) : null;
     if (this.alpine) this.group.add(this.alpine.group);
     this.props = new ObjectSpawner(this.road, preset.props, this.chunks.poolSize, preset.sky.night,
-      this.alpine ? alpinePropClear : undefined);
+      this.alpine ? alpinePropClear : undefined, this.alpine ? alpineGroundHeight : undefined);
     applyGroundCutouts(this.terrain.material as THREE.MeshLambertMaterial, this.props.groundCutouts, this.props.groundCutoutRotations);
     this.chunks.onChunkAssigned((slot, index) => this.props.populate(slot, index));
     this.nightLighting = preset.sky.night ? new NightLighting(this.road, preset.props, preset.sky.night, this.chunks.poolSize) : null;
