@@ -17,5 +17,9 @@ export class Gearbox {
     this.index = Math.max(0, Math.min(GEARS.length - 1, this.index + direction));
   }
 
+  setGear(gear: number): void {
+    if (Number.isFinite(gear)) this.index = Math.max(0, Math.min(GEARS.length - 1, Math.round(gear) - 1));
+  }
+
   reset(): void { this.index = 2; }
 }

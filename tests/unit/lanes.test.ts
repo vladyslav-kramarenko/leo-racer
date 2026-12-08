@@ -77,7 +77,7 @@ describe('built-in traffic', () => {
   const preset = getPreset('construction');
   const road = new RoadGenerator(preset.road.curve);
 
-  it('reports a real overlap once before recycling the vehicle', () => {
+  it('reports a real overlap once while keeping the vehicle visible', () => {
     const traffic = new TrafficManager(road, preset.traffic, 'low', () => 0.3);
     const contact = vi.fn();
     traffic.onContact(contact);
@@ -87,9 +87,10 @@ describe('built-in traffic', () => {
     expect(vehicle).toBeDefined();
     traffic.update(0, 2, { s: vehicle.s, d: vehicle.d });
     expect(contact).toHaveBeenCalledTimes(1);
-    expect(vehicle.active).toBe(false);
+    expect(vehicle.active).toBe(true);
     traffic.update(0, 2, { s: vehicle.s, d: vehicle.d });
     expect(contact).toHaveBeenCalledTimes(1);
+    expect(vehicle.active).toBe(true);
   });
 
   it('spawns up to the density cap and never more', () => {
@@ -191,5 +192,30 @@ describe('sports car and police', () => {
     // Over the last 6 s: at most 3 changes per second.
     expect(changes).toBeLessThanOrEqual(6 * 3);
     expect(changes).toBeGreaterThan(0);
+  });
+});
+
+ describe('school bus STOP arm', () => {
+  it('queues approaching cars in both directions without passing, then releases them', () => {
+    const preset = getPreset('construction');
+    const traffic = new TrafficManager(new RoadGenerator(preset.road.curve), { enabled: true, vehicles: ['car'], overtaking: ['car'] }, 'busy', () => 0.3);
+    traffic.update(2, 2, { s: 0, d: 0 });
+    const pool = (traffic as unknown as { pool: import('../../src/traffic/TrafficVehicle').TrafficVehicle[] }).pool;
+    traffic.update(0, 2, { s: 0, d: 0 });
+    const first = pool.find(v => v.active)!;
+    Object.assign(first, { s: -35, d: -1.8, laneD: -1.8, speed: 12 });
+    const second = pool.find(v => !v.active)!;
+    Object.assign(second, { active: true, s: 35, d: 1.8, laneD: 1.8, speed: -8, halfLength: 2.5 });
+    const third = pool.find(v => !v.active)!;
+    Object.assign(third, { active: true, s: -55, d: -1.8, laneD: -1.8, speed: 12, halfLength: 2.5 });
+    for (let i = 0; i < 100; i++) traffic.update(0.1, 2+i*0.1, { s: 0, d: 0, speed: 0, stopArmActive: true });
+    expect(first.s).toBeLessThan(-9);
+    expect(second.s).toBeGreaterThan(9);
+    expect(first.speedScale).toBeCloseTo(0);
+    expect(second.speedScale).toBeCloseTo(0);
+    expect(third.s).toBeLessThan(first.s - 5);
+    const before = first.s;
+    for (let i = 0; i < 20; i++) traffic.update(0.1, 12+i*0.1, { s: 0, d: 0, speed: 0, stopArmActive: false });
+    expect(first.s).toBeGreaterThan(before);
   });
 });

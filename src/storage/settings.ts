@@ -1,4 +1,5 @@
 import { DEFAULT_HORN, normalizeHorn } from '../audio/horns';
+import type { TransmissionMode } from '../driving/AutomaticGearbox';
 import type { WheelCalibration } from '../input/SteeringState';
 import type { TrafficDensity } from '../traffic/TrafficManager';
 
@@ -14,6 +15,8 @@ export interface Settings {
   /** Session play-time limit in minutes; null = unlimited. */
   playTimeMinutes: number | null;
   trafficDensity: TrafficDensity;
+  /** null = device default (automatic on touch-first devices). */
+  transmission: TransmissionMode | null;
   /** null = automatic (on for touch-first devices). */
   tiltEnabled: boolean | null;
   tiltInvert: boolean;
@@ -30,8 +33,9 @@ const DEFAULTS: Settings = {
   worldId: 'construction',
   calibration: null,
   alphaToken: '',
-  playTimeMinutes: null,
+  playTimeMinutes: 15,
   trafficDensity: 'normal',
+  transmission: null,
   tiltEnabled: null,
   tiltInvert: false,
 };
@@ -59,6 +63,7 @@ export function loadSettings(): Settings {
     const parsed = JSON.parse(raw) as Partial<Settings>;
     return { ...DEFAULTS, ...parsed, worldCatalogVersion: 2,
       defaultHorn: normalizeHorn(parsed.defaultHorn),
+      transmission: parsed.transmission === 'automatic' || parsed.transmission === 'manual' ? parsed.transmission : null,
       worldId: parsed.worldId === 'nature' && (parsed.worldCatalogVersion ?? 1) < 2 ? 'sea-to-sky' : parsed.worldId ?? DEFAULTS.worldId,
       calibration: mergeCalibration(parsed.calibration ?? defaultCalibration, defaultCalibration) };
   } catch {

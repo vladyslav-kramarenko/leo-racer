@@ -21,7 +21,7 @@ const tmpScale = new THREE.Vector3();
  * Bake several primitive parts into one vertex-coloured, non-indexed geometry.
  * One geometry per model means one draw call per model type (with instancing).
  */
-export function buildColoredGeometry(parts: ColoredPart[]): THREE.BufferGeometry {
+export function buildColoredGeometry(parts: ColoredPart[], preserveNormals = false): THREE.BufferGeometry {
   const baked = parts.map((part) => {
     const g = part.geometry.index ? part.geometry.toNonIndexed() : part.geometry.clone();
     part.geometry.dispose();
@@ -47,7 +47,7 @@ export function buildColoredGeometry(parts: ColoredPart[]): THREE.BufferGeometry
   const merged = mergeGeometries(baked, false);
   baked.forEach((g) => g.dispose());
   if (!merged) throw new Error('Failed to merge geometry');
-  merged.computeVertexNormals();
+  if (!preserveNormals) merged.computeVertexNormals();
   merged.computeBoundingSphere();
   return merged;
 }

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CONFIG } from '../game/config';
+import { contactShadowGeometry, contactShadowMaterial } from './contactShadow';
 import { circuitPose, type CircuitPose } from './circuitPath';
 import { buildPropModel, type PartAnim, type PropModel } from './props';
 import { nightPropGeometry } from './nightProps';
@@ -15,6 +16,7 @@ interface PartPool {
 
 interface PropPool {
   kind: PropKind;
+  shadow?: THREE.InstancedMesh;
   mesh: THREE.InstancedMesh;
   perSlot: number;
   parts: PartPool[];
@@ -22,6 +24,7 @@ interface PropPool {
   /** Placed instance matrices (needed to drive animated parts). */
   base: THREE.Matrix4[];
   active: boolean[];
+  animals?: { s: number; d: number; homeD: number; scale: number; yaw: number; stride: number; moving: number }[];
   cutout?: { offset: number; footprint: NonNullable<PropModel['groundCutout']> };
   exclusion?: { offset: number; size: [number, number] };
 }
@@ -41,6 +44,7 @@ export class ObjectSpawner {
   private readonly exclusionAreas: { bounds: THREE.Vector4; rotation: THREE.Vector2 }[] = [];
   private readonly pools = new Map<PropKind, PropPool>();
   private readonly lit = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  private readonly wildlifeMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: false });
   private readonly unlit = new THREE.MeshBasicMaterial({ vertexColors: true });
   private readonly totalWeight: number;
   /** Randomly picked roadside items vs. landmarks placed every N chunks. */
@@ -49,6 +53,7 @@ export class ObjectSpawner {
   private readonly shoulderProp: PropKind;
   private readonly m = new THREE.Matrix4();
   private readonly m2 = new THREE.Matrix4();
+  private readonly m3 = new THREE.Matrix4();
   private readonly q = new THREE.Quaternion();
   private readonly v = new THREE.Vector3();
   private readonly sc = new THREE.Vector3();
@@ -61,8 +66,12 @@ export class ObjectSpawner {
     private readonly preset: PropsPreset,
     slots: number,
     night?: NightPreset,
+    private readonly placementAllowed?: (s: number, d: number, scale: number) => boolean,
+    private readonly groundHeight?: (s: number, d: number) => number,
+    detailedFoliage = false,
   ) {
     this.shoulderProp = preset.shoulderProp ?? 'cone';
+    const shadowMaterial = this.placementAllowed ? contactShadowMaterial() : null;
     const kinds = new Map<PropKind, number>();
     for (const item of preset.items) kinds.set(item.kind, Math.max(kinds.get(item.kind) ?? 0, item.maxPerChunk));
     if (preset.shoulderCones > 0) {
@@ -70,7 +79,7 @@ export class ObjectSpawner {
     }
 
     for (const [kind, perSlot] of kinds) {
-      const model = buildPropModel(kind);
+      const model = buildPropModel(kind, detailedFoliage);
       const glow = night ? nightPropGeometry(kind, night) : null;
       if (glow) (model.parts ??= []).push({ geometry: glow, pivot: [0, 0, 0], anim: { type: 'steady' }, unlit: true });
       const capacity = perSlot * slots;
@@ -85,22 +94,35 @@ export class ObjectSpawner {
           this.groundCutoutRotations.push(new THREE.Vector2(1, 0));
         }
       }
-      const mesh = this.instanced(model.body, this.lit, capacity);
+      const isWildlife = ['elk', 'moose', 'bear', 'bighorn', 'wolf'].includes(kind);
+      const litMaterial = this.groundHeight && isWildlife ? this.wildlifeMaterial : this.lit;
+      const mesh = this.instanced(model.body, litMaterial, capacity);
+      const sunShadow = !!this.groundHeight && (kind === 'alpinePine' || kind === 'wildlifeBridge' || kind === 'roundTree');
+      mesh.castShadow = sunShadow;
+      mesh.receiveShadow = !!this.groundHeight;
+      const shadow = shadowMaterial && kind !== 'wildlifeBridge' && kind !== 'flowers'
+        ? this.instanced(contactShadowGeometry(), shadowMaterial, capacity) : undefined;
       const parts = (model.parts ?? []).map((p) => ({
-        mesh: this.instanced(p.geometry, p.unlit ? this.unlit : this.lit, capacity),
+        mesh: this.instanced(p.geometry, p.unlit ? this.unlit : litMaterial, capacity),
         pivot: new THREE.Vector3(...p.pivot),
         anim: p.anim,
       }));
+      for (const part of parts) {
+        part.mesh.castShadow = sunShadow;
+        part.mesh.receiveShadow = !!this.groundHeight;
+      }
       const tints = model.tints?.map((c) => new THREE.Color(c)) ?? null;
       if (tints) for (let i = 0; i < capacity; i++) mesh.setColorAt(i, tints[0]);
       this.pools.set(kind, {
         kind,
+        shadow,
         mesh,
         perSlot,
         parts,
         tints,
         base: Array.from({ length: capacity }, () => new THREE.Matrix4()),
         active: new Array(capacity).fill(false),
+        animals: isWildlife ? Array.from({ length: capacity }, () => ({ s: 0, d: 0, homeD: 0, scale: 1, yaw: 0, stride: 0, moving: 0 })) : undefined,
         cutout,
         exclusion,
       });
@@ -112,7 +134,7 @@ export class ObjectSpawner {
 
   get drawCalls(): number {
     let n = 0;
-    for (const pool of this.pools.values()) n += 1 + pool.parts.length;
+    for (const pool of this.pools.values()) n += 1 + pool.parts.length + (pool.shadow ? 1 : 0);
     return n;
   }
 
@@ -127,6 +149,7 @@ export class ObjectSpawner {
       for (let i = 0; i < pool.perSlot; i++) {
         const idx = slot * pool.perSlot + i;
         pool.mesh.setMatrixAt(idx, ZERO);
+        pool.shadow?.setMatrixAt(idx, ZERO);
         pool.active[idx] = false;
         if (pool.cutout) this.groundCutouts[pool.cutout.offset + idx].set(0, 0, 0, 0);
         if (pool.exclusion) this.exclusionAreas[pool.exclusion.offset + idx].bounds.set(0, 0, 0, 0);
@@ -165,6 +188,7 @@ export class ObjectSpawner {
       const s = s0 + rng() * L;
       const d = side * (EDGE + randRange(rng, spec.minDistance, spec.maxDistance));
       const scale = randRange(rng, spec.scale[0], spec.scale[1]);
+      if (this.placementAllowed && !this.placementAllowed(s, d, scale)) continue;
       const point = this.road.point(s, d);
       if (this.exclusionAreas.some(({ bounds, rotation }) => {
         const dx = point.x - bounds.x;
@@ -186,24 +210,72 @@ export class ObjectSpawner {
 
     for (const pool of this.pools.values()) {
       pool.mesh.instanceMatrix.needsUpdate = true;
+      if (pool.shadow) pool.shadow.instanceMatrix.needsUpdate = true;
       if (pool.mesh.instanceColor) pool.mesh.instanceColor.needsUpdate = true;
       for (const part of pool.parts) part.mesh.instanceMatrix.needsUpdate = true;
     }
   }
 
   /** Drive animated parts (crane jibs, windmill blades, beacons…). Cheap: only placed instances. */
-  animate(timeSec: number): void {
+  animate(timeSec: number, dt = 0, bus?: { s: number; d: number }): void {
     for (const pool of this.pools.values()) {
       if (!pool.parts.length) continue;
       for (let idx = 0; idx < pool.active.length; idx++) {
         if (!pool.active[idx]) continue;
         const phase = (idx * 1.618) % 6.283;
+        const animal = pool.animals?.[idx];
+        if (animal && bus && dt > 0) this.retreatAnimal(pool, idx, animal, bus, dt);
         for (const part of pool.parts) {
-          this.partMatrix(part, pool.base[idx], timeSec, phase);
+          this.partMatrix(part, pool.base[idx], timeSec, phase, animal?.stride ?? 0, animal?.moving ?? 0);
           part.mesh.setMatrixAt(idx, this.m);
         }
       }
       for (const part of pool.parts) part.mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  /** Retreat on the same side of the road; never cross into the bus's path or lake. */
+  private retreatAnimal(pool: PropPool, idx: number, animal: NonNullable<PropPool['animals']>[number],
+    bus: { s: number; d: number }, dt: number): void {
+    const ds = animal.s - bus.s;
+    const side = Math.sign(animal.homeD) || 1;
+    const near = ds > -7 && ds < 38 && Math.abs(animal.d - bus.d) < 10;
+    const target = near ? side * Math.max(Math.abs(animal.homeD), Math.abs(bus.d) + 9, 14) : animal.d;
+    const step = Math.min(4.5 * dt, Math.abs(target - animal.d));
+    const nextD = animal.d + Math.sign(target - animal.d) * step;
+    let nextS = animal.s;
+    let acceptedD = animal.d;
+    if (near && step > 0 && (!this.placementAllowed || this.placementAllowed(animal.s, nextD, animal.scale))) {
+      acceptedD = nextD;
+    } else if (near && step > 0) {
+      // Where water blocks outward movement, move parallel to the shore instead.
+      const candidate = animal.s + (ds >= 0 ? 1 : -1) * 3.2 * dt;
+      if (!this.placementAllowed || this.placementAllowed(candidate, animal.d, animal.scale)) nextS = candidate;
+    }
+    const moved = Math.hypot(nextS - animal.s, acceptedD - animal.d);
+    animal.moving += ((moved > 0.0001 ? 1 : 0) - animal.moving) * (1 - Math.exp(-8 * dt));
+    if (moved <= 0.0001) return;
+    const old = this.road.point(animal.s, animal.d);
+    const p = this.road.point(nextS, acceptedD);
+    const heading = Math.atan2(old.x - p.x, old.z - p.z);
+    const delta = Math.atan2(Math.sin(heading - animal.yaw), Math.cos(heading - animal.yaw));
+    animal.yaw += delta * (1 - Math.exp(-8 * dt));
+    animal.s = nextS;
+    animal.d = acceptedD;
+    animal.stride += moved * 7.5;
+    const y = this.groundHeight?.(animal.s, animal.d) ?? 0;
+    this.q.setFromAxisAngle(this.up, animal.yaw);
+    this.v.set(p.x, y, p.z);
+    this.sc.setScalar(animal.scale);
+    pool.base[idx].compose(this.v, this.q, this.sc);
+    pool.mesh.setMatrixAt(idx, pool.base[idx]);
+    pool.mesh.instanceMatrix.needsUpdate = true;
+    if (pool.shadow) {
+      this.v.set(p.x, y + 0.055, p.z);
+      this.sc.set(1.8 * animal.scale, 1, 3 * animal.scale);
+      this.m.compose(this.v, this.q, this.sc);
+      pool.shadow.setMatrixAt(idx, this.m);
+      pool.shadow.instanceMatrix.needsUpdate = true;
     }
   }
 
@@ -220,6 +292,10 @@ export class ObjectSpawner {
         pool.active[idx] = false;
         pool.mesh.setMatrixAt(idx, ZERO);
         pool.mesh.instanceMatrix.needsUpdate = true;
+        if (pool.shadow) {
+          pool.shadow.setMatrixAt(idx, ZERO);
+          pool.shadow.instanceMatrix.needsUpdate = true;
+        }
         for (const part of pool.parts) {
           part.mesh.setMatrixAt(idx, ZERO);
           part.mesh.instanceMatrix.needsUpdate = true;
@@ -230,11 +306,14 @@ export class ObjectSpawner {
     }
   }
 
-  private partMatrix(part: PartPool, base: THREE.Matrix4, t: number, phase: number): void {
+  private partMatrix(part: PartPool, base: THREE.Matrix4, t: number, phase: number, stride = 0, moving = 0): void {
     const a = part.anim;
     let angle = 0;
     let visible = true;
     switch (a.type) {
+      case 'wildlifeStride':
+        angle = 0.43 * moving * Math.sin(stride + a.phase);
+        break;
       case 'spin':
         angle = a.speed * t + phase;
         break;
@@ -276,7 +355,16 @@ export class ObjectSpawner {
         const k = 0.5 - 0.5 * Math.cos(cycle);
         // Turn gradually while slowing at the ends instead of flipping instantly.
         this.m2.makeRotationY(-Math.PI / 2 * Math.tanh(Math.sin(cycle) * 6));
-        this.m2.setPosition(part.pivot.x + a.span * k, part.pivot.y, part.pivot.z);
+        // All parts share the same path and heading. The legs swing in animal-local space.
+        const moving = Math.abs(Math.sin(cycle));
+        const stride = a.span * k / 0.65 * Math.PI * 2;
+        const bob = 0.025 * moving * (1 - Math.cos(stride * 2));
+        this.m2.setPosition(part.pivot.x + a.span * k, part.pivot.y + bob, part.pivot.z);
+        if (a.legPivot) {
+          this.m3.makeRotationX(0.29 * moving * Math.sin(stride + (a.stridePhase ?? 0)));
+          this.m3.setPosition(...a.legPivot);
+          this.m2.multiply(this.m3);
+        }
         this.m.multiplyMatrices(base, this.m2);
         return;
       }
@@ -324,7 +412,9 @@ export class ObjectSpawner {
       this.m.copy(ZERO);
       return;
     }
-    if (a.type === 'spin' || a.type === 'swing') {
+    if (a.type === 'wildlifeStride') {
+      this.m2.makeRotationX(angle);
+    } else if (a.type === 'spin' || a.type === 'swing') {
       if (a.axis === 'x') this.m2.makeRotationX(angle);
       else if (a.axis === 'y') this.m2.makeRotationY(angle);
       else this.m2.makeRotationZ(angle);
@@ -388,11 +478,30 @@ export class ObjectSpawner {
     const idx = slot * pool.perSlot + n;
     const p = this.road.point(s, d);
     this.q.setFromAxisAngle(this.up, yaw);
-    this.v.set(p.x, 0, p.z);
+    const groundY = this.groundHeight?.(s, d) ?? 0;
+    this.v.set(p.x, groundY, p.z);
     this.sc.setScalar(scale);
     pool.base[idx].compose(this.v, this.q, this.sc);
     pool.mesh.setMatrixAt(idx, pool.base[idx]);
     pool.active[idx] = true;
+    const animal = pool.animals?.[idx];
+    if (animal) Object.assign(animal, { s, d, homeD: d, scale, yaw, stride: 0, moving: 0 });
+    if (pool.shadow) {
+      const tree = kind === 'alpinePine' || kind === 'roundTree';
+      const w = tree ? 4.8 : kind === 'rock' || kind === 'bush' ? 3.1 : 1.8;
+      const l = tree ? 5.5 : kind === 'rock' || kind === 'bush' ? 2.5 : 3.0;
+      this.v.set(p.x - (tree ? 0.55 * scale : 0), groundY + 0.055, p.z + (tree ? 0.6 * scale : 0));
+      if (groundY > 0.1 && this.groundHeight) {
+        const f = this.road.frame(s);
+        const ds = (this.groundHeight(s + 0.5, d) - this.groundHeight(s - 0.5, d));
+        const dd = (this.groundHeight(s, d + 0.5) - this.groundHeight(s, d - 0.5));
+        this.sc.set(-f.fx * ds - f.rx * dd, 1, -f.fz * ds - f.rz * dd).normalize();
+        this.q.setFromUnitVectors(this.up, this.sc);
+      }
+      this.sc.set(w * scale, 1, l * scale);
+      this.m.compose(this.v, this.q, this.sc);
+      pool.shadow.setMatrixAt(idx, this.m);
+    }
     if (pool.exclusion) {
       const area = this.exclusionAreas[pool.exclusion.offset + idx];
       area.bounds.set(p.x, p.z, pool.exclusion.size[0] * scale / 2, pool.exclusion.size[1] * scale / 2);

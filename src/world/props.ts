@@ -5,6 +5,8 @@ import { carParts, dumpTruckParts, tractorParts, TOY } from './toyParts';
 import { quarry } from './quarry';
 import { pipeTrench } from './pipeTrench';
 import { wildlife, wildlifeBridge } from './wildlife';
+import { firTier } from './firGeometry';
+import { alpineWaterfall } from './alpineWaterfall';
 import { autumnTree, cornRows, harvestStand, leafPile, pumpkinPatch, pumpkinPile, scarecrow } from './autumnProps';
 import { harvestRide } from './harvestRide';
 import { chalet, fox, hare, iceRink, skiSlope, sledHill, snowbank, snowFort, snowman, snowPine } from './winterProps';
@@ -21,6 +23,8 @@ import { chalet, fox, hare, iceRink, skiSlope, sledHill, snowbank, snowFort, sno
 export type PartAnim =
   /** Fixed geometry, for luminous windows and lamps. */
   | { type: 'steady' }
+  /** Leg stride is driven by the individual animal's movement, not global time. */
+  | { type: 'wildlifeStride'; phase: number }
   /** Continuous rotation (rad/s). */
   | { type: 'spin'; axis: 'x' | 'y' | 'z'; speed: number }
   /** angle = bias + amplitude·sin(speed·t). */
@@ -39,7 +43,7 @@ export type PartAnim =
   /** Slowly drives forwards and backs along a circular arc, turning with the path. */
   | { type: 'maneuver'; radius: number; angle: number; period: number }
   /** An animal walking back and forth over a flat wildlife overpass, turning at the ends. */
-  | { type: 'crossing'; span: number; period: number }
+  | { type: 'crossing'; span: number; period: number; legPivot?: [number, number, number]; stridePhase?: number }
   /** Follows an ellipse, facing the direction of travel (ice skaters). */
   | { type: 'orbit'; radius: [number, number]; period: number }
   /** A convoy on an oval; distance behind the leader keeps wagons on the same track. */
@@ -383,6 +387,46 @@ function pine(): PropModel {
   );
 }
 
+/** A narrow Rocky Mountain spruce: irregular layered boughs, not stacked cylinders. */
+function alpinePineDetailed(): PropModel {
+  const foliage: ColoredPart[] = [];
+  const greens = ['#285d32', '#34723b', '#3f8340', '#509345', '#609e44', '#72ac49', '#86b74f'];
+  for (let layer = 0; layer < 7; layer++) {
+    const radius = 1.83 - layer * 0.235;
+    const height = 1.8 - layer * 0.105;
+    const y = 1.87 + layer * 0.61;
+    foliage.push({ geometry: firTier(radius, height, layer), color: greens[layer],
+      position: [Math.sin(layer * 1.8) * 0.075, y, Math.cos(layer * 1.7) * 0.06] });
+  }
+  foliage.push({ geometry: cone(0.34, 0.99, 9), color: '#82b549', position: [0, 5.84, 0] });
+  return model([
+    { geometry: cyl(0.08, 0.24, 5.9, 9), color: '#705740', position: [0, 2.95, 0] },
+    { geometry: ico(0.48, 0), color: '#5c7043', position: [0, 0.04, 0], scale: [1.2, 0.22, 1.1] },
+  ], { parts: [part(foliage, [0, 1.1, 0], { type: 'swing', axis: 'z', amplitude: 0.013, speed: 0.72 })] });
+}
+
+function alpinePine(): PropModel {
+  const foliage: ColoredPart[] = [];
+  const greens = ['#234c38', '#2b6146', '#326a4a', '#417b53', '#4e8860'];
+  for (let layer = 0; layer < 6; layer++) {
+    const radius = 1.85 - layer * 0.245;
+    const y = 1.9 + layer * 0.72;
+    foliage.push({ geometry: cone(radius, 2.1 - layer * 0.12, 9), color: greens[layer % greens.length],
+      position: [0, y, 0], rotation: [0, layer * 0.7, 0] });
+    for (let i = 0; i < 4; i++) {
+      const angle = i * Math.PI / 2 + layer * 0.73;
+      foliage.push({ geometry: cone(radius * 0.43, 0.95 - layer * 0.075, 5),
+        color: greens[(layer + i + 1) % greens.length],
+        position: [Math.cos(angle) * radius * 0.52, y - 0.25, Math.sin(angle) * radius * 0.52],
+        rotation: [0.22 * Math.sin(angle), angle, -0.22 * Math.cos(angle)] });
+    }
+  }
+  return model([
+    { geometry: cyl(0.1, 0.24, 5.9, 7), color: '#705740', position: [0, 2.95, 0] },
+    { geometry: ico(0.48, 0), color: '#5c7043', position: [0, 0.04, 0], scale: [1.2, 0.22, 1.1] },
+  ], { parts: [part(foliage, [0, 1.1, 0], { type: 'swing', axis: 'z', amplitude: 0.013, speed: 0.72 })] });
+}
+
 function roundTree(): PropModel {
   return model([{ geometry: cyl(0.18, 0.28, 2.2, 8), color: BROWN, position: [0, 1.1, 0] }], {
     parts: [
@@ -420,6 +464,29 @@ function bush(): PropModel {
     [0.95, 0.75, -0.2],
   ]) {
     parts.push({ geometry: ico(0.09, 0), color: '#e8453c', position: [x, y, z] });
+  }
+  return model(parts);
+}
+
+function alpineFlowers(): PropModel {
+  const parts: ColoredPart[] = [];
+  for (let i = 0; i < 12; i++) {
+    const a = i * 2.39996;
+    const r = 0.17 + 0.77 * Math.sqrt(i / 12);
+    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    const h = 0.24 + (i % 5) * 0.105;
+    const color = i % 4 === 0 ? '#fff3b2' : i % 4 === 1 ? '#ffe144' : i % 4 === 2 ? '#a46df1' : '#f6f5ec';
+    parts.push({ geometry: cyl(0.019, 0.026, h, 4), color: '#558e36', position: [x, h / 2, z] });
+    parts.push({ geometry: ico(0.105, 0), color: '#80ad43', position: [x + 0.06, h * 0.36, z], scale: [1.2, 0.25, 0.55], rotation: [0, a, 0.35] });
+    if (i % 4 === 2) {
+      for (let j = 0; j < 3; j++) parts.push({ geometry: ico(0.10 - j * 0.02, 0), color, position: [x, h + 0.055 + j * 0.09, z] });
+    } else {
+      for (let j = 0; j < 5; j++) {
+        const t = j * Math.PI * 2 / 5;
+        parts.push({ geometry: ico(0.069, 0), color, position: [x + 0.072 * Math.cos(t), h + 0.05, z + 0.072 * Math.sin(t)], scale: [1, 0.42, 1] });
+      }
+      parts.push({ geometry: ico(0.055, 0), color: '#f1ac27', position: [x, h + 0.075, z] });
+    }
   }
   return model(parts);
 }
@@ -988,6 +1055,8 @@ const BUILDERS: Record<PropKind, () => PropModel> = {
   crane,
   unfinishedBuilding,
   pine,
+  alpinePine,
+  alpineWaterfall,
   roundTree,
   rock,
   bush,
@@ -1042,7 +1111,11 @@ const BUILDERS: Record<PropKind, () => PropModel> = {
   steamClock,
 };
 
-export function buildPropModel(kind: PropKind): PropModel {
+export function buildPropModel(kind: PropKind, detailedFoliage = false): PropModel {
+  if (kind === 'alpinePine' && detailedFoliage) return alpinePineDetailed();
+  if (kind === 'wildlifeBridge') return wildlifeBridge(detailedFoliage);
+  if (kind === 'elk' && detailedFoliage) return wildlife('elk', true);
+  if (kind === 'flowers' && detailedFoliage) return alpineFlowers();
   return BUILDERS[kind]();
 }
 

@@ -3,6 +3,23 @@ import { createMountainRange } from '../../src/world/mountains';
 import { getPreset } from '../../src/world/presets';
 
 describe('faceted alpine horizon', () => {
+  it('adds bounded deterministic relief in High only', () => {
+    const hills = getPreset('nature').sky.hills;
+    const low = createMountainRange(hills, 195, 25);
+    const high = createMountainRange(hills, 195, 25, true);
+    const repeat = createMountainRange(hills, 195, 25, true);
+    try {
+      const p = high.getAttribute('position');
+      expect(p.count / 3).toBe(25 * 32 * 19);
+      expect(p.count).toBeGreaterThan(low.getAttribute('position').count);
+      expect(high.getAttribute('color').count).toBe(p.count);
+      expect(Array.from(p.array).every(Number.isFinite)).toBe(true);
+      expect(Array.from(p.array)).toEqual(Array.from(repeat.getAttribute('position').array));
+    } finally {
+      low.dispose(); high.dispose(); repeat.dispose();
+    }
+  });
+
   it.each(['sea-to-sky', 'nature', 'winter'])('builds a bounded, deterministic mesh for %s', (id) => {
     const hills = getPreset(id).sky.hills;
     const a = createMountainRange(hills, 195);
@@ -11,7 +28,8 @@ describe('faceted alpine horizon', () => {
       const p = a.getAttribute('position');
       const c = a.getAttribute('color');
       const n = a.getAttribute('normal');
-      expect(p.count / 3).toBe(46 * 60);
+      // Alpine relief adds two 24-triangle bands per peak; other worlds retain the legacy mesh.
+      expect(p.count / 3).toBe(46 * (hills.alpineRelief ? 108 : 60));
       expect(c.count).toBe(p.count);
       expect(n.count).toBe(p.count);
       expect(Array.from(p.array).every(Number.isFinite)).toBe(true);

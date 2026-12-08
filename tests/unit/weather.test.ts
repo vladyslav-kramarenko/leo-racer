@@ -29,15 +29,19 @@ describe('Nature weather', () => {
     c.reset();
     expect(c.update(0)).toEqual({ phase: 'clear', rain: 0, rainbow: 0 });
   });
-  it('builds one compact seven-band rainbow', () => {
+  it('builds one smooth rainbow with translucent edges', () => {
     const g = rainbowGeometry();
     try {
       const pos = g.getAttribute('position');
-      expect(pos.count / 3).toBe(7 * 40 * 2);
-      expect(g.getAttribute('color').count).toBe(pos.count);
+      expect(pos.count / 3).toBe(42 * 80 * 2);
+      const color = g.getAttribute('color');
+      expect(color.count).toBe(pos.count);
+      expect(color.itemSize).toBe(4);
+      expect(color.getW(0)).toBe(0);
+      expect(Array.from(color.array).every(Number.isFinite)).toBe(true);
       expect(Array.from(pos.array).every(Number.isFinite)).toBe(true);
       g.computeBoundingBox();
-      expect(g.boundingBox!.max.y).toBeCloseTo(36);
+      expect(g.boundingBox!.max.y).toBeCloseTo(40);
     } finally { g.dispose(); }
   });
 });

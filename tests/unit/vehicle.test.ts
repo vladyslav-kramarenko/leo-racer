@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Autopilot } from '../../src/driving/Autopilot';
-import { VehicleController } from '../../src/driving/VehicleController';
+import { VehicleController, shoulderSpeedScale } from '../../src/driving/VehicleController';
 import { CONFIG } from '../../src/game/config';
 
 const { hardLimit, softLimit, speed } = CONFIG.driving;
@@ -196,5 +196,31 @@ describe('autopilot', () => {
       v.update(1 / 60, ap.getSteering({ timeSec: t, dtSec: 1 / 60, lateralOffset: v.state.lateralOffset, lateralVelocity: v.state.lateralVelocity, curvatureAhead: 0 }));
     }
     expect(Math.abs(v.state.lateralOffset)).toBeLessThan(1.5);
+  });
+});
+
+describe('Nature shoulder driving', () => {
+  it('can cruise on the shoulder without being pulled to the asphalt', () => {
+    const v = new VehicleController(CONFIG.driving, CONFIG.natureBoundary);
+    v.state.lateralOffset = 5.0;
+    drive(v, 12, () => 0);
+    expect(v.state.lateralOffset).toBeCloseTo(5, 4);
+    expect(v.state.speed).toBeCloseTo(speed * shoulderSpeedScale(5), 4);
+  });
+  it('softly returns to the shoulder after sustained outward steering', () => {
+    for (const side of [-1, 1]) {
+      const v = new VehicleController(CONFIG.driving, CONFIG.natureBoundary);
+      expect(drive(v, 15, () => side)).toBeLessThanOrEqual(CONFIG.natureBoundary.hardLimit + 1e-9);
+      expect(Math.abs(v.state.lateralOffset)).toBeGreaterThan(5.8);
+      drive(v, 5, () => 0);
+      expect(Math.abs(v.state.lateralOffset)).toBeLessThanOrEqual(5.81);
+      expect(Math.abs(v.state.lateralOffset)).toBeGreaterThan(4);
+    }
+  });
+  it('slows on both shoulders and returns to full speed on asphalt', () => {
+    expect(shoulderSpeedScale(0)).toBe(1);
+    expect(shoulderSpeedScale(5.1)).toBeCloseTo(0.7);
+    expect(shoulderSpeedScale(-5.1)).toBeCloseTo(0.7);
+    expect(shoulderSpeedScale(7)).toBeCloseTo(0.5);
   });
 });

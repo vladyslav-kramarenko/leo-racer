@@ -41,6 +41,20 @@ export class SessionManager {
     this.state.startedAt = now;
   }
 
+  /** Resume an in-progress session after a world reload, keeping the current limit. */
+  restoreAfterWorldChange(previous: Readonly<SessionState>): void {
+    if (previous.phase === 'idle' || !['running', 'ending', 'finished'].includes(previous.phase)) return;
+    if (!Number.isFinite(previous.elapsedActiveMs) || previous.elapsedActiveMs < 0 ||
+        !Number.isFinite(previous.endingElapsedMs) || previous.endingElapsedMs < 0) return;
+    const s = this.state;
+    s.startedAt = previous.startedAt;
+    s.elapsedActiveMs = previous.elapsedActiveMs;
+    s.phase = previous.phase;
+    s.endingElapsedMs = previous.endingElapsedMs;
+    s.finishReason = previous.phase === 'running' ? null : 'timeLimit';
+    if (s.phase === 'running' && s.limitMs !== null && s.elapsedActiveMs >= s.limitMs) this.beginEnding();
+  }
+
   /** Changing the limit mid-session applies to the current session. */
   setLimitMinutes(minutes: number | null): void {
     this.state.limitMs = minutes === null || !(minutes > 0) ? null : minutes * 60_000;

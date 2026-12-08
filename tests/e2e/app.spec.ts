@@ -117,15 +117,15 @@ test('Leo peeks behind the wordmark in portrait and landscape', async ({ page })
   }
 });
 
-test('parent world selection resumes driving while entrance selection keeps the start screen', async ({ page }) => {
+test('child world selection resumes driving while entrance selection keeps the start screen', async ({ page }) => {
   test.setTimeout(120_000);
   const errors = trackErrors(page);
   await page.goto('/');
   await Promise.all([page.waitForEvent('load'), page.getByTestId('world-farm').click({ noWaitAfter: true })]);
   await expect(page.getByTestId('start-button')).toBeVisible();
   await page.getByTestId('start-button').click();
-  await openParentMenu(page);
-  await Promise.all([page.waitForEvent('load'), page.getByTestId('world-nature').click({ noWaitAfter: true })]);
+  await page.getByTestId('child-world-trigger').click();
+  await Promise.all([page.waitForEvent('load'), page.getByTestId('child-world-nature').click({ noWaitAfter: true })]);
   await expect.poll(async () => (await state(page)).driving).toBe(true);
   expect((await state(page)).world).toBe('nature');
   await expect(page.getByTestId('start-screen')).toBeHidden();
@@ -460,10 +460,10 @@ test('parent can select and preview a default horn and the choice persists', asy
 test('world selection persists after reload', async ({ page }) => {
   await startDriving(page);
   expect((await state(page)).world).toBe('construction');
-  await openParentMenu(page);
+  await page.getByTestId('child-world-trigger').click();
   // Selecting a world reloads the page.
-  await Promise.all([page.waitForEvent('load'), page.getByTestId('world-nature').click({ noWaitAfter: true })]);
-  // A world change from the parent menu resumes driving automatically.
+  await Promise.all([page.waitForEvent('load'), page.getByTestId('child-world-nature').click({ noWaitAfter: true })]);
+  // A world change from the child menu resumes driving automatically.
   await expect.poll(async () => (await state(page)).driving).toBe(true);
   expect((await state(page)).world).toBe('nature');
   await page.reload();
@@ -476,11 +476,14 @@ test('play-time and traffic settings persist after reload', async ({ page }) => 
   await openParentMenu(page);
   await page.getByTestId('play-time-select').selectOption('10');
   await page.getByTestId('traffic-select').selectOption('busy');
+  await page.getByTestId('transmission-select').selectOption('automatic');
+  await expect(page.getByTestId('parent-menu').getByTestId('world-nature')).toHaveCount(0);
   await page.reload();
   await page.getByTestId('start-button').click();
   await openParentMenu(page);
   await expect(page.getByTestId('play-time-select')).toHaveValue('10');
   await expect(page.getByTestId('traffic-select')).toHaveValue('busy');
+  await expect(page.getByTestId('transmission-select')).toHaveValue('automatic');
 });
 
 test('finished session: gentle stop, ALL DONE, child cannot restart, parent can', async ({ page }) => {
@@ -554,4 +557,28 @@ test('traffic appears with the default setting', async ({ page }) => {
 test('public worker rejects drawing upload and usage endpoints', async ({ request }) => {
   expect((await request.post('/api/v1/drawings/process')).status()).toBe(404);
   expect((await request.get('/api/v1/usage')).status()).toBe(404);
+});
+
+
+test('gear numerals have a visible SVG viewport on narrow and landscape screens', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('leo.settings', JSON.stringify({ transmission: 'manual' }));
+  });
+  await page.setViewportSize({ width: 360, height: 780 });
+  await startDriving(page);
+  const badge = page.getByTestId('gear-indicator');
+  for (const [key, gear] of [['ShiftRight', '4'], ['ShiftLeft', '3'], ['ShiftLeft', '2'], ['ShiftLeft', '1'], ['ShiftRight', '2'], ['ShiftRight', '3'], ['ShiftRight', '4'], ['ShiftRight', '5']]) {
+    await page.keyboard.press(key);
+    await expect(badge).toHaveAttribute('aria-label', 'Gear ' + gear);
+    await expect(badge.locator('.gear-indicator-number')).toHaveAttribute('data-gear', gear);
+    const dimensions = await badge.locator('svg').evaluate((svg: SVGSVGElement) => {
+      const rect = svg.getBoundingClientRect();
+      const paths = Array.from(svg.querySelectorAll('path'));
+      return { width: rect.width, height: rect.height, drawn: paths.length === 2 && paths.every(p => p.getTotalLength() > 0) };
+    });
+    expect(dimensions.width).toBeGreaterThan(10);
+    expect(dimensions.height).toBeGreaterThan(10);
+    expect(dimensions.drawn).toBe(true);
+    if (gear === '1') await page.setViewportSize({ width: 780, height: 360 });
+  }
 });
