@@ -49,7 +49,7 @@ export class VehicleController {
 
   /** A toy-like bump: bounded slowdown, never a crash or reversal. */
   softBump(): void {
-    this.state.speed *= 0.85;
+    this.state.speed = Math.max(0, this.state.speed - Math.min(this.state.speed * 0.25, 4));
   }
 
   getCruisingSpeed(): number {
