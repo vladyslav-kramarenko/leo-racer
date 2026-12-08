@@ -21,7 +21,11 @@ export class AutomaticGearbox {
       this.reset();
       return gear;
     }
-    if (!this.active) {
+    if (braking && !moving) {
+      this.interrupt();
+      return 0;
+    }
+    if (!this.active || gear === 0) {
       this.active = true;
       this.cleanSeconds = 0;
       return 1;
@@ -38,6 +42,6 @@ export class AutomaticGearbox {
 
   contact(gear: number): number {
     this.interrupt();
-    return Math.max(1, gear - 1);
+    return gear === 0 ? 0 : Math.max(1, gear - 1);
   }
 }
