@@ -558,3 +558,27 @@ test('public worker rejects drawing upload and usage endpoints', async ({ reques
   expect((await request.post('/api/v1/drawings/process')).status()).toBe(404);
   expect((await request.get('/api/v1/usage')).status()).toBe(404);
 });
+
+
+test('gear numerals have a visible SVG viewport on narrow and landscape screens', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('leo.settings', JSON.stringify({ transmission: 'manual' }));
+  });
+  await page.setViewportSize({ width: 360, height: 780 });
+  await startDriving(page);
+  const badge = page.getByTestId('gear-indicator');
+  for (const [key, gear] of [['ShiftRight', '4'], ['ShiftLeft', '3'], ['ShiftLeft', '2'], ['ShiftLeft', '1'], ['ShiftRight', '2'], ['ShiftRight', '3'], ['ShiftRight', '4'], ['ShiftRight', '5']]) {
+    await page.keyboard.press(key);
+    await expect(badge).toHaveAttribute('aria-label', 'Gear ' + gear);
+    await expect(badge.locator('.gear-indicator-number')).toHaveAttribute('data-gear', gear);
+    const dimensions = await badge.locator('svg').evaluate((svg: SVGSVGElement) => {
+      const rect = svg.getBoundingClientRect();
+      const paths = Array.from(svg.querySelectorAll('path'));
+      return { width: rect.width, height: rect.height, drawn: paths.length === 2 && paths.every(p => p.getTotalLength() > 0) };
+    });
+    expect(dimensions.width).toBeGreaterThan(10);
+    expect(dimensions.height).toBeGreaterThan(10);
+    expect(dimensions.drawn).toBe(true);
+    if (gear === '1') await page.setViewportSize({ width: 780, height: 360 });
+  }
+});
