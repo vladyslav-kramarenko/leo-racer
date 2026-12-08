@@ -7,7 +7,7 @@ export const nature: WorldPreset = {
   thumbnail: '/worlds/nature-forest.jpg',
   alpineScenery: true,
   sky: {
-    top: '#3e91d1', horizon: '#e0eef3', fogColor: '#c8dfe8', fogNear: 78, fogFar: 240,
+    top: '#3e91d1', horizon: '#e0eef3', fogColor: '#c8dfe8', fogNear: 100, fogFar: 280,
     sunColor: '#fff1d5', sunIntensity: 2.25, hemiSky: '#d8eaff', hemiGround: '#526a46', hemiIntensity: 1.15,
     hills: { colors: ['#627476', '#72888b', '#566c70', '#899895'], height: [27, 52], width: [24, 42], snowCap: '#faf9f4', alpineRelief: true },
   },
