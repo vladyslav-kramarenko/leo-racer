@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CONFIG } from '../game/config';
+import { contactShadowGeometry, contactShadowMaterial } from '../world/contactShadow';
 import { avoidanceTarget, overlapsBus } from '../world/laneAvoidance';
 import type { TrafficKind, TrafficPreset } from '../world/presets/types';
 import type { RoadGenerator } from '../world/RoadGenerator';
@@ -31,6 +32,7 @@ export interface BusState {
 export class TrafficManager {
   readonly group = new THREE.Group();
   private readonly pool: TrafficVehicle[] = [];
+  private readonly shadows = new Map<TrafficVehicle, THREE.Mesh>();
   private readonly geometries: Map<TrafficKind, THREE.BufferGeometry[]>;
   private readonly material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   private density: TrafficDensity;
@@ -48,6 +50,8 @@ export class TrafficManager {
   ) {
     this.density = preset.enabled ? density : 'off';
     this.geometries = buildTrafficGeometries(preset.enabled ? preset.vehicles : []);
+    const shadowMaterial = preset.contactShadows ? contactShadowMaterial() : null;
+    const shadowGeometry = shadowMaterial ? contactShadowGeometry() : null;
     for (let i = 0; i < CONFIG.traffic.maxVehicles; i++) {
       const mesh = new THREE.Mesh(undefined, this.material);
       mesh.visible = false;
@@ -66,6 +70,12 @@ export class TrafficManager {
         overtaking: false,
         passed: false,
       });
+      if (shadowMaterial && shadowGeometry) {
+        const shadow = new THREE.Mesh(shadowGeometry, shadowMaterial);
+        shadow.visible = false;
+        this.shadows.set(this.pool[this.pool.length - 1], shadow);
+        this.group.add(shadow);
+      }
     }
   }
 
@@ -172,6 +182,8 @@ export class TrafficManager {
   private release(v: TrafficVehicle): void {
     v.active = false;
     v.mesh.visible = false;
+    const shadow = this.shadows.get(v);
+    if (shadow) shadow.visible = false;
   }
 
   private pose(v: TrafficVehicle, vd: number, timeSec: number): void {
@@ -185,5 +197,12 @@ export class TrafficManager {
     const dx = f.fx * v.speed + f.rx * vd;
     const dz = f.fz * v.speed + f.rz * vd;
     v.mesh.rotation.y = Math.atan2(-dx, -dz);
+    const shadow = this.shadows.get(v);
+    if (shadow) {
+      shadow.visible = true;
+      shadow.position.set(v.mesh.position.x, 0.045, v.mesh.position.z);
+      shadow.rotation.y = v.mesh.rotation.y;
+      shadow.scale.set(v.halfWidth * 2.8, 1, v.kind === 'pickup' || v.kind === 'camper' ? 5.7 : 5.1);
+    }
   }
 }
