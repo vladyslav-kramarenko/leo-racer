@@ -30,7 +30,12 @@ export class DiagnosticsOverlay {
 
   private render(): void {
     const d = this.source();
+    const build = typeof __LEO_BUILD__ !== 'undefined' ? __LEO_BUILD__ : { branch: 'unknown', commit: 'unknown', builtAt: 'unknown' };
     this.el.textContent = [
+      `branch         ${build.branch}`,
+      `commit         ${build.commit.slice(0, 8)}`,
+      `built          ${build.builtAt}`,
+      `graphics       ${document.getElementById('game-canvas')?.dataset.graphicsMode ?? 'unknown'}`,
       `FPS            ${d.fps}`,
       `resolution     ${d.resolution}`,
       `pixelRatio     ${d.devicePixelRatio}`,
