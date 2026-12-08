@@ -1091,6 +1091,7 @@ const BUILDERS: Record<PropKind, () => PropModel> = {
 export function buildPropModel(kind: PropKind, detailedFoliage = false): PropModel {
   if (kind === 'alpinePine' && detailedFoliage) return alpinePineDetailed();
   if (kind === 'wildlifeBridge') return wildlifeBridge(detailedFoliage);
+  if (kind === 'elk' && detailedFoliage) return wildlife('elk', true);
   return BUILDERS[kind]();
 }
 
