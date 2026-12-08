@@ -65,7 +65,8 @@ export class VehicleController {
 
     // Gentle braking and gentle pick-up; never reverses. Slowing to a lower target uses the brakes.
     const boost = clamp(Number.isFinite(speedMultiplier) ? speedMultiplier : 1, 1, 3);
-    const target = s.braking ? 0 : this.getCruisingSpeed() * this.cruiseScale * boost;
+    const surface = this.boundary.hardLimit > CONFIG.road.halfWidth ? shoulderSpeedScale(s.lateralOffset) : 1;
+    const target = s.braking ? 0 : this.getCruisingSpeed() * this.cruiseScale * boost * surface;
     const rate = target < s.speed ? this.cfg.brakeDecel : this.cfg.acceleration;
     s.speed = approach(s.speed, target, rate * dt);
     s.progress += s.speed * dt;
@@ -101,4 +102,11 @@ export class VehicleController {
     s.yaw += (yawTarget - s.yaw) * (1 - Math.exp(-8 * dt));
     return s;
   }
+}
+
+/** Smooth surface transitions: the bus starts losing speed as its outer wheels leave asphalt. */
+export function shoulderSpeedScale(offset: number): number {
+  const d = Math.abs(offset);
+  const smooth = (a: number, b: number) => { const t = clamp((d - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  return 1 - 0.30 * smooth(3.3, 5.1) - 0.20 * smooth(5.9, 7);
 }
