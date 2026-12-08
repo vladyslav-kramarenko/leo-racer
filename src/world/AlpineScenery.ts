@@ -22,12 +22,12 @@ export class AlpineScenery {
   private readonly shoreMeshes: THREE.Mesh[] = [];
   private readonly segments = CONFIG.world.segmentsPerChunk;
 
-  constructor(private readonly road: RoadGenerator, chunks: ChunkManager) {
+  constructor(private readonly road: RoadGenerator, chunks: ChunkManager, private readonly detailed = false) {
     // The distant range peeks above the existing, darker foreground range.
     const distant = createMountainRange({
-      colors: ['#738b9e', '#8298aa', '#6f879c', '#8c9fac'],
+      colors: detailed ? ['#779abe', '#88a5c7', '#6b8eaf', '#a0b6cd'] : ['#738b9e', '#8298aa', '#6f879c', '#8c9fac'],
       height: [44, 72], width: [24, 35], snowCap: '#eaf3fa', alpineRelief: true,
-    }, CONFIG.camera.far * 0.79, 23);
+    }, CONFIG.camera.far * 0.79, 23, detailed);
     this.peaks = new THREE.Mesh(distant, new THREE.MeshBasicMaterial({
       vertexColors: true, fog: false,
     }));
@@ -42,22 +42,22 @@ export class AlpineScenery {
       const x = Math.cos(angle) * radius;
       const z = Math.sin(angle) * radius;
       const y = 45 + rng() * 20;
-      for (let j = 0; j < 5; j++) {
+      for (let j = 0; j < (detailed ? 9 : 5); j++) {
         cloudParts.push({
           geometry: ico(1, 2),
-          color: j === 0 ? '#d0dce7' : '#f1f5fa',
-          position: [x + (j - 2) * 5.3, y + (j === 2 ? 3.5 : 0) + rng() * 3, z + (rng() - 0.5) * 6],
-          scale: [6 + rng() * 4, 3.8 + rng() * 3, 5 + rng() * 4],
+          color: j === 0 ? '#d0dce7' : '#ffffff',
+          position: [x + (detailed ? (j % 5 - 2) * 4.8 : (j - 2) * 5.3), y + (detailed ? (j >= 5 ? 5.3 : 0) : j === 2 ? 3.5 : 0) + rng() * 3, z + (rng() - 0.5) * 6],
+          scale: [6 + rng() * 4, (detailed ? 4.8 : 3.8) + rng() * 3, 5 + rng() * 4],
         });
       }
     }
     this.clouds = new THREE.Group();
-    const cloudGeometry = buildColoredGeometry(cloudParts);
+    const cloudGeometry = buildColoredGeometry(cloudParts, detailed);
     // Primitive bake flattens normals; an altitude-based shade restores the soft cloud volume.
     const cloudPos = cloudGeometry.getAttribute('position');
     const cloudColor = cloudGeometry.getAttribute('color');
     for (let i = 0; i < cloudPos.count; i++) {
-      const shade = 0.82 + 0.18 * THREE.MathUtils.smoothstep(cloudPos.getY(i), 38, 67);
+      const shade = detailed ? 0.72 + 0.28 * Math.max(0, cloudGeometry.getAttribute('normal').getY(i)) : 0.82 + 0.18 * THREE.MathUtils.smoothstep(cloudPos.getY(i), 38, 67);
       cloudColor.setXYZ(i, cloudColor.getX(i) * shade, cloudColor.getY(i) * shade, cloudColor.getZ(i) * shade);
     }
     this.clouds.add(new THREE.Mesh(cloudGeometry,
@@ -67,13 +67,13 @@ export class AlpineScenery {
     this.waterTexture = createWaterTexture();
     const material = this.waterMaterial = new THREE.MeshPhongMaterial({
       map: this.waterTexture, vertexColors: true, side: THREE.DoubleSide,
-      emissive: '#164d53', emissiveIntensity: 0.17,
+      emissive: detailed ? '#08777d' : '#164d53', emissiveIntensity: detailed ? 0.23 : 0.17,
       shininess: 72, specular: '#667c85',
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     });
     const rows = this.segments + 1;
     const across = 5;
-    const colors = ['#9db6a0', '#68c5bc', '#30aaa9', '#228b9c', '#8ba99b'].map(c => new THREE.Color(c));
+    const colors = (detailed ? ['#8acbb4', '#42d4d0', '#08b8c6', '#078dad', '#6abdb5'] : ['#9db6a0', '#68c5bc', '#30aaa9', '#228b9c', '#8ba99b']).map(c => new THREE.Color(c));
     const index: number[] = [];
     for (let i = 0; i < this.segments; i++) {
       for (let j = 0; j < across - 1; j++) {
@@ -153,8 +153,8 @@ export class AlpineScenery {
     const shorePos = shore.geometry.getAttribute('position');
     const shoreColors = shore.geometry.getAttribute('color');
     const offsets = [12, 16, 22, 30, 40, 52, 64, 79, 98];
-    const grass = new THREE.Color('#789b58');
-    const moss = new THREE.Color('#436e4a');
+    const grass = new THREE.Color(this.detailed ? '#85b345' : '#789b58');
+    const moss = new THREE.Color(this.detailed ? '#507b35' : '#436e4a');
     const stone = new THREE.Color('#96978b');
     const c = new THREE.Color();
     const p = { x: 0, z: 0 };
@@ -199,7 +199,7 @@ export class AlpineScenery {
       this.horizonCapture = captureAlpineHorizon(renderer, [sky, hills, this.peaks]);
       this.waterMaterial.envMap = this.horizonCapture.texture;
       this.waterMaterial.combine = THREE.MixOperation;
-      this.waterMaterial.reflectivity = 0.42;
+      this.waterMaterial.reflectivity = this.detailed ? 0.32 : 0.42;
       this.rippleNormals = rippleNormalTexture();
       this.waterMaterial.normalMap = this.rippleNormals;
       this.waterMaterial.normalScale.set(0.45, 0.45);
@@ -213,7 +213,7 @@ export class AlpineScenery {
   setRain(rain: number): void {
     if (!this.rippleNormals) return;
     this.waterMaterial.normalScale.setScalar(0.42 + 0.48 * rain);
-    this.waterMaterial.reflectivity = 0.42 - 0.14 * rain;
+    this.waterMaterial.reflectivity = (this.detailed ? 0.32 : 0.42) - 0.14 * rain;
   }
 
   update(focus: THREE.Vector3, timeSec: number): void {
