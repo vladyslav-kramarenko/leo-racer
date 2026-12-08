@@ -6,7 +6,7 @@ export const winter: WorldPreset = {
   sky: {
     top: '#8cbae4', horizon: '#edf4fb', fogColor: '#e1edf7', fogNear: 90, fogFar: 260,
     sunColor: '#fff3dc', sunIntensity: 1.9, hemiSky: '#e8f4ff', hemiGround: '#98adc3', hemiIntensity: 1.65,
-    hills: { colors: ['#95adc5', '#a8bed0', '#7d99b5'], height: [52, 90], width: [38, 65], snowCap: '#fffdf7' },
+    hills: { colors: ['#95adc5', '#a8bed0', '#7d99b5'], height: [52, 90], width: [38, 65], snowCap: '#fffdf7', detailedSnowline: 3.8 },
   },
   terrain: { base: '#eef4f8', speckles: ['#e5edf4', '#f9fbff'], patches: ['#d9e7f1', '#ffffff', '#e7eff6'] },
   road: {
