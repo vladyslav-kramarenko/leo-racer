@@ -77,7 +77,7 @@ export class Game {
     this.bus = new Bus();
     this.scenes.scene.add(this.bus.object);
     if (preset.alpineScenery) this.bus.object.traverse(object => {
-      if (object instanceof THREE.Mesh && !object.material.transparent) {
+      if (object instanceof THREE.Mesh && !Array.isArray(object.material) && !object.material.transparent) {
         object.castShadow = true;
         object.receiveShadow = true;
       }
