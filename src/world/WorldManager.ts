@@ -136,9 +136,9 @@ export class WorldManager {
   }
 
   /** Keep the endless world centred around the vehicle and animate props. */
-  update(progress: number, focus: THREE.Vector3, timeSec: number, dt = 0, weatherActive = false): void {
+  update(progress: number, focus: THREE.Vector3, timeSec: number, dt = 0, weatherActive = false, busD = 0): void {
     this.chunks.update(progress);
-    this.props.animate(timeSec);
+    this.props.animate(timeSec, dt, this.alpine ? { s: progress, d: busD } : undefined);
     this.alpine?.update(focus, timeSec);
     this.guideway?.update(dt, progress);
     this.freightRailway?.update(dt, progress);
