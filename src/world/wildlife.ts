@@ -102,11 +102,17 @@ export function animalParts(kind: WildlifeKind, articulate = false): { body: Col
 }
 
 export function wildlife(kind: WildlifeKind): PropModel {
-  const { body, head, pivot } = animalParts(kind);
+  const { body, head, pivot, legs } = animalParts(kind, true);
   const headGeometry = buildColoredGeometry(head, true);
   headGeometry.translate(-pivot[0], -pivot[1], -pivot[2]);
-  return { body: buildColoredGeometry(body, true), parts: [{ geometry: headGeometry, pivot,
-    anim: { type: 'swing', axis: 'y', amplitude: 0.16, speed: 0.5 } }] };
+  return { body: buildColoredGeometry(body, true), parts: [
+    { geometry: headGeometry, pivot, anim: { type: 'swing', axis: 'y', amplitude: 0.16, speed: 0.5 } },
+    ...legs.map(leg => {
+      const geometry = buildColoredGeometry(leg.parts, true);
+      geometry.translate(-leg.pivot[0], -leg.pivot[1], -leg.pivot[2]);
+      return { geometry, pivot: leg.pivot, anim: { type: 'wildlifeStride' as const, phase: leg.phase } };
+    }),
+  ] };
 }
 
 /** Broad grass-covered crossing, with a clear arch for the bus and animals above it. */
