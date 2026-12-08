@@ -39,7 +39,7 @@ export type PartAnim =
   /** Slowly drives forwards and backs along a circular arc, turning with the path. */
   | { type: 'maneuver'; radius: number; angle: number; period: number }
   /** An animal walking back and forth over a flat wildlife overpass, turning at the ends. */
-  | { type: 'crossing'; span: number; period: number }
+  | { type: 'crossing'; span: number; period: number; legPivot?: [number, number, number]; stridePhase?: number }
   /** Follows an ellipse, facing the direction of travel (ice skaters). */
   | { type: 'orbit'; radius: [number, number]; period: number }
   /** A convoy on an oval; distance behind the leader keeps wagons on the same track. */
