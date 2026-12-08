@@ -71,6 +71,7 @@ export class DiagnosticsOverlay {
       `world chunks   ${d.worldChunks}`,
       `active sprites ${d.activeSprites}`,
       `traffic        ${d.traffic}`,
+      `contacts       ${gpu?.trafficContacts ?? '0'}`,
       ``,
       `version        ${d.appVersion}`,
     ].join('\n');
