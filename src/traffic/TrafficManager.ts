@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CONFIG } from '../game/config';
 import { contactShadowGeometry, contactShadowMaterial } from '../world/contactShadow';
 import { stepTraffic, type ContactBus } from './softContact';
+import { passingClear, followingLimit, guardNpcMotion } from './trafficSpacing';
 import type { TrafficKind, TrafficPreset } from '../world/presets/types';
 import type { RoadGenerator } from '../world/RoadGenerator';
 import {
@@ -148,7 +149,31 @@ export class TrafficManager {
         if (direction > 0) forwardLeader = v;
         else oncomingLeader = v;
       }
-      const result = stepTraffic(v, { ...bus, speed, previousS: bus.previousS ?? bus.s - speed * dt, stopAt }, dt);
+      const contactBus = { ...bus, speed, previousS: bus.previousS ?? bus.s - speed * dt, stopAt };
+      let targetD: number | undefined;
+      let speedLimit = Math.abs(v.speed);
+      if (v.overtaking) {
+        const gapToBus = bus.s - v.s - 4.3 - v.halfLength;
+        const fullyAhead = gapToBus < -(8.6 + v.halfLength * 2 + 5);
+        const clear = !bus.stopArmActive && passingClear(v, contactBus, this.pool);
+        // Approach in the normal lane; only enter the passing lane with a clear window.
+        if (fullyAhead) targetD = CONFIG.lanes.laneOffset;
+        else if (clear && gapToBus < 25) {
+          targetD = Math.abs(bus.d + CONFIG.lanes.laneOffset) > 1.35 + v.halfWidth + 0.3
+            ? -CONFIG.lanes.laneOffset : bus.d > -1 ? -CONFIG.lanes.shoulderOffset : CONFIG.lanes.shoulderOffset;
+        } else if (gapToBus > 0) {
+          targetD = CONFIG.lanes.laneOffset;
+          speedLimit = Math.min(speedLimit, Math.max(0, speed + (gapToBus - 5) * 0.65));
+        } else {
+          // Finish an already-started pass if the bus is alongside; the pair guard
+          // still prevents contact with an unexpected NPC.
+          targetD = v.d;
+        }
+      }
+      speedLimit = Math.min(speedLimit, followingLimit(v, this.pool, targetD ?? v.laneD));
+      const old = { s: v.s, d: v.d, yaw: v.yaw };
+      const result = stepTraffic(v, { ...contactBus, targetD, speedLimit }, dt);
+      guardNpcMotion(v, old, this.pool, dt);
       if (result.contact) {
         v.mesh.rotation.z = result.side * Math.sign(v.speed) * 0.065;
         this.contactListener?.(result.side);
@@ -179,8 +204,8 @@ export class TrafficManager {
     const cruise = CONFIG.driving.speed * (SPEED_FACTOR[kind] ?? 1);
     const overtaking = this.preset.overtaking?.includes(kind) ?? false;
     const oncoming = !overtaking && this.rng() < 0.6;
-    // Overtakers come from behind in the left (passing) lane.
-    const laneD = oncoming || overtaking ? -CONFIG.lanes.laneOffset : CONFIG.lanes.laneOffset;
+    // Overtakers approach from behind in the normal lane before choosing a safe pass.
+    const laneD = oncoming ? -CONFIG.lanes.laneOffset : CONFIG.lanes.laneOffset;
     const s = overtaking ? bus.s - 75 : oncoming ? bus.s + 190 + this.rng() * 30 : bus.s + 130 + this.rng() * 40;
     // Keep a gap to anything already in that lane.
     if (this.pool.some((o) => o.active && Math.sign(o.laneD) === Math.sign(laneD) && Math.abs(o.s - s) < 25)) return;
