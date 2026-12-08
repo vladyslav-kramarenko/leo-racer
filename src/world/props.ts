@@ -882,17 +882,17 @@ function sheep(): PropModel {
 
 function windmill(): PropModel {
   const blades: ColoredPart[] = [
-    { geometry: cyl(0.3, 0.3, 0.3, 10), color: GREY, position: [0, 9, -1.0], rotation: FACING_Z },
-    { geometry: cone(0.18, 0.3, 8), color: GREY, position: [0, 9, -1.3], rotation: [-Math.PI / 2, 0, 0] },
+    { geometry: cyl(0.3, 0.3, 0.3, 10), color: GREY, position: [0, 9, -1.55], rotation: FACING_Z },
+    { geometry: cone(0.18, 0.3, 8), color: GREY, position: [0, 9, -1.85], rotation: [-Math.PI / 2, 0, 0] },
   ];
   for (let i = 0; i < 4; i++) {
     const a = (i * Math.PI) / 2;
     blades.push(
-      { geometry: rbox(0.08, 4.2, 0.08, 0.02), color: WOOD, position: [Math.sin(a) * 2.2, 9 + Math.cos(a) * 2.2, -1.05], rotation: [0, 0, -a] },
+      { geometry: rbox(0.08, 4.2, 0.08, 0.02), color: WOOD, position: [Math.sin(a) * 2.2, 9 + Math.cos(a) * 2.2, -1.6], rotation: [0, 0, -a] },
       {
         geometry: rbox(0.55, 3.4, 0.05, 0.03),
         color: '#f6f1e4',
-        position: [Math.sin(a) * 2.5 + Math.cos(a) * 0.3, 9 + Math.cos(a) * 2.5 - Math.sin(a) * 0.3, -1.08],
+        position: [Math.sin(a) * 2.5 + Math.cos(a) * 0.3, 9 + Math.cos(a) * 2.5 - Math.sin(a) * 0.3, -1.63],
         rotation: [0, 0, -a],
       },
     );
@@ -902,11 +902,11 @@ function windmill(): PropModel {
       { geometry: cyl(0.75, 1.4, 9, 10), color: '#f3efe6', position: [0, 4.5, 0] },
       { geometry: rbox(1.7, 1.4, 2, 0.2, 2), color: '#c8402f', position: [0, 9, 0] },
       { geometry: cone(1.1, 1.0, 4), color: '#8f2a22', position: [0, 10.2, 0], rotation: [0, Math.PI / 4, 0] },
-      { geometry: rbox(0.9, 1.6, 0.1, 0.05), color: BROWN, position: [0, 0.8, -1.3] },
-      { geometry: rbox(0.5, 0.5, 0.06, 0.04), color: GLASS, position: [0, 4.2, -1.05], rotation: [-0.07, 0, 0] },
+      { geometry: rbox(0.9, 1.6, 0.1, 0.05), color: BROWN, position: [0, 0.8, -1.85] },
+      { geometry: rbox(0.5, 0.5, 0.06, 0.04), color: GLASS, position: [0, 4.2, -1.6], rotation: [-0.07, 0, 0] },
       { geometry: rbox(0.45, 0.45, 0.06, 0.04), color: GLASS, position: [0, 6.6, -0.88], rotation: [-0.07, 0, 0] },
     ],
-    { parts: [part(blades, [0, 9, -1.0], { type: 'spin', axis: 'z', speed: 0.8 })] },
+    { parts: [part(blades, [0, 9, -1.55], { type: 'spin', axis: 'z', speed: 0.8 })] },
   );
 }
 
