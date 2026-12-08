@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CONFIG } from '../game/config';
+import { contactShadowGeometry, contactShadowMaterial } from './contactShadow';
 import { circuitPose, type CircuitPose } from './circuitPath';
 import { buildPropModel, type PartAnim, type PropModel } from './props';
 import { nightPropGeometry } from './nightProps';
@@ -15,6 +16,7 @@ interface PartPool {
 
 interface PropPool {
   kind: PropKind;
+  shadow?: THREE.InstancedMesh;
   mesh: THREE.InstancedMesh;
   perSlot: number;
   parts: PartPool[];
@@ -64,6 +66,7 @@ export class ObjectSpawner {
     private readonly placementAllowed?: (s: number, d: number, scale: number) => boolean,
   ) {
     this.shoulderProp = preset.shoulderProp ?? 'cone';
+    const shadowMaterial = this.placementAllowed ? contactShadowMaterial() : null;
     const kinds = new Map<PropKind, number>();
     for (const item of preset.items) kinds.set(item.kind, Math.max(kinds.get(item.kind) ?? 0, item.maxPerChunk));
     if (preset.shoulderCones > 0) {
@@ -87,6 +90,8 @@ export class ObjectSpawner {
         }
       }
       const mesh = this.instanced(model.body, this.lit, capacity);
+      const shadow = shadowMaterial && kind !== 'wildlifeBridge' && kind !== 'flowers'
+        ? this.instanced(contactShadowGeometry(), shadowMaterial, capacity) : undefined;
       const parts = (model.parts ?? []).map((p) => ({
         mesh: this.instanced(p.geometry, p.unlit ? this.unlit : this.lit, capacity),
         pivot: new THREE.Vector3(...p.pivot),
@@ -96,6 +101,7 @@ export class ObjectSpawner {
       if (tints) for (let i = 0; i < capacity; i++) mesh.setColorAt(i, tints[0]);
       this.pools.set(kind, {
         kind,
+        shadow,
         mesh,
         perSlot,
         parts,
@@ -113,7 +119,7 @@ export class ObjectSpawner {
 
   get drawCalls(): number {
     let n = 0;
-    for (const pool of this.pools.values()) n += 1 + pool.parts.length;
+    for (const pool of this.pools.values()) n += 1 + pool.parts.length + (pool.shadow ? 1 : 0);
     return n;
   }
 
@@ -128,6 +134,7 @@ export class ObjectSpawner {
       for (let i = 0; i < pool.perSlot; i++) {
         const idx = slot * pool.perSlot + i;
         pool.mesh.setMatrixAt(idx, ZERO);
+        pool.shadow?.setMatrixAt(idx, ZERO);
         pool.active[idx] = false;
         if (pool.cutout) this.groundCutouts[pool.cutout.offset + idx].set(0, 0, 0, 0);
         if (pool.exclusion) this.exclusionAreas[pool.exclusion.offset + idx].bounds.set(0, 0, 0, 0);
@@ -188,6 +195,7 @@ export class ObjectSpawner {
 
     for (const pool of this.pools.values()) {
       pool.mesh.instanceMatrix.needsUpdate = true;
+      if (pool.shadow) pool.shadow.instanceMatrix.needsUpdate = true;
       if (pool.mesh.instanceColor) pool.mesh.instanceColor.needsUpdate = true;
       for (const part of pool.parts) part.mesh.instanceMatrix.needsUpdate = true;
     }
@@ -222,6 +230,10 @@ export class ObjectSpawner {
         pool.active[idx] = false;
         pool.mesh.setMatrixAt(idx, ZERO);
         pool.mesh.instanceMatrix.needsUpdate = true;
+        if (pool.shadow) {
+          pool.shadow.setMatrixAt(idx, ZERO);
+          pool.shadow.instanceMatrix.needsUpdate = true;
+        }
         for (const part of pool.parts) {
           part.mesh.setMatrixAt(idx, ZERO);
           part.mesh.instanceMatrix.needsUpdate = true;
@@ -395,6 +407,15 @@ export class ObjectSpawner {
     pool.base[idx].compose(this.v, this.q, this.sc);
     pool.mesh.setMatrixAt(idx, pool.base[idx]);
     pool.active[idx] = true;
+    if (pool.shadow) {
+      const tree = kind === 'alpinePine' || kind === 'roundTree';
+      const w = tree ? 4.8 : kind === 'rock' || kind === 'bush' ? 3.1 : 1.8;
+      const l = tree ? 5.5 : kind === 'rock' || kind === 'bush' ? 2.5 : 3.0;
+      this.v.set(p.x - (tree ? 0.55 * scale : 0), 0.045, p.z + (tree ? 0.6 * scale : 0));
+      this.sc.set(w * scale, 1, l * scale);
+      this.m.compose(this.v, this.q, this.sc);
+      pool.shadow.setMatrixAt(idx, this.m);
+    }
     if (pool.exclusion) {
       const area = this.exclusionAreas[pool.exclusion.offset + idx];
       area.bounds.set(p.x, p.z, pool.exclusion.size[0] * scale / 2, pool.exclusion.size[1] * scale / 2);
