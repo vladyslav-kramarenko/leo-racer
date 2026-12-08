@@ -48,7 +48,7 @@ export class Game {
   readonly traffic: TrafficManager;
   private readonly mixer = new SteeringMixer();
   private readonly autopilot = new Autopilot();
-  private readonly vehicle = new VehicleController();
+  private readonly vehicle: VehicleController;
   private readonly world: WorldManager;
   private readonly bus: VehicleModel;
   private readonly cameraRig: CameraRig;
@@ -73,6 +73,7 @@ export class Game {
     private readonly audio: AudioManager,
     options: GameOptions,
   ) {
+    this.vehicle = new VehicleController(CONFIG.driving, preset.alpineScenery ? CONFIG.natureBoundary : CONFIG.driving);
     this.scenes = new SceneManager(container, preset.alpineScenery === true);
     this.world = new WorldManager(preset, this.scenes.scene, this.scenes.renderer.shadowMap.enabled,
       preset.alpineScenery && this.scenes.graphicsMode === 'high' ? this.scenes.renderer : undefined);
@@ -269,7 +270,7 @@ export class Game {
     this.vehicle.update(dt, this.mixedSteer, braking, speedMultiplier);
     this.traffic.update(dt, this.timeSec, { s: state.progress, d: state.lateralOffset, speed: state.speed, previousS, previousD, yaw: state.yaw, previousYaw });
     if (this.driving && !ending) {
-      this.input.gamepad.haptics.roadEdge(now, roadEdgeStrength(state.lateralOffset, manual, state.speed));
+      this.input.gamepad.haptics.roadEdge(now, roadEdgeStrength(state.lateralOffset, manual, state.speed, this.preset.alpineScenery ? CONFIG.natureBoundary : CONFIG.driving));
     }
 
     // Place the bus on the road.
@@ -279,7 +280,7 @@ export class Game {
     this.bus.object.rotation.y = -(frame.heading + state.yaw);
     this.bus.animate(dt, state, this.timeSec);
 
-    this.world.update(state.progress, this.busPosition, this.timeSec, dt, this.driving && phase === 'running');
+    this.world.update(state.progress, this.busPosition, this.timeSec, dt, this.driving && phase === 'running', state.lateralOffset);
     if (this.world.weather) this.audio.setRainLevel(this.world.weather.rainAmount);
     const soundActive = this.driving && phase === 'running';
     if (this.world.freightRailway) this.audio.setTrainSound(this.world.freightRailway.soundDistance(this.busPosition), soundActive);
