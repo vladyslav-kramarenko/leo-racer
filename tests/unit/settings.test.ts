@@ -56,6 +56,19 @@ describe('saved pedal defaults', () => {
     expect(loadSettings().playTimeMinutes).toBe(5);
   });
 
+  it('preserves explicit transmission preferences and defaults to device detection', () => {
+    expect(loadSettings().transmission).toBeNull();
+    saveSettings({ transmission: 'automatic' });
+    saveSettings({ soundOn: false });
+    expect(loadSettings().transmission).toBe('automatic');
+    saveSettings({ transmission: 'manual' });
+    expect(loadSettings().transmission).toBe('manual');
+    saveSettings({ transmission: null });
+    expect(loadSettings().transmission).toBeNull();
+    values.set('leo.settings', JSON.stringify({ transmission: 'invalid' }));
+    expect(loadSettings().transmission).toBeNull();
+  });
+
   it('defaults to the bus horn and preserves valid choices across reloads', () => {
     expect(loadSettings().defaultHorn).toBe(DEFAULT_HORN);
     saveSettings({ defaultHorn: 0 });
