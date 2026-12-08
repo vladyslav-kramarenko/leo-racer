@@ -164,6 +164,7 @@ export class Bus implements VehicleModel {
   readonly object = new THREE.Group();
   private readonly body = new THREE.Group();
   private readonly wheels: THREE.Mesh[] = [];
+  private readonly frontSteering: THREE.Group[] = [];
   private readonly lights: BrakeLight[] = [];
   private readonly amberLights: THREE.MeshBasicMaterial[] = [];
   private bumpRoll = 0;
@@ -233,9 +234,13 @@ export class Bus implements VehicleModel {
       [1.17, REAR_AXLE_Z, rearWheel],
     ] as const) {
       const wheel = new THREE.Mesh(geometry, material);
-      wheel.position.set(x, WHEEL_RADIUS, z);
+      // Separate the vertical steering pivot from the rolling axle.
+      const pivot = new THREE.Group();
+      pivot.position.set(x, WHEEL_RADIUS, z);
+      pivot.add(wheel);
       this.wheels.push(wheel);
-      this.object.add(wheel);
+      if (z === FRONT_AXLE_Z) this.frontSteering.push(pivot);
+      this.object.add(pivot);
     }
 
     this.object.add(this.body, createBlobShadow());
@@ -261,6 +266,13 @@ export class Bus implements VehicleModel {
   animate(dtSec: number, state: VehicleState, timeSec: number): void {
     const spin = (state.speed / WHEEL_RADIUS) * dtSec;
     for (const wheel of this.wheels) wheel.rotation.x -= spin;
+    // The bus faces -Z: positive steering (right) is negative yaw.
+    // A modest visual angle keeps the tires under the existing fenders.
+    const steer = THREE.MathUtils.clamp(state.steering, -1, 1);
+    const target = -steer * (Math.PI / 12);
+    for (const pivot of this.frontSteering) {
+      pivot.rotation.y += (target - pivot.rotation.y) * (1 - Math.exp(-10 * dtSec));
+    }
     const moving = state.speed / CONFIG.driving.speed;
     // Gentle lean away from the turn and a soft bounce while moving — comfortable, never jerky.
     const bump = this.bumpRoll * Math.exp(-3.2 * this.bumpAge) * Math.cos(10 * this.bumpAge);
