@@ -20,8 +20,8 @@ export class AlpineScenery {
     // The distant range peeks above the existing, darker foreground range.
     const distant = createMountainRange({
       colors: ['#8da4b8', '#9aafbe', '#849bad', '#a4b8c5'],
-      height: [92, 125], width: [31, 52], snowCap: '#eaf3fa',
-    }, CONFIG.camera.far * 0.85, 29);
+      height: [83, 110], width: [26, 38], snowCap: '#eaf3fa',
+    }, CONFIG.camera.far * 0.79, 29);
     this.peaks = new THREE.Mesh(distant, new THREE.MeshBasicMaterial({
       vertexColors: true, fog: false,
     }));
@@ -95,10 +95,8 @@ export class AlpineScenery {
     for (let i = 0; i <= this.segments; i++) {
       const s = (index + i / this.segments) * CONFIG.world.chunkLength;
       // Wildlife bridge is near s=100 in every 320m cycle. Lakes open afterwards.
-      const phase = ((s % 320) + 320) % 320;
-      const t = Math.max(0, Math.min(1, (phase - 146) / 156));
-      const width = 58 * Math.pow(Math.sin(Math.PI * t), 1.15);
-      const inner = 12 + 1.8 * Math.sin(s * 0.045);
+      const width = lakeWidth(s);
+      const inner = lakeInner(s);
       visible ||= width > 0.05;
       for (let j = 0; j < fractions.length; j++) {
         this.road.point(s, -(inner + width * fractions[j]), point);
@@ -139,4 +137,26 @@ function createWaterTexture(): THREE.CanvasTexture {
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
   return texture;
+}
+
+function lakeWidth(s: number): number {
+  const phase = ((s % 320) + 320) % 320;
+  const t = Math.max(0, Math.min(1, (phase - 146) / 156));
+  return 58 * Math.pow(Math.sin(Math.PI * t), 1.15);
+}
+
+function lakeInner(s: number): number {
+  return 12 + 1.8 * Math.sin(s * 0.045);
+}
+
+/** Keep dry-land props clear of the lake and shoreline, including their footprint. */
+export function alpinePropClear(s: number, d: number, scale: number): boolean {
+  if (d >= 0) return true;
+  const margin = 3.8 * scale;
+  for (const sample of [s - margin, s, s + margin]) {
+    const width = lakeWidth(sample);
+    if (width > 0.05 && -d + margin > lakeInner(sample)
+        && -d - margin < lakeInner(sample) + width) return false;
+  }
+  return true;
 }
