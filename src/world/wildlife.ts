@@ -19,7 +19,8 @@ function limb(a: V3, b: V3, ra: number, rb: number, color: string): ColoredPart 
 }
 
 /** Original rounded toy animals; all face -Z with hooves/paws on the ground. */
-export function animalParts(kind: WildlifeKind): { body: ColoredPart[]; head: ColoredPart[]; pivot: [number, number, number] } {
+export function animalParts(kind: WildlifeKind, articulate = false): { body: ColoredPart[]; head: ColoredPart[]; pivot: V3; legs: { parts: ColoredPart[]; pivot: V3; phase: number }[] } {
+  const legs: { parts: ColoredPart[]; pivot: V3; phase: number }[] = [];
   const bear = kind === 'bear';
   const wolf = kind === 'wolf';
   const moose = kind === 'moose';
@@ -37,11 +38,14 @@ export function animalParts(kind: WildlifeKind): { body: ColoredPart[]; head: Co
   ];
   for (const x of [-width * 0.32, width * 0.32]) {
     for (const z of [-length * 0.32, length * 0.32]) {
+      const leg: ColoredPart[] = [];
       const jointZ = z + (z > 0 ? 0.16 : -0.08);
-      body.push(limb([x, legHeight + 0.25, z], [x, legHeight * 0.54, jointZ], bear ? 0.24 : 0.14, bear ? 0.18 : 0.085, color));
-      body.push(limb([x, legHeight * 0.54, jointZ], [x, 0.1, z], bear ? 0.18 : 0.085, bear ? 0.15 : 0.07, bear ? color : '#625344'));
-      body.push({ geometry: rbox(bear ? 0.32 : 0.2, 0.14, bear ? 0.36 : 0.28, 0.04), color: '#39342f', position: [x, 0.07, z - 0.04] });
-      if (!bear && !wolf) body.push({ geometry: box(0.025, 0.06, 0.1), color: '#201f20', position: [x, 0.09, z - 0.15] });
+      leg.push(limb([x, legHeight + 0.25, z], [x, legHeight * 0.54, jointZ], bear ? 0.24 : 0.14, bear ? 0.18 : 0.085, color));
+      leg.push(limb([x, legHeight * 0.54, jointZ], [x, 0.1, z], bear ? 0.18 : 0.085, bear ? 0.15 : 0.07, bear ? color : '#625344'));
+      leg.push({ geometry: rbox(bear ? 0.32 : 0.2, 0.14, bear ? 0.36 : 0.28, 0.04), color: '#39342f', position: [x, 0.07, z - 0.04] });
+      if (!bear && !wolf) leg.push({ geometry: box(0.025, 0.06, 0.1), color: '#201f20', position: [x, 0.09, z - 0.15] });
+      if (articulate) legs.push({ parts: leg, pivot: [x, legHeight + 0.25, z], phase: x * z > 0 ? 0 : Math.PI });
+      else body.push(...leg);
     }
   }
   body.push({ geometry: ico(wolf ? 0.24 : 0.15, 1), color: wolf ? '#bcc4c4' : '#ddcfb5', position: [0, bodyY, length / 2], scale: [0.6, wolf ? 0.7 : 1, wolf ? 2.6 : 1] });
@@ -84,7 +88,7 @@ export function animalParts(kind: WildlifeKind): { body: ColoredPart[]; head: Co
       head.push(limb(upper, [side * 0.94, neckY + 1.39, headZ + 0.47], 0.034, 0.006, antler));
     }
   }
-  return { body, head, pivot };
+  return { body, head, pivot, legs };
 }
 
 export function wildlife(kind: WildlifeKind): PropModel {
@@ -160,7 +164,17 @@ export function wildlifeBridge(): PropModel {
       }
     }
   }
-  const elk = animalParts('elk');
-  return { body: buildColoredGeometry(parts), placementExclusion: [68, 24], parts: [{ geometry: buildColoredGeometry([...elk.body, ...elk.head], true),
-    pivot: [-8, 8.5, 0], anim: { type: 'crossing', span: 16, period: 36 } }] };
+  const elk = animalParts('elk', true);
+  const crossingPivot: V3 = [-8, 8.5, 0];
+  const animated: NonNullable<PropModel['parts']> = [
+    { geometry: buildColoredGeometry([...elk.body, ...elk.head], true),
+      pivot: crossingPivot, anim: { type: 'crossing', span: 16, period: 36 } },
+  ];
+  for (const leg of elk.legs) {
+    const geometry = buildColoredGeometry(leg.parts, true);
+    geometry.translate(-leg.pivot[0], -leg.pivot[1], -leg.pivot[2]);
+    animated.push({ geometry, pivot: crossingPivot, anim: { type: 'crossing', span: 16, period: 36,
+      legPivot: leg.pivot, stridePhase: leg.phase } });
+  }
+  return { body: buildColoredGeometry(parts), placementExclusion: [68, 24], parts: animated };
 }
