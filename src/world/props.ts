@@ -383,6 +383,29 @@ function pine(): PropModel {
   );
 }
 
+/** A narrow Rocky Mountain spruce: irregular layered boughs, not stacked cylinders. */
+function alpinePine(): PropModel {
+  const foliage: ColoredPart[] = [];
+  const greens = ['#234c38', '#2b6146', '#326a4a', '#417b53', '#4e8860'];
+  for (let layer = 0; layer < 6; layer++) {
+    const radius = 1.85 - layer * 0.245;
+    const y = 1.9 + layer * 0.72;
+    foliage.push({ geometry: cone(radius, 2.1 - layer * 0.12, 9), color: greens[layer % greens.length],
+      position: [0, y, 0], rotation: [0, layer * 0.7, 0] });
+    for (let i = 0; i < 4; i++) {
+      const angle = i * Math.PI / 2 + layer * 0.73;
+      foliage.push({ geometry: cone(radius * 0.43, 0.95 - layer * 0.075, 5),
+        color: greens[(layer + i + 1) % greens.length],
+        position: [Math.cos(angle) * radius * 0.52, y - 0.25, Math.sin(angle) * radius * 0.52],
+        rotation: [0.22 * Math.sin(angle), angle, -0.22 * Math.cos(angle)] });
+    }
+  }
+  return model([
+    { geometry: cyl(0.1, 0.24, 5.9, 7), color: '#705740', position: [0, 2.95, 0] },
+    { geometry: ico(0.48, 0), color: '#5c7043', position: [0, 0.04, 0], scale: [1.2, 0.22, 1.1] },
+  ], { parts: [part(foliage, [0, 1.1, 0], { type: 'swing', axis: 'z', amplitude: 0.013, speed: 0.72 })] });
+}
+
 function roundTree(): PropModel {
   return model([{ geometry: cyl(0.18, 0.28, 2.2, 8), color: BROWN, position: [0, 1.1, 0] }], {
     parts: [
@@ -988,6 +1011,7 @@ const BUILDERS: Record<PropKind, () => PropModel> = {
   crane,
   unfinishedBuilding,
   pine,
+  alpinePine,
   roundTree,
   rock,
   bush,
