@@ -89,9 +89,9 @@ export function animalParts(kind: WildlifeKind): { body: ColoredPart[]; head: Co
 
 export function wildlife(kind: WildlifeKind): PropModel {
   const { body, head, pivot } = animalParts(kind);
-  const headGeometry = buildColoredGeometry(head);
+  const headGeometry = buildColoredGeometry(head, true);
   headGeometry.translate(-pivot[0], -pivot[1], -pivot[2]);
-  return { body: buildColoredGeometry(body), parts: [{ geometry: headGeometry, pivot,
+  return { body: buildColoredGeometry(body, true), parts: [{ geometry: headGeometry, pivot,
     anim: { type: 'swing', axis: 'y', amplitude: 0.16, speed: 0.5 } }] };
 }
 
@@ -161,6 +161,6 @@ export function wildlifeBridge(): PropModel {
     }
   }
   const elk = animalParts('elk');
-  return { body: buildColoredGeometry(parts), placementExclusion: [68, 24], parts: [{ geometry: buildColoredGeometry([...elk.body, ...elk.head]),
+  return { body: buildColoredGeometry(parts), placementExclusion: [68, 24], parts: [{ geometry: buildColoredGeometry([...elk.body, ...elk.head], true),
     pivot: [-8, 8.5, 0], anim: { type: 'crossing', span: 16, period: 36 } }] };
 }
