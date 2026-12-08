@@ -3,7 +3,7 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['dist', '.wrangler', 'node_modules', 'playwright-report', 'test-results', 'worker/worker-configuration.d.ts'] },
+  { ignores: ['dist', 'mobile/android/www/**', 'mobile/android/android/**', '.wrangler', 'node_modules', 'playwright-report', 'test-results', 'worker/worker-configuration.d.ts'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
