@@ -18,7 +18,7 @@ const FLASH_HZ = 1.5;
 export type TrafficDensity = keyof typeof CONFIG.traffic.density;
 export const TRAFFIC_DENSITIES: readonly TrafficDensity[] = ['off', 'low', 'normal', 'busy'];
 
-export type BusState = Pick<ContactBus, 's' | 'd'> & Partial<Pick<ContactBus, 'speed' | 'previousS'>>;
+export type BusState = Pick<ContactBus, 's' | 'd'> & Partial<Pick<ContactBus, 'speed' | 'previousS' | 'previousD' | 'yaw' | 'previousYaw'>>;
 
 /**
  * Built-in traffic so the world feels alive without any drawings.
@@ -67,6 +67,7 @@ export class TrafficManager {
         speed: 0,
         halfWidth: 1,
         halfLength: 2.5,
+        yaw: 0,
         speedScale: 1,
         contactSide: 0,
         contactActive: false,
@@ -141,7 +142,7 @@ export class TrafficManager {
         this.release(v);
         continue;
       }
-      this.pose(v, result.lateralSpeed, timeSec);
+      this.pose(v, timeSec);
     }
   }
 
@@ -176,12 +177,14 @@ export class TrafficManager {
     v.speedScale = 1;
     v.contactActive = false;
     v.contactSide = 0;
+    v.yaw = 0;
     v.mesh.rotation.z = 0;
     v.overtaking = overtaking;
     v.passed = false;
     v.mesh.geometry = FLASHING.has(kind) ? variants[0] : variants[Math.floor(this.rng() * variants.length)];
     if (!v.mesh.geometry.boundingBox) v.mesh.geometry.computeBoundingBox();
     const bounds = v.mesh.geometry.boundingBox;
+    if (bounds) v.halfWidth = Math.max(v.halfWidth, Math.abs(bounds.min.x), Math.abs(bounds.max.x));
     v.halfLength = bounds ? Math.max(Math.abs(bounds.min.z), Math.abs(bounds.max.z)) : 2.5;
     v.mesh.visible = true;
   }
@@ -193,7 +196,7 @@ export class TrafficManager {
     if (shadow) shadow.visible = false;
   }
 
-  private pose(v: TrafficVehicle, vd: number, timeSec: number): void {
+  private pose(v: TrafficVehicle, timeSec: number): void {
     if (FLASHING.has(v.kind)) {
       const frames = this.geometries.get(v.kind)!;
       v.mesh.geometry = frames[Math.floor(timeSec * FLASH_HZ * 2) % frames.length];
@@ -202,8 +205,7 @@ export class TrafficManager {
     v.mesh.position.set(f.x + f.rx * v.d, Math.abs(Math.sin(timeSec * 7 + v.s)) * 0.02, f.z + f.rz * v.d);
     // Face the direction of travel (including sideways motion while making way).
     const heading = Math.atan2(-f.fx * Math.sign(v.speed), -f.fz * Math.sign(v.speed));
-    const yaw = THREE.MathUtils.clamp(Math.atan2(vd, Math.max(2, Math.abs(v.speed * v.speedScale))), -0.42, 0.42);
-    v.mesh.rotation.y = heading - Math.sign(v.speed) * yaw;
+    v.mesh.rotation.y = heading - v.yaw;
     const shadow = this.shadows.get(v);
     if (shadow) {
       shadow.visible = true;
