@@ -332,6 +332,8 @@ export class Game {
     } : undefined;
     const coneHits = this.world.props.updateCones(dt, propBus);
     const snowmanHits = this.world.props.updateSnowmen(dt, propBus);
+    const pumpkinHits = this.world.props.updatePumpkins(dt, propBus);
+    if (pumpkinHits > 0) this.audio.softBump(0.33);
     if (snowmanHits > 0) this.audio.softBump(0.28);
     if (coneHits > 0) this.audio.softBump(0.45);
     if (this.world.weather) this.audio.setRainLevel(this.world.weather.rainAmount);
