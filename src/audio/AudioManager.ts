@@ -420,21 +420,24 @@ export class AudioManager {
   softBump(): void {
     const ctx = this.ctx;
     if (!ctx || !this.master || !this.enabled || this.backgrounded) return;
-    this.waveNoise ??= createBrownNoise(ctx, 2.5);
     const now = ctx.currentTime;
+    // Short hollow toy-plastic knock with midrange content audible on phone speakers.
+    tone(ctx, this.master, now, 'triangle', [220, 330], 0.12, 0.012, 0.14, 1100);
+    this.whiteNoise ??= createWhiteNoise(ctx, 1);
     const source = ctx.createBufferSource();
-    source.buffer = this.waveNoise;
+    source.buffer = this.whiteNoise;
     const filter = ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.value = 320;
+    filter.type = 'bandpass';
+    filter.frequency.value = 780;
+    filter.Q.value = 0.85;
     const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0, now);
-    gain.gain.linearRampToValueAtTime(0.055, now + 0.025);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.23);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.16, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
     source.connect(filter).connect(gain).connect(this.master);
     source.onended = () => { source.disconnect(); filter.disconnect(); gain.disconnect(); };
     source.start(now);
-    source.stop(now + 0.24);
+    source.stop(now + 0.20);
   }
 
   /** "Pssht!" — school-bus air brake. */
