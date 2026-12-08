@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CONFIG } from '../game/config';
+import { conePose, touchesCone, CONE_FALL_SECONDS, type ConeState, type ConeBus } from './coneContact';
 import { contactShadowGeometry, contactShadowMaterial } from './contactShadow';
 import { circuitPose, type CircuitPose } from './circuitPath';
 import { buildPropModel, type PartAnim, type PropModel } from './props';
@@ -24,6 +25,7 @@ interface PropPool {
   /** Placed instance matrices (needed to drive animated parts). */
   base: THREE.Matrix4[];
   active: boolean[];
+  cones?: ConeState[];
   animals?: { s: number; d: number; homeD: number; scale: number; yaw: number; stride: number; moving: number }[];
   cutout?: { offset: number; footprint: NonNullable<PropModel['groundCutout']> };
   exclusion?: { offset: number; size: [number, number] };
@@ -55,6 +57,8 @@ export class ObjectSpawner {
   private readonly m2 = new THREE.Matrix4();
   private readonly m3 = new THREE.Matrix4();
   private readonly q = new THREE.Quaternion();
+  private readonly coneTilt = new THREE.Quaternion();
+  private readonly coneAxis = new THREE.Vector3(0, 0, 1);
   private readonly v = new THREE.Vector3();
   private readonly sc = new THREE.Vector3();
   private readonly up = new THREE.Vector3(0, 1, 0);
@@ -122,6 +126,7 @@ export class ObjectSpawner {
         tints,
         base: Array.from({ length: capacity }, () => new THREE.Matrix4()),
         active: new Array(capacity).fill(false),
+        cones: kind === 'cone' ? Array.from({ length: capacity }, () => ({ s: 0, d: 0, scale: 1, yaw: 0, elapsed: -1, side: 1, push: 0 })) : undefined,
         animals: isWildlife ? Array.from({ length: capacity }, () => ({ s: 0, d: 0, homeD: 0, scale: 1, yaw: 0, stride: 0, moving: 0 })) : undefined,
         cutout,
         exclusion,
@@ -232,6 +237,39 @@ export class ObjectSpawner {
       }
       for (const part of pool.parts) part.mesh.instanceMatrix.needsUpdate = true;
     }
+  }
+
+  /** Knock down individual cones using their existing instance matrices. Returns new hits only. */
+  updateCones(dt: number, bus?: ConeBus): number {
+    const pool = this.pools.get('cone');
+    if (!pool?.cones || dt <= 0) return 0;
+    let hits = 0;
+    let dirty = false;
+    for (let i = 0; i < pool.cones.length; i++) {
+      if (!pool.active[i]) continue;
+      const cone = pool.cones[i];
+      if (cone.elapsed < 0) {
+        if (!bus || !touchesCone(cone, bus)) continue;
+        cone.elapsed = 0;
+        cone.side = Math.sign(cone.d) || Math.sign(cone.d - bus.d) || 1;
+        cone.push = Math.min(2.3, 0.9 + bus.speed * 0.08);
+        hits++;
+      }
+      if (cone.elapsed >= CONE_FALL_SECONDS) continue;
+      cone.elapsed = Math.min(CONE_FALL_SECONDS, cone.elapsed + dt);
+      const pose = conePose(cone);
+      const p = this.road.point(pose.s, pose.d);
+      const heading = this.road.frame(pose.s).heading;
+      this.q.setFromAxisAngle(this.up, -heading + pose.spin);
+      this.coneTilt.setFromAxisAngle(this.coneAxis, pose.tilt);
+      this.q.multiply(this.coneTilt);
+      this.v.set(p.x, pose.y, p.z);
+      this.sc.setScalar(cone.scale);
+      pool.mesh.setMatrixAt(i, this.m.compose(this.v, this.q, this.sc));
+      dirty = true;
+    }
+    if (dirty) pool.mesh.instanceMatrix.needsUpdate = true;
+    return hits;
   }
 
   /** Retreat on the same side of the road; never cross into the bus's path or lake. */
@@ -484,6 +522,8 @@ export class ObjectSpawner {
     pool.base[idx].compose(this.v, this.q, this.sc);
     pool.mesh.setMatrixAt(idx, pool.base[idx]);
     pool.active[idx] = true;
+    const cone = pool.cones?.[idx];
+    if (cone) Object.assign(cone, { s, d, scale, yaw: 0, elapsed: -1, side: 1, push: 0 });
     const animal = pool.animals?.[idx];
     if (animal) Object.assign(animal, { s, d, homeD: d, scale, yaw, stride: 0, moving: 0 });
     if (pool.shadow) {
