@@ -65,7 +65,7 @@ export const CONFIG = {
   },
 
   /** Nature allows shoulder driving and a short excursion onto grass. */
-  natureBoundary: { softLimit: 5.5, hardLimit: 7.0 },
+  natureBoundary: { softLimit: 5.8, hardLimit: 7.0 },
 
   session: {
     /** Gentle ending: drive on, pull over, slow down, stop. */
