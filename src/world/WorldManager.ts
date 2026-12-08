@@ -90,7 +90,7 @@ export class WorldManager {
     this.group.add(this.hemi, this.sun, this.sun.target);
 
     this.sky = createSkyDome(sky, this.scenicHigh);
-    this.hills = createHills(sky.hills, this.scenicHigh);
+    this.hills = createHills(sky.hills, !!highRenderer);
     this.skyline = preset.sky.skyline ? createSkyline(preset.sky.skyline, preset.sky.night?.windowColors) : null;
     if (this.skyline) this.group.add(this.skyline);
     this.terrainTexture = createTerrainTexture(this.scenicHigh ? { ...preset.terrain, base: '#79a84a', speckles: ['#5b9039', '#a6c85c', '#497f35'], patches: ['#b2ce70', '#568b40', '#90b552'] } : preset.terrain);
@@ -273,7 +273,7 @@ function createHills(hills: HillsPreset, detailed = false): THREE.Mesh {
   const parts: Parameters<typeof buildColoredGeometry>[0] = [];
   const radius = CONFIG.camera.far * 0.75;
   const count = hills.alpineRelief ? 25 : 46;
-  if (hills.snowCap) {
+  if (hills.snowCap || detailed) {
     const mesh = new THREE.Mesh(createMountainRange(hills, radius, count, detailed),
       new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, fog: hills.alpineRelief === true }));
     mesh.frustumCulled = false;
