@@ -24,6 +24,7 @@ interface PropPool {
   /** Placed instance matrices (needed to drive animated parts). */
   base: THREE.Matrix4[];
   active: boolean[];
+  animals?: { s: number; d: number; homeD: number; scale: number; yaw: number; stride: number; moving: number }[];
   cutout?: { offset: number; footprint: NonNullable<PropModel['groundCutout']> };
   exclusion?: { offset: number; size: [number, number] };
 }
@@ -121,6 +122,7 @@ export class ObjectSpawner {
         tints,
         base: Array.from({ length: capacity }, () => new THREE.Matrix4()),
         active: new Array(capacity).fill(false),
+        animals: isWildlife ? Array.from({ length: capacity }, () => ({ s: 0, d: 0, homeD: 0, scale: 1, yaw: 0, stride: 0, moving: 0 })) : undefined,
         cutout,
         exclusion,
       });
@@ -215,18 +217,65 @@ export class ObjectSpawner {
   }
 
   /** Drive animated parts (crane jibs, windmill blades, beacons…). Cheap: only placed instances. */
-  animate(timeSec: number): void {
+  animate(timeSec: number, dt = 0, bus?: { s: number; d: number }): void {
     for (const pool of this.pools.values()) {
       if (!pool.parts.length) continue;
       for (let idx = 0; idx < pool.active.length; idx++) {
         if (!pool.active[idx]) continue;
         const phase = (idx * 1.618) % 6.283;
+        const animal = pool.animals?.[idx];
+        if (animal && bus && dt > 0) this.retreatAnimal(pool, idx, animal, bus, dt);
         for (const part of pool.parts) {
-          this.partMatrix(part, pool.base[idx], timeSec, phase);
+          this.partMatrix(part, pool.base[idx], timeSec, phase, animal?.stride ?? 0, animal?.moving ?? 0);
           part.mesh.setMatrixAt(idx, this.m);
         }
       }
       for (const part of pool.parts) part.mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  /** Retreat on the same side of the road; never cross into the bus's path or lake. */
+  private retreatAnimal(pool: PropPool, idx: number, animal: NonNullable<PropPool['animals']>[number],
+    bus: { s: number; d: number }, dt: number): void {
+    const ds = animal.s - bus.s;
+    const side = Math.sign(animal.homeD) || 1;
+    const near = ds > -7 && ds < 38 && Math.abs(animal.d - bus.d) < 10;
+    const target = near ? side * Math.max(Math.abs(animal.homeD), Math.abs(bus.d) + 9, 14) : animal.d;
+    const step = Math.min(4.5 * dt, Math.abs(target - animal.d));
+    const nextD = animal.d + Math.sign(target - animal.d) * step;
+    let nextS = animal.s;
+    let acceptedD = animal.d;
+    if (near && step > 0 && (!this.placementAllowed || this.placementAllowed(animal.s, nextD, animal.scale))) {
+      acceptedD = nextD;
+    } else if (near && step > 0) {
+      // Where water blocks outward movement, move parallel to the shore instead.
+      const candidate = animal.s + (ds >= 0 ? 1 : -1) * 3.2 * dt;
+      if (!this.placementAllowed || this.placementAllowed(candidate, animal.d, animal.scale)) nextS = candidate;
+    }
+    const moved = Math.hypot(nextS - animal.s, acceptedD - animal.d);
+    animal.moving += ((moved > 0.0001 ? 1 : 0) - animal.moving) * (1 - Math.exp(-8 * dt));
+    if (moved <= 0.0001) return;
+    const old = this.road.point(animal.s, animal.d);
+    const p = this.road.point(nextS, acceptedD);
+    const heading = Math.atan2(old.x - p.x, old.z - p.z);
+    const delta = Math.atan2(Math.sin(heading - animal.yaw), Math.cos(heading - animal.yaw));
+    animal.yaw += delta * (1 - Math.exp(-8 * dt));
+    animal.s = nextS;
+    animal.d = acceptedD;
+    animal.stride += moved * 7.5;
+    const y = this.groundHeight?.(animal.s, animal.d) ?? 0;
+    this.q.setFromAxisAngle(this.up, animal.yaw);
+    this.v.set(p.x, y, p.z);
+    this.sc.setScalar(animal.scale);
+    pool.base[idx].compose(this.v, this.q, this.sc);
+    pool.mesh.setMatrixAt(idx, pool.base[idx]);
+    pool.mesh.instanceMatrix.needsUpdate = true;
+    if (pool.shadow) {
+      this.v.set(p.x, y + 0.055, p.z);
+      this.sc.set(1.8 * animal.scale, 1, 3 * animal.scale);
+      this.m.compose(this.v, this.q, this.sc);
+      pool.shadow.setMatrixAt(idx, this.m);
+      pool.shadow.instanceMatrix.needsUpdate = true;
     }
   }
 
@@ -257,11 +306,14 @@ export class ObjectSpawner {
     }
   }
 
-  private partMatrix(part: PartPool, base: THREE.Matrix4, t: number, phase: number): void {
+  private partMatrix(part: PartPool, base: THREE.Matrix4, t: number, phase: number, stride = 0, moving = 0): void {
     const a = part.anim;
     let angle = 0;
     let visible = true;
     switch (a.type) {
+      case 'wildlifeStride':
+        angle = 0.43 * moving * Math.sin(stride + a.phase);
+        break;
       case 'spin':
         angle = a.speed * t + phase;
         break;
@@ -360,7 +412,9 @@ export class ObjectSpawner {
       this.m.copy(ZERO);
       return;
     }
-    if (a.type === 'spin' || a.type === 'swing') {
+    if (a.type === 'wildlifeStride') {
+      this.m2.makeRotationX(angle);
+    } else if (a.type === 'spin' || a.type === 'swing') {
       if (a.axis === 'x') this.m2.makeRotationX(angle);
       else if (a.axis === 'y') this.m2.makeRotationY(angle);
       else this.m2.makeRotationZ(angle);
@@ -430,6 +484,8 @@ export class ObjectSpawner {
     pool.base[idx].compose(this.v, this.q, this.sc);
     pool.mesh.setMatrixAt(idx, pool.base[idx]);
     pool.active[idx] = true;
+    const animal = pool.animals?.[idx];
+    if (animal) Object.assign(animal, { s, d, homeD: d, scale, yaw, stride: 0, moving: 0 });
     if (pool.shadow) {
       const tree = kind === 'alpinePine' || kind === 'roundTree';
       const w = tree ? 4.8 : kind === 'rock' || kind === 'bush' ? 3.1 : 1.8;
