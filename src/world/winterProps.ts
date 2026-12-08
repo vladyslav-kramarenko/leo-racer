@@ -94,23 +94,37 @@ export function chalet(): PropModel {
   return model(body, { parts: [windows, smoke], placementExclusion: [9, 9] });
 }
 
-export function snowman(): PropModel {
-  const parts: ColoredPart[] = [];
-  for (const [radius, y] of [[0.75, 0.65], [0.55, 1.65], [0.4, 2.42]]) {
-    parts.push({ geometry: ico(radius, 1), color: SNOW, position: [0, y, 0] });
-  }
-  parts.push(
-    { geometry: cyl(0.48, 0.48, 0.09), color: DARK, position: [0, 2.8, 0] },
-    { geometry: cyl(0.28, 0.28, 0.5), color: DARK, position: [0, 3.05, 0] },
+/** The three original snowballs, with their own accessories, can tumble independently. */
+function snowmanSections(): ColoredPart[][] {
+  const base: ColoredPart[] = [{ geometry: ico(0.75, 1), color: SNOW, position: [0, 0.65, 0] }];
+  const torso: ColoredPart[] = [
+    { geometry: ico(0.55, 1), color: SNOW, position: [0, 1.65, 0] },
     { geometry: cyl(0.55, 0.55, 0.12), color: '#e35154', position: [0, 1.96, 0] },
     { geometry: box(0.18, 0.6, 0.1), color: '#e35154', position: [0.25, 1.65, -0.55] },
-    { geometry: cone(0.09, 0.45, 8), color: '#ff983c', position: [0, 2.42, -0.5], rotation: [-Math.PI / 2, 0, 0] },
     beam([-0.45, 1.65, 0], [-1.25, 2.1, 0], 0.04, WOOD),
     beam([0.45, 1.65, 0], [1.25, 1.9, 0], 0.04, WOOD),
-  );
-  for (const x of [-0.13, 0.13]) parts.push({ geometry: ico(0.05), color: DARK, position: [x, 2.53, -0.35] });
-  for (const y of [1.5, 1.75]) parts.push({ geometry: ico(0.055), color: DARK, position: [0, y, -0.55] });
-  return model(parts);
+  ];
+  const head: ColoredPart[] = [
+    { geometry: ico(0.4, 1), color: SNOW, position: [0, 2.42, 0] },
+    { geometry: cyl(0.48, 0.48, 0.09), color: DARK, position: [0, 2.8, 0] },
+    { geometry: cyl(0.28, 0.28, 0.5), color: DARK, position: [0, 3.05, 0] },
+    { geometry: cone(0.09, 0.45, 8), color: '#ff983c', position: [0, 2.42, -0.5], rotation: [-Math.PI / 2, 0, 0] },
+  ];
+  for (const x of [-0.13, 0.13]) head.push({ geometry: ico(0.05), color: DARK, position: [x, 2.53, -0.35] });
+  for (const y of [1.5, 1.75]) torso.push({ geometry: ico(0.055), color: DARK, position: [0, y, -0.55] });
+  return [base, torso, head];
+}
+
+export function snowman(): PropModel {
+  return model(snowmanSections().flat());
+}
+
+export function snowmanFragments(): THREE.BufferGeometry[] {
+  return snowmanSections().map((parts, i) => {
+    const geometry = buildColoredGeometry(parts);
+    geometry.translate(0, -[0.65, 1.65, 2.42][i], 0);
+    return geometry;
+  });
 }
 
 function person(color: string, skiing = false): ColoredPart[] {
