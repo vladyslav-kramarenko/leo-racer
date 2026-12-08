@@ -297,7 +297,8 @@ export class Game {
     const previousD = state.lateralOffset;
     const previousYaw = state.yaw;
     this.vehicle.update(dt, this.mixedSteer, braking, speedMultiplier);
-    this.traffic.update(dt, this.timeSec, { s: state.progress, d: state.lateralOffset, speed: state.speed, previousS, previousD, yaw: state.yaw, previousYaw });
+    this.traffic.update(dt, this.timeSec, { s: state.progress, d: state.lateralOffset, speed: state.speed, previousS, previousD, yaw: state.yaw, previousYaw,
+      stopArmActive: this.bus instanceof Bus && this.bus.isStopArmActive(state) });
     if (this.driving && !ending) {
       this.input.gamepad.haptics.roadEdge(now, roadEdgeStrength(state.lateralOffset, manual, state.speed, this.preset.alpineScenery ? CONFIG.natureBoundary : CONFIG.driving));
     }
