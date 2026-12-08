@@ -7,7 +7,7 @@ import { pipeTrench } from './pipeTrench';
 import { wildlife, wildlifeBridge } from './wildlife';
 import { firTier } from './firGeometry';
 import { alpineWaterfall } from './alpineWaterfall';
-import { autumnTree, cornRows, harvestStand, leafPile, pumpkinPatch, pumpkinPile, scarecrow } from './autumnProps';
+import { autumnTree, cornRows, harvestStand, leafPile, pumpkinPatch, pumpkinPile, roadPumpkin, scarecrow } from './autumnProps';
 import { harvestRide } from './harvestRide';
 import { chalet, fox, hare, iceRink, skiSlope, sledHill, snowbank, snowFort, snowman, snowPine } from './winterProps';
 
@@ -1183,6 +1183,7 @@ const BUILDERS: Record<PropKind, () => PropModel> = {
   silo,
   hayBale,
   autumnTree,
+  roadPumpkin,
   pumpkinPile,
   pumpkinPatch,
   harvestStand,
