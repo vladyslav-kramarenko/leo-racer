@@ -13,7 +13,7 @@ export class ChildWorldMenu {
     this.button = h('button', {
       class: 'child-world-trigger hidden', type: 'button', 'data-testid': 'child-world-trigger',
       'aria-label': 'Choose a world', 'aria-expanded': 'false',
-    }, h('span', { class: 'child-world-icon', 'aria-hidden': 'true' }, '🌍'), 'Worlds');
+    }, h('span', { class: 'child-world-icon', 'aria-hidden': 'true' }), h('span', { class: 'child-world-label' }, 'Worlds'));
     const close = h('button', {
       type: 'button', class: 'child-world-close', 'aria-label': 'Back to driving',
       'data-testid': 'child-world-close', onclick: () => this.close(),
