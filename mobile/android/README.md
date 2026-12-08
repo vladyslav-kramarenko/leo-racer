@@ -43,3 +43,11 @@ Application ID: info.kramarenko.leoracer. Debug builds are for testing only.
 Before Google Play: confirm ID, stable signing, API requirements, children’s
 privacy / Families policy, parental gate, icons and screenshots, and test on
 phones/tablets. No store submission is authorized by this branch.
+
+## Performance checks on older phones
+Open Parents (hold 2s) → Diagnostics → Show FPS → On, then Resume.
+The compact counter reports actual frame cadence approximately once a second,
+persists across worlds and relaunches, and defaults to Off. For deeper analysis,
+the separate Overlay shows resolution, draw calls and triangle count.
+Compare each world at the same traffic setting after several minutes of play;
+30 FPS is a useful initial target on older devices. No readings are uploaded.
