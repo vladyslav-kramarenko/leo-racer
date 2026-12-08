@@ -79,7 +79,7 @@ export class ObjectSpawner {
     }
 
     for (const [kind, perSlot] of kinds) {
-      const model = buildPropModel(kind, detailedFoliage);
+      const model = buildPropModel(kind, detailedFoliage && (kind !== 'flowers' || !!this.groundHeight));
       const glow = night ? nightPropGeometry(kind, night) : null;
       if (glow) (model.parts ??= []).push({ geometry: glow, pivot: [0, 0, 0], anim: { type: 'steady' }, unlit: true });
       const capacity = perSlot * slots;
