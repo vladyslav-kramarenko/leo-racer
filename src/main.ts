@@ -11,6 +11,7 @@ import { DiagnosticsOverlay } from './ui/DiagnosticsOverlay';
 import { createAddDrawingScreen, createManageDrawingsScreen } from './ui/DrawingDialog';
 import { downloadJson } from './ui/dom';
 import { EndScreen } from './ui/EndScreen';
+import { FpsOverlay } from './ui/FpsOverlay';
 import { GearIndicator } from './ui/GearIndicator';
 import { ParentGesture, ParentMenu, type TiltStatus } from './ui/ParentMenu';
 import { StartScreen } from './ui/StartScreen';
@@ -75,6 +76,8 @@ async function main(): Promise<void> {
 
   const diagnostics = new DiagnosticsOverlay(() => game.getLive());
   diagnostics.mount(root);
+  const fpsOverlay = new FpsOverlay(() => game.getFps());
+  fpsOverlay.mount(root);
 
   const brakeIndicator = new TouchBrakeIndicator();
   brakeIndicator.mount(root);
@@ -188,6 +191,8 @@ async function main(): Promise<void> {
       },
       isFullscreen: () => !!document.fullscreenElement,
       toggleFullscreen: () => void toggleFullscreen(),
+      isFpsVisible: () => fpsOverlay.isEnabled(),
+      setFpsVisible: (v) => fpsOverlay.setEnabled(v),
       isDiagnosticsVisible: () => diagnostics.isVisible(),
       setDiagnosticsVisible: (v) => diagnostics.setVisible(v),
       exportDiagnostics: () => downloadJson(`leo-racer-diagnostics-${Date.now()}.json`, collectDiagnostics()),
