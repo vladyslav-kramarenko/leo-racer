@@ -20,6 +20,8 @@ export default defineConfig(({ command, isPreview }) => {
       },
     ],
     define: {
+      __LEO_BUILD__: JSON.stringify({ branch: ciBranch ?? process.env.GITHUB_HEAD_REF ?? process.env.GITHUB_REF_NAME ?? 'local',
+        commit: process.env.WORKERS_CI_COMMIT_SHA ?? process.env.GITHUB_SHA ?? 'unknown', builtAt: new Date().toISOString() }),
       __LEO_AI_ENABLED__: JSON.stringify(aiDev),
       __APP_VERSION__: JSON.stringify(process.env.npm_package_version ?? '0.0.0'),
     },
