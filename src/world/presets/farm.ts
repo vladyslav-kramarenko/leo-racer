@@ -43,9 +43,10 @@ export const farm: WorldPreset = {
   },
   props: {
     perChunk: [8, 12],
-    shoulderCones: 4,
+    shoulderCones: 10,
     shoulderProp: 'fence',
-    shoulderDistance: 0.9,
+    shoulderDistance: 1.0,
+    shoulderBothSides: true,
     items: [
       { kind: 'barn', weight: 1.2, minDistance: 14, maxDistance: 26, scale: [1, 1.1], maxPerChunk: 1, facing: 'road' },
       { kind: 'silo', weight: 1, minDistance: 16, maxDistance: 30, scale: [0.9, 1.1], maxPerChunk: 1 },
