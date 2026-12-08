@@ -14,12 +14,12 @@ export const winter: WorldPreset = {
     curve: [{ amplitude: 12, wavelength: 720, phase: 0.1 }, { amplitude: 3, wavelength: 370, phase: 0.5 }],
   },
   props: {
-    perChunk: [13, 19], shoulderCones: 0,
+    perChunk: [13, 19], shoulderCones: 2,
+    shoulderProp: 'snowman', shoulderDistance: -0.8,
     items: [
       { kind: 'snowPine', weight: 12, minDistance: 4, maxDistance: 42, scale: [1, 1.8], maxPerChunk: 12 },
       { kind: 'snowbank', weight: 4, minDistance: 4.5, maxDistance: 6.5, scale: [0.8, 1.4], maxPerChunk: 4 },
       { kind: 'chalet', weight: 3, minDistance: 8, maxDistance: 23, scale: [0.85, 1.1], maxPerChunk: 3, facing: 'road' },
-      { kind: 'snowman', weight: 2, minDistance: 3.5, maxDistance: 6, scale: [0.9, 1.2], maxPerChunk: 3, facing: 'road' },
       { kind: 'snowFort', weight: 1, minDistance: 5, maxDistance: 9, scale: [0.8, 1], maxPerChunk: 2, facing: 'road' },
       { kind: 'fox', weight: 2, minDistance: 4, maxDistance: 8, scale: [1.1, 1.4], maxPerChunk: 2, facing: 'road' },
       { kind: 'hare', weight: 2, minDistance: 3.5, maxDistance: 6, scale: [1.1, 1.5], maxPerChunk: 3, facing: 'road' },
