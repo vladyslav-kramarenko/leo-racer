@@ -15,7 +15,9 @@ describe('gentle traffic contact', () => {
       const s = i * 8.3 / 60;
       const result = stepTraffic(v, { s, previousS, d: -1.8, speed: 8.3 }, 1 / 60);
       if (result.contact) hits++;
-      expect(Math.abs(v.s - s) >= 6.8 - 1e-8 || Math.abs(v.d + 1.8) >= 2.35 - 1e-8).toBe(true);
+      // A rotated car can overlap the old axis-aligned bounding box without
+      // intersecting the bus. Test the actual oriented footprint, allowing skin.
+      expect(touchesVehicle(v.d + 1.8, v.s - s, 0, v.yaw ?? 0, v.halfWidth - 0.15, v.halfLength - 0.15)).toBe(false);
       previousS = s;
     }
     expect(hits).toBe(1);
