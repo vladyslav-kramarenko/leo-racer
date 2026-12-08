@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { box, buildColoredGeometry, cone, cyl, ico, rbox, type ColoredPart } from './geometry';
 import type { PropModel } from './props';
+import { firTier } from './firGeometry';
 
 export type WildlifeKind = 'elk' | 'moose' | 'bear' | 'bighorn' | 'wolf';
 
@@ -109,7 +110,7 @@ export function wildlife(kind: WildlifeKind): PropModel {
 }
 
 /** Broad grass-covered crossing, with a clear arch for the bus and animals above it. */
-export function wildlifeBridge(): PropModel {
+export function wildlifeBridge(detailedFoliage = false): PropModel {
   const parts: ColoredPart[] = [];
   // One continuous cross-section: road portal below, soil-covered habitat above.
   const profile: [number, number][] = [
@@ -159,7 +160,23 @@ export function wildlifeBridge(): PropModel {
     for (const z of [-5.5, 5.5]) {
       parts.push({ geometry: ico(1.3, 1), color: '#527941', position: [x, groundY + 0.65, z], scale: [1, 0.7, 1] });
       parts.push({ geometry: cyl(0.16, 0.22, 2, 6), color: '#70543b', position: [x, groundY + 1, z] });
-      parts.push({ geometry: cone(1.5, 4, 8), color: '#365f40', position: [x, groundY + 3.2, z] });
+      // Same alpine crown language as roadside trees, scaled to keep the animal path clear.
+      const scale = 0.83 + 0.11 * Math.sin(x * 1.37 + z);
+      const layers = detailedFoliage ? 6 : 4;
+      const greens = ['#28543b', '#326448', '#3b7050', '#467c56', '#4f865d', '#578d62'];
+      for (let layer = 0; layer < layers; layer++) {
+        const t = layer / (layers - 1);
+        const radius = (1.62 - 1.17 * t) * scale;
+        const height = (1.85 - 0.48 * t) * scale;
+        const y = groundY + (1.75 + 3.0 * t) * scale;
+        parts.push({
+          geometry: detailedFoliage ? firTier(radius, height, layer + Math.round(x + z), 12) : cone(radius, height, 8),
+          color: greens[Math.round(t * (greens.length - 1))],
+          position: [x, y, z], rotation: [0, layer * 0.55 + x, 0],
+        });
+      }
+      parts.push({ geometry: cone(0.33 * scale, 0.9 * scale, 8), color: '#51885d',
+        position: [x, groundY + 5.0 * scale, z] });
     }
   }
   // Low wooden screens along each edge, following the grass slopes.
