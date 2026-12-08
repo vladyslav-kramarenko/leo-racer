@@ -123,7 +123,7 @@ export class WorldManager {
     const props = this.scenicHigh ? { ...preset.props, perChunk: [24, 30] as [number, number],
       items: preset.props.items.map(item => item.kind === 'flowers' ? { ...item, weight: 7, maxPerChunk: 5 } : item) } : preset.props;
     this.props = new ObjectSpawner(this.road, props, this.chunks.poolSize, preset.sky.night,
-      this.alpine ? alpinePropClear : undefined, this.alpine ? alpineGroundHeight : undefined, !!highRenderer, farmHigh);
+      this.alpine ? alpinePropClear : undefined, this.alpine ? alpineGroundHeight : undefined, !!highRenderer, farmHigh, preset.freightRailway?.offset);
     applyGroundCutouts(this.terrain.material as THREE.MeshLambertMaterial, this.props.groundCutouts, this.props.groundCutoutRotations);
     this.chunks.onChunkAssigned((slot, index) => this.props.populate(slot, index));
     this.nightLighting = preset.sky.night ? new NightLighting(this.road, preset.props, preset.sky.night, this.chunks.poolSize) : null;
