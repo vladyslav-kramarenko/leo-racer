@@ -48,6 +48,7 @@ export class WorldManager {
   constructor(
     readonly preset: WorldPreset,
     scene: THREE.Scene,
+    dynamicShadows = preset.alpineScenery === true,
   ) {
     this.road = new RoadGenerator(preset.road.curve);
 
@@ -57,7 +58,7 @@ export class WorldManager {
     this.hemi = new THREE.HemisphereLight(preset.sky.hemiSky, preset.sky.hemiGround, preset.sky.hemiIntensity);
     this.sun = new THREE.DirectionalLight(preset.sky.sunColor, preset.sky.sunIntensity);
     this.sun.position.set(-40, 80, 30);
-    if (preset.alpineScenery) {
+    if (dynamicShadows) {
       this.sun.castShadow = true;
       this.sun.shadow.mapSize.set(1024, 1024);
       const camera = this.sun.shadow.camera;
