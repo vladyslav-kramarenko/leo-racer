@@ -8,12 +8,14 @@ type Point = [number, number, number];
 /** Static, faceted alpine skyline. Each peak has irregular buttresses, a shoulder,
  * a broken snow line and an offset summit. All faces share one vertex-coloured
  * geometry/material; no textures, additional draw calls or per-frame generation. */
-export function createMountainRange(hills: HillsPreset, radius: number, count = 46): THREE.BufferGeometry {
+export function createMountainRange(hills: HillsPreset, radius: number, count = 46, detailed = false): THREE.BufferGeometry {
   const layout = createRng(42);
   const positions: number[] = [];
   const colors: number[] = [];
   const snow = new THREE.Color(hills.snowCap ?? '#f4f8fb');
   const sculpted = hills.alpineRelief === true;
+  const rich = sculpted && detailed;
+  const sides = rich ? 32 : SIDES;
 
   for (let i = 0; i < count; i++) {
     // Preserve the original horizon layout, height ranges and seeded placement.
@@ -29,9 +31,9 @@ export function createMountainRange(hills: HillsPreset, radius: number, count = 
     const ridge = rock.clone().lerp(new THREE.Color('#8d969d'), 0.16);
     const offsetX = (rng() - 0.5) * width * 0.22;
     const offsetZ = (rng() - 0.5) * width * 0.22;
-    const ridgeScale = Array.from({ length: SIDES }, (_, j) =>
-      (j % 2 === 0 ? 1.04 : 0.82) * (0.9 + rng() * 0.2));
-    const angles = Array.from({ length: SIDES }, (_, j) => yaw + j / SIDES * Math.PI * 2);
+    const ridgeScale = Array.from({ length: sides }, (_, j) =>
+      (rich ? 0.88 + 0.18 * Math.cos(j * 1.57) + 0.10 * Math.sin(j * 0.83) : j % 2 === 0 ? 1.04 : 0.82) * (0.9 + rng() * 0.2));
+    const angles = Array.from({ length: sides }, (_, j) => yaw + j / sides * Math.PI * 2);
     const ring = (level: number, spread: number, jitter: number): Point[] =>
       angles.map((theta, j) => {
         const t = level + (rng() - 0.5) * jitter;
@@ -51,13 +53,36 @@ export function createMountainRange(hills: HillsPreset, radius: number, count = 
       for (let k = 0; k < 3; k++) colors.push(tone.r, tone.g, tone.b);
     };
     const strip = (lower: Point[], upper: Point[], palette: THREE.Color) => {
-      for (let j = 0; j < SIDES; j++) {
-        const next = (j + 1) % SIDES;
+      for (let j = 0; j < sides; j++) {
+        const next = (j + 1) % sides;
         const shade = 0.91 + rng() * 0.16;
         face(lower[j], upper[j], lower[next], palette, shade);
         face(lower[next], upper[j], upper[next], palette, shade * (0.97 + rng() * 0.06));
       }
     };
+    if (rich) {
+      const ledges = [base, ring(0.15, 0.81, 0.10), ring(0.28, 0.71, 0.12), shoulder,
+        ring(0.45, 0.54, 0.12), ring(0.55, 0.43, 0.12), ring(0.64, 0.35, 0.14),
+        ring(0.73, 0.26, 0.12), ring(0.83, 0.19, 0.09), ring(0.92, 0.10, 0.05)];
+      const slate = rock.clone().lerp(new THREE.Color('#365979'), 0.30);
+      const granite = rock.clone().lerp(new THREE.Color('#b4b3ab'), 0.28);
+      const icy = snow.clone().lerp(new THREE.Color('#719cc7'), 0.28);
+      for (let k = 0; k < ledges.length - 1; k++) {
+        for (let j = 0; j < sides; j++) {
+          const n = (j + 1) % sides;
+          const gully = Math.sin(j * 1.17 + i * 2.3) + 0.42 * Math.cos(j * 0.61 + i);
+          const threshold = 6.0 + gully * 1.65;
+          const a = k >= threshold ? snow : k % 3 === 1 ? granite : slate;
+          const b = k + 0.55 >= threshold ? (gully > 0.3 ? icy : snow) : k % 3 === 1 ? rock : granite;
+          const shade = 0.88 + 0.18 * rng();
+          face(ledges[k][j], ledges[k+1][j], ledges[k][n], a, shade);
+          face(ledges[k][n], ledges[k+1][j], ledges[k+1][n], b, shade * (0.94 + 0.12 * rng()));
+        }
+      }
+      const upper = ledges[ledges.length - 1];
+      for (let j = 0; j < sides; j++) face(upper[j], summit, upper[(j + 1) % sides], j % 3 === 0 ? icy : snow, 0.96 + rng() * 0.04);
+      continue;
+    }
     strip(base, shoulder, rock);
     if (strata) {
       strip(shoulder, strata, rock.clone().lerp(new THREE.Color('#a0a3a0'), 0.24));
@@ -66,9 +91,9 @@ export function createMountainRange(hills: HillsPreset, radius: number, count = 
     if (sculpted) {
       const upper = ring(0.88, 0.17, 0.06);
       strip(snowline, upper, snow.clone().lerp(rock, 0.14));
-      for (let j = 0; j < SIDES; j++) face(upper[j], summit, upper[(j + 1) % SIDES], snow, 0.92 + rng() * 0.08);
+      for (let j = 0; j < sides; j++) face(upper[j], summit, upper[(j + 1) % sides], snow, 0.92 + rng() * 0.08);
     } else {
-      for (let j = 0; j < SIDES; j++) face(snowline[j], summit, snowline[(j + 1) % SIDES], snow, 0.94 + rng() * 0.06);
+      for (let j = 0; j < sides; j++) face(snowline[j], summit, snowline[(j + 1) % sides], snow, 0.94 + rng() * 0.06);
     }
   }
   const geometry = new THREE.BufferGeometry();
