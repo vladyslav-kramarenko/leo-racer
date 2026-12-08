@@ -18,7 +18,7 @@ const FLASH_HZ = 1.5;
 export type TrafficDensity = keyof typeof CONFIG.traffic.density;
 export const TRAFFIC_DENSITIES: readonly TrafficDensity[] = ['off', 'low', 'normal', 'busy'];
 
-export type BusState = ContactBus;
+export type BusState = Pick<ContactBus, 's' | 'd'> & Partial<Pick<ContactBus, 'speed' | 'previousS'>>;
 
 /**
  * Built-in traffic so the world feels alive without any drawings.
@@ -123,7 +123,8 @@ export class TrafficManager {
     for (const v of this.pool) {
       if (!v.active) continue;
       v.age += dt;
-      const result = stepTraffic(v, bus, dt);
+      const speed = bus.speed ?? CONFIG.driving.speed;
+      const result = stepTraffic(v, { ...bus, speed, previousS: bus.previousS ?? bus.s - speed * dt }, dt);
       if (result.contact) this.contactListener?.(result.side);
       const ds = v.s - bus.s;
       if (v.overtaking && !v.passed && ds > 0) {
