@@ -132,6 +132,10 @@ async function main(): Promise<void> {
       } catch { return; }
     }
     settings = saveSettings({ worldId: id });
+    if (loadSettings().worldId !== id) {
+      if (resume) { try { sessionStorage.removeItem(WORLD_RESUME_KEY); } catch { /* Storage unavailable. */ } }
+      return;
+    }
     // Reload to rebuild the world with the selected preset.
     location.reload();
   };
