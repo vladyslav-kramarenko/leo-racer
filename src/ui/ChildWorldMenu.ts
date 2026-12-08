@@ -21,7 +21,7 @@ export class ChildWorldMenu {
     this.el = h('div', { class: 'child-world-overlay hidden', 'data-testid': 'child-world-menu' },
       h('div', { class: 'child-world-panel', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Choose a world' },
         h('div', { class: 'child-world-heading' }, h('h2', {}, 'Choose a world'), close),
-        createWorldPicker(worlds, currentId, (id) => { if (this.isOpen() && this.canOpen()) onSelect(id); })));
+        createWorldPicker(worlds, currentId, (id) => { if (this.isOpen() && this.canOpen()) onSelect(id); }, 'child-world')));
     this.button.addEventListener('click', () => this.open());
     this.el.addEventListener('pointerdown', (e) => e.stopPropagation());
     this.el.addEventListener('click', (e) => { if (e.target === this.el) this.close(); });
