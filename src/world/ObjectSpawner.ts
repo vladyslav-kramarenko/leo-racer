@@ -64,6 +64,7 @@ export class ObjectSpawner {
     slots: number,
     night?: NightPreset,
     private readonly placementAllowed?: (s: number, d: number, scale: number) => boolean,
+    private readonly groundHeight?: (s: number, d: number) => number,
   ) {
     this.shoulderProp = preset.shoulderProp ?? 'cone';
     const shadowMaterial = this.placementAllowed ? contactShadowMaterial() : null;
@@ -402,7 +403,8 @@ export class ObjectSpawner {
     const idx = slot * pool.perSlot + n;
     const p = this.road.point(s, d);
     this.q.setFromAxisAngle(this.up, yaw);
-    this.v.set(p.x, 0, p.z);
+    const groundY = this.groundHeight?.(s, d) ?? 0;
+    this.v.set(p.x, groundY, p.z);
     this.sc.setScalar(scale);
     pool.base[idx].compose(this.v, this.q, this.sc);
     pool.mesh.setMatrixAt(idx, pool.base[idx]);
@@ -411,7 +413,14 @@ export class ObjectSpawner {
       const tree = kind === 'alpinePine' || kind === 'roundTree';
       const w = tree ? 4.8 : kind === 'rock' || kind === 'bush' ? 3.1 : 1.8;
       const l = tree ? 5.5 : kind === 'rock' || kind === 'bush' ? 2.5 : 3.0;
-      this.v.set(p.x - (tree ? 0.55 * scale : 0), 0.045, p.z + (tree ? 0.6 * scale : 0));
+      this.v.set(p.x - (tree ? 0.55 * scale : 0), groundY + 0.055, p.z + (tree ? 0.6 * scale : 0));
+      if (groundY > 0.1 && this.groundHeight) {
+        const f = this.road.frame(s);
+        const ds = (this.groundHeight(s + 0.5, d) - this.groundHeight(s - 0.5, d));
+        const dd = (this.groundHeight(s, d + 0.5) - this.groundHeight(s, d - 0.5));
+        this.sc.set(-f.fx * ds - f.rx * dd, 1, -f.fz * ds - f.rz * dd).normalize();
+        this.q.setFromUnitVectors(this.up, this.sc);
+      }
       this.sc.set(w * scale, 1, l * scale);
       this.m.compose(this.v, this.q, this.sc);
       pool.shadow.setMatrixAt(idx, this.m);
