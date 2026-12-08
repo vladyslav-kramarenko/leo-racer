@@ -60,7 +60,7 @@ export class Game {
   private readonly loop: GameLoop;
   private readonly busPosition = new THREE.Vector3();
   private readonly phaseListeners: ((phase: SessionPhase) => void)[] = [];
-  private readonly gearListeners: ((gear: number) => void)[] = [];
+  private readonly gearListeners: ((gear: number, previous: number) => void)[] = [];
   private driving = false;
   private paused = false;
   private timeSec = 0;
@@ -204,10 +204,10 @@ export class Game {
     const previous = this.vehicle.gearbox.getGear();
     this.vehicle.gearbox.setGear(gear);
     const current = this.vehicle.gearbox.getGear();
-    if (current !== previous) this.gearListeners.forEach(listener => listener(current));
+    if (current !== previous) this.gearListeners.forEach(listener => listener(current, previous));
   }
 
-  onGearChange(listener: (gear: number) => void): void {
+  onGearChange(listener: (gear: number, previous: number) => void): void {
     this.gearListeners.push(listener);
   }
 
