@@ -120,7 +120,7 @@ function bodyParts(): ColoredPart[] {
 
   // Recessed rear lamps, attached to the body instead of floating above the roof.
   for (const side of [-1, 1]) {
-    for (const [x, y, radius, z] of [[0.96, 2.49, 0.145, 3.54], [0.96, 1.08, 0.163, 3.50]]) {
+    for (const [x, y, radius, z] of [[0.96, 2.49, 0.145, 3.54], [0.96, 1.20, 0.163, 3.50]]) {
       parts.push(
         { geometry: cyl(radius + 0.034, radius + 0.034, 0.095, 20), color: BLACK, position: [side * x, y, z], rotation: [Math.PI / 2, 0, 0] },
         { geometry: cyl(radius + 0.012, radius + 0.012, 0.04, 20), color: '#9da0a0', position: [side * x, y, z + 0.055], rotation: [Math.PI / 2, 0, 0] },
@@ -181,8 +181,8 @@ export class Bus implements VehicleModel {
     const lightGeometry = new THREE.CircleGeometry(1, 24);
     const lensTexture = createLensTexture();
     for (const [x, y, size, radius, z] of [
-      [-0.96, 1.08, 1.05, 0.158, 3.58],
-      [0.96, 1.08, 1.05, 0.158, 3.58],
+      [-0.96, 1.20, 1.05, 0.158, 3.58],
+      [0.96, 1.20, 1.05, 0.158, 3.58],
       [-0.96, 2.49, 0.92, 0.14, 3.62],
       [0.96, 2.49, 0.92, 0.14, 3.62],
     ] as const) {
