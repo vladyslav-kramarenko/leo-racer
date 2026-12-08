@@ -1,0 +1,65 @@
+name: Android alpha
+
+on:
+  push:
+    branches: [android]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-alpha-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    if: github.ref == 'refs/heads/android'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - name: Prepare icon tooling
+        run: |
+          python3 -m venv "$RUNNER_TEMP/leo-python"
+          "$RUNNER_TEMP/leo-python/bin/pip" install Pillow
+          echo "$RUNNER_TEMP/leo-python/bin" >> "$GITHUB_PATH"
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run test
+      - name: Generate offline Android project
+        run: bash mobile/android/prepare.sh
+      - name: Assemble APK
+        working-directory: mobile/android/android
+        run: bash gradlew --no-daemon assembleDebug
+      - name: Verify APK
+        run: |
+          APK=mobile/android/android/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$APK"
+          if "$ANDROID_HOME/build-tools/36.0.0/aapt" dump permissions "$APK" | grep -q android.permission.INTERNET; then
+            echo "Unexpected INTERNET permission" >&2
+            exit 1
+          fi
+          unzip -l "$APK" | grep 'assets/public/index.html'
+          mkdir -p android-artifact
+          cp "$APK" android-artifact/Leo-Racer-Android-alpha.apk
+          (cd android-artifact && sha256sum Leo-Racer-Android-alpha.apk > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: leo-racer-android-debug
+          path: android-artifact/
+          if-no-files-found: error
+          retention-days: 30
