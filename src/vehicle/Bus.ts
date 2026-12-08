@@ -334,7 +334,7 @@ function createRearCabinWindow(): THREE.Mesh {
     ctx.save();
     ctx.beginPath(); ctx.rect(left, 3, 55, 122); ctx.clip();
     const glass = ctx.createLinearGradient(0, 0, 0, 128);
-    glass.addColorStop(0, '#b4ced8'); glass.addColorStop(0.36, '#789aa9'); glass.addColorStop(1, '#293f50');
+    glass.addColorStop(0, '#9bbac9'); glass.addColorStop(0.36, '#6b8d9e'); glass.addColorStop(1, '#293f50');
     ctx.fillStyle = glass; ctx.fillRect(left, 3, 55, 122);
     const cx = left + (left < 64 ? 51 : 4);
     ctx.fillStyle = '#d1d7c9';
@@ -351,14 +351,17 @@ function createRearCabinWindow(): THREE.Mesh {
       ctx.fillStyle = gradient; ctx.strokeStyle = '#2b414e'; ctx.lineWidth = 1.3;
       ctx.fillRect(x - w / 2, y - h, w, h); ctx.strokeRect(x - w / 2, y - h, w, h);
     }
-    ctx.fillStyle = 'rgba(208,235,255,0.13)'; ctx.fillRect(left, 3, 55, 122);
+    ctx.fillStyle = 'rgba(208,235,255,0.075)'; ctx.fillRect(left, 3, 55, 122);
     ctx.beginPath(); ctx.moveTo(left + 5, 4); ctx.lineTo(left + 12, 4); ctx.lineTo(left + 43, 124); ctx.lineTo(left + 37, 124); ctx.closePath(); ctx.fill();
     ctx.strokeStyle = '#26353c'; ctx.lineWidth = 3; ctx.strokeRect(left + 1, 4, 53, 120);
     ctx.restore();
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.59), new THREE.MeshBasicMaterial({ map: texture }));
+  // Match the body lighting so the cabin image no longer looks self-illuminated.
+  // Low's UnlitCompatibility converts this material to Basic while keeping the texture.
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.59), new THREE.MeshLambertMaterial({ map: texture }));
+  mesh.receiveShadow = true;
   mesh.position.set(0, 2.0, 3.565);
   return mesh;
 }
