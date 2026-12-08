@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CONFIG } from '../game/config';
-import { farmHills, farmSkyDecor, updateFarmSun } from './FarmScenery';
+import { farmHills, farmSkyDecor } from './FarmScenery';
 import { ChunkManager } from './ChunkManager';
 import { AlpineScenery, alpinePropClear, alpineGroundHeight } from './AlpineScenery';
 import { Guideway } from './Guideway';
@@ -158,10 +158,6 @@ export class WorldManager {
   }
 
   /** Keep the endless world centred around the vehicle and animate props. */
-  updateCameraDecor(camera: THREE.PerspectiveCamera): void {
-    if (this.farmDecor) updateFarmSun(this.farmDecor,camera);
-  }
-
   update(progress: number, focus: THREE.Vector3, timeSec: number, dt = 0, weatherActive = false, busD = 0): void {
     this.chunks.update(progress);
     this.props.animate(timeSec, dt, this.alpine ? { s: progress, d: busD } : undefined);
