@@ -39,6 +39,8 @@ export class GearIndicator {
   mount(parent: HTMLElement): void {
     const svg = document.createElementNS(SVG_NS, 'svg');
     svg.setAttribute('viewBox', '0 0 50 65');
+    svg.setAttribute('width', '50');
+    svg.setAttribute('height', '65');
     svg.setAttribute('aria-hidden', 'true');
     svg.setAttribute('focusable', 'false');
     svg.append(this.outline, this.fill);
