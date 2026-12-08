@@ -73,16 +73,17 @@ export class Game {
     options: GameOptions,
   ) {
     this.scenes = new SceneManager(container, preset.alpineScenery === true);
-    this.world = new WorldManager(preset, this.scenes.scene);
+    this.world = new WorldManager(preset, this.scenes.scene, this.scenes.renderer.shadowMap.enabled);
     this.bus = new Bus();
     this.scenes.scene.add(this.bus.object);
-    if (preset.alpineScenery) this.bus.object.traverse(object => {
+    if (this.scenes.renderer.shadowMap.enabled) this.bus.object.traverse(object => {
       if (object instanceof THREE.Mesh && !Array.isArray(object.material) && !object.material.transparent) {
         object.castShadow = true;
         object.receiveShadow = true;
       }
     });
-    this.traffic = new TrafficManager(this.world.road, preset.traffic, options.trafficDensity);
+    const trafficPreset = this.scenes.graphicsMode === 'low' ? { ...preset.traffic, polishedMaterials: false } : preset.traffic;
+    this.traffic = new TrafficManager(this.world.road, trafficPreset, options.trafficDensity);
     this.scenes.scene.add(this.traffic.group);
     this.traffic.onPass(() => {
       if (this.driving && !this.paused) this.audio.zoom();
