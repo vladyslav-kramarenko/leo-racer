@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../game/config';
+import { snowmanFragments } from './winterProps';
+import { snowballPose, SNOWMAN_FALL_SECONDS } from './snowmanContact';
 import { conePose, touchesCone, CONE_FALL_SECONDS, type ConeState, type ConeBus } from './coneContact';
 import { contactShadowGeometry, contactShadowMaterial } from './contactShadow';
 import { circuitPose, type CircuitPose } from './circuitPath';
@@ -26,6 +28,8 @@ interface PropPool {
   base: THREE.Matrix4[];
   active: boolean[];
   cones?: ConeState[];
+  snowmen?: ConeState[];
+  fragments?: THREE.InstancedMesh[];
   animals?: { s: number; d: number; homeD: number; scale: number; yaw: number; stride: number; moving: number }[];
   cutout?: { offset: number; footprint: NonNullable<PropModel['groundCutout']> };
   exclusion?: { offset: number; size: [number, number] };
@@ -126,6 +130,8 @@ export class ObjectSpawner {
         tints,
         base: Array.from({ length: capacity }, () => new THREE.Matrix4()),
         active: new Array(capacity).fill(false),
+        fragments: kind === 'snowman' ? snowmanFragments().map(g => this.instanced(g, this.lit, capacity)) : undefined,
+        snowmen: kind === 'snowman' ? Array.from({ length: capacity }, () => ({ s: 0, d: 0, scale: 1, yaw: 0, elapsed: -1, side: 1, push: 0 })) : undefined,
         cones: kind === 'cone' ? Array.from({ length: capacity }, () => ({ s: 0, d: 0, scale: 1, yaw: 0, elapsed: -1, side: 1, push: 0 })) : undefined,
         animals: isWildlife ? Array.from({ length: capacity }, () => ({ s: 0, d: 0, homeD: 0, scale: 1, yaw: 0, stride: 0, moving: 0 })) : undefined,
         cutout,
@@ -139,7 +145,7 @@ export class ObjectSpawner {
 
   get drawCalls(): number {
     let n = 0;
-    for (const pool of this.pools.values()) n += 1 + pool.parts.length + (pool.shadow ? 1 : 0);
+    for (const pool of this.pools.values()) n += 1 + pool.parts.length + (pool.fragments?.length ?? 0) + (pool.shadow ? 1 : 0);
     return n;
   }
 
@@ -156,6 +162,7 @@ export class ObjectSpawner {
         pool.mesh.setMatrixAt(idx, ZERO);
         pool.shadow?.setMatrixAt(idx, ZERO);
         pool.active[idx] = false;
+        for (const fragment of pool.fragments ?? []) { fragment.setMatrixAt(idx, ZERO); fragment.instanceMatrix.needsUpdate = true; }
         if (pool.cutout) this.groundCutouts[pool.cutout.offset + idx].set(0, 0, 0, 0);
         if (pool.exclusion) this.exclusionAreas[pool.exclusion.offset + idx].bounds.set(0, 0, 0, 0);
         for (const part of pool.parts) part.mesh.setMatrixAt(idx, ZERO);
@@ -284,6 +291,41 @@ export class ObjectSpawner {
       dirty = true;
     }
     if (dirty) pool.mesh.instanceMatrix.needsUpdate = true;
+    return hits;
+  }
+
+  updateSnowmen(dt: number, bus?: ConeBus): number {
+    const pool = this.pools.get('snowman');
+    if (!pool?.snowmen || !pool.fragments || dt <= 0) return 0;
+    let hits = 0;
+    let dirty = false;
+    for (let i = 0; i < pool.snowmen.length; i++) {
+      if (!pool.active[i]) continue;
+      const snowman = pool.snowmen[i];
+      if (snowman.elapsed < 0) {
+        if (!bus || !touchesCone(snowman, bus, 0.75)) continue;
+        snowman.elapsed = 0;
+        snowman.side = Math.sign(snowman.d) || 1;
+        snowman.push = Math.min(2.8, 1.2 + bus.speed * 0.1);
+        pool.mesh.setMatrixAt(i, ZERO);
+        pool.mesh.instanceMatrix.needsUpdate = true;
+        hits++;
+      }
+      if (snowman.elapsed >= SNOWMAN_FALL_SECONDS) continue;
+      snowman.elapsed = Math.min(SNOWMAN_FALL_SECONDS, snowman.elapsed + dt);
+      for (let j = 0; j < pool.fragments.length; j++) {
+        const pose = snowballPose(snowman, j);
+        const p = this.road.point(pose.s, pose.d);
+        this.q.setFromAxisAngle(this.up, pose.yaw);
+        this.coneTilt.setFromAxisAngle(this.coneAxis, pose.roll);
+        this.q.multiply(this.coneTilt);
+        this.v.set(p.x, pose.y, p.z);
+        this.sc.setScalar(snowman.scale);
+        pool.fragments[j].setMatrixAt(i, this.m.compose(this.v, this.q, this.sc));
+      }
+      dirty = true;
+    }
+    if (dirty) for (const fragment of pool.fragments) fragment.instanceMatrix.needsUpdate = true;
     return hits;
   }
 
@@ -537,6 +579,8 @@ export class ObjectSpawner {
     pool.base[idx].compose(this.v, this.q, this.sc);
     pool.mesh.setMatrixAt(idx, pool.base[idx]);
     pool.active[idx] = true;
+    const snowman = pool.snowmen?.[idx];
+    if (snowman) Object.assign(snowman, { s, d, scale, yaw, elapsed: -1, side: 1, push: 0 });
     const cone = pool.cones?.[idx];
     if (cone) Object.assign(cone, { s, d, scale, yaw: 0, elapsed: -1, side: 1, push: 0 });
     const animal = pool.animals?.[idx];
