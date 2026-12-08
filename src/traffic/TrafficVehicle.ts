@@ -31,6 +31,7 @@ export interface TrafficVehicle {
   speed: number;
   halfWidth: number;
   halfLength: number;
+  yaw: number;
   speedScale: number;
   contactSide: number;
   contactActive: boolean;
