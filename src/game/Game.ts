@@ -6,6 +6,7 @@ import { DrawingSpriteLayer, type SpriteSource } from '../drawings/DrawingSprite
 import { Autopilot } from '../driving/Autopilot';
 import { SteeringMixer } from '../driving/SteeringMixer';
 import { VehicleController } from '../driving/VehicleController';
+import { AutomaticThrottle } from '../driving/AutomaticThrottle';
 import { InputManager } from '../input/InputManager';
 import { roadEdgeStrength } from '../input/HapticFeedback';
 import type { WheelCalibration } from '../input/SteeringState';
@@ -49,6 +50,7 @@ export class Game {
   private readonly mixer = new SteeringMixer();
   private readonly autopilot = new Autopilot();
   private readonly vehicle: VehicleController;
+  private readonly automaticThrottle = new AutomaticThrottle();
   private readonly world: WorldManager;
   private readonly bus: VehicleModel;
   private readonly cameraRig: CameraRig;
@@ -93,7 +95,10 @@ export class Game {
     });
     this.sprites = new DrawingSpriteLayer(this.world.road);
     const contact = () => {
-      if (this.driving && !this.paused && !this.isEnding()) this.input.gamepad.haptics.impact(performance.now());
+      if (this.driving && !this.paused && !this.isEnding()) {
+        this.automaticThrottle.reset();
+        this.input.gamepad.haptics.impact(performance.now());
+      }
     };
     this.traffic.onContact(side => {
       if (!this.driving || this.paused || this.isEnding()) return;
@@ -134,6 +139,7 @@ export class Game {
   startDriving(): void {
     if (this.driving) return;
     this.driving = true;
+    this.automaticThrottle.reset();
     this.input.attach(this.scenes.renderer.domElement);
     this.metrics.markDrivingStarted();
     this.session.start();
@@ -172,6 +178,7 @@ export class Game {
   /** Parent action only: start a fresh session after the ending. */
   restartSession(): void {
     this.session.restart();
+    this.automaticThrottle.reset();
     this.world.weather?.reset();
     this.vehicle.gearbox.reset();
     this.vehicle.setCruiseScale(1);
@@ -243,6 +250,15 @@ export class Game {
       this.metrics.markBrake();
     }
     this.wasBraking = braking;
+    const automatic = this.automaticThrottle.update(dt, {
+      enabled: this.driving && !ending && !this.input.gamepad.getConnected()
+        && this.input.getSource() !== 'keyboard' && speedMultiplier <= 1 && !this.input.isAccelerating(),
+      braking,
+      lateralOffset: state.lateralOffset,
+      roadLimit: this.preset.alpineScenery ? CONFIG.automaticThrottle.asphaltLimit : CONFIG.driving.softLimit,
+    });
+    speedMultiplier = Math.max(speedMultiplier, automatic);
+    this.scenes.renderer.domElement.dataset.autoThrottle = automatic.toFixed(2);
 
     // Ending: autopilot pulls over to the shoulder, then slows to a gentle stop.
     const p = this.session.endingProgress();
