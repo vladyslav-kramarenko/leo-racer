@@ -291,6 +291,8 @@ export class Game {
 
   // ---------------------------------------------------------------- diagnostics
 
+  getFps(): number { return this.loop.getFps(); }
+
   getLive(): LiveDiagnostics {
     const cal = this.input.gamepad.getCalibration();
     const pad = this.input.gamepad.getConnected();
