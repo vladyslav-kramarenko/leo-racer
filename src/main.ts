@@ -83,7 +83,7 @@ async function main(): Promise<void> {
 
   const gearIndicator = new GearIndicator();
   gearIndicator.mount(root);
-  game.onGearChange((gear) => gearIndicator.show(gear));
+  game.onGearChange((gear, previous) => gearIndicator.show(gear, previous));
 
   const endScreen = new EndScreen();
   endScreen.mount(root);
