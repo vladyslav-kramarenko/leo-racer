@@ -19,7 +19,7 @@ export const nature: WorldPreset = {
   props: {
     perChunk: [23, 29], shoulderCones: 0,
     items: [
-      { kind: 'pine', weight: 16, minDistance: 3.5, maxDistance: 42, scale: [0.85, 2.0], maxPerChunk: 19 },
+      { kind: 'alpinePine', weight: 16, minDistance: 3.5, maxDistance: 42, scale: [0.85, 2.0], maxPerChunk: 19 },
       { kind: 'roundTree', weight: 2, minDistance: 6, maxDistance: 28, scale: [0.75, 1.4], maxPerChunk: 3 },
       { kind: 'rock', weight: 2, minDistance: 2, maxDistance: 15, scale: [0.7, 1.6], maxPerChunk: 3 },
       { kind: 'bush', weight: 3, minDistance: 1.2, maxDistance: 20, scale: [0.7, 1.2], maxPerChunk: 4 },
