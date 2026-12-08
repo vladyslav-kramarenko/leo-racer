@@ -101,7 +101,7 @@ export class WorldManager {
       if (highRenderer) this.alpine.enableReflections(highRenderer, this.sky, this.hills);
     }
     this.props = new ObjectSpawner(this.road, preset.props, this.chunks.poolSize, preset.sky.night,
-      this.alpine ? alpinePropClear : undefined, this.alpine ? alpineGroundHeight : undefined);
+      this.alpine ? alpinePropClear : undefined, this.alpine ? alpineGroundHeight : undefined, !!highRenderer);
     applyGroundCutouts(this.terrain.material as THREE.MeshLambertMaterial, this.props.groundCutouts, this.props.groundCutoutRotations);
     this.chunks.onChunkAssigned((slot, index) => this.props.populate(slot, index));
     this.nightLighting = preset.sky.night ? new NightLighting(this.road, preset.props, preset.sky.night, this.chunks.poolSize) : null;
