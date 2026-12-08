@@ -104,7 +104,7 @@ export class Game {
     this.input.onHorn((variant) => {
       if (!this.driving || this.paused) return;
       this.metrics.markHorn();
-      this.bus.flashHorn(this.timeSec);
+      if (this.bus instanceof Bus) this.bus.flashHorn(this.timeSec);
       this.audio.horn(variant);
     });
     this.input.onShift((direction) => {
