@@ -44,6 +44,10 @@ export class WorldManager {
   readonly cropDuster: CropDuster | null;
   private readonly sun: THREE.DirectionalLight;
   private readonly terrainTile = 24;
+  private readonly skyStyle: SkyPreset;
+  private readonly scenicHigh: boolean;
+  private readonly fog: THREE.Fog;
+  private readonly rainFogColor = new THREE.Color('#bacbd7');
 
   constructor(
     readonly preset: WorldPreset,
@@ -53,11 +57,20 @@ export class WorldManager {
   ) {
     this.road = new RoadGenerator(preset.road.curve);
 
-    scene.fog = new THREE.Fog(preset.sky.fogColor, preset.sky.fogNear, preset.sky.fogFar);
-    scene.background = new THREE.Color(preset.sky.horizon);
+    this.scenicHigh = !!highRenderer && !!preset.alpineScenery;
+    this.skyStyle = this.scenicHigh ? {
+      ...preset.sky,
+      top: '#268ee5', horizon: '#acd9f5', fogColor: '#9dc9ed', fogNear: 170, fogFar: 430,
+      sunColor: '#fff3da', sunIntensity: 2.15, hemiSky: '#d6ecff', hemiGround: '#68844a', hemiIntensity: 1.20,
+      hills: { ...preset.sky.hills, colors: ['#567699', '#6d859f', '#496987', '#8293a6'], height: [35, 61], width: [26, 45] },
+    } : preset.sky;
+    const sky = this.skyStyle;
+    this.fog = new THREE.Fog(sky.fogColor, sky.fogNear, sky.fogFar);
+    scene.fog = this.fog;
+    scene.background = new THREE.Color(sky.horizon);
 
-    this.hemi = new THREE.HemisphereLight(preset.sky.hemiSky, preset.sky.hemiGround, preset.sky.hemiIntensity);
-    this.sun = new THREE.DirectionalLight(preset.sky.sunColor, preset.sky.sunIntensity);
+    this.hemi = new THREE.HemisphereLight(sky.hemiSky, sky.hemiGround, sky.hemiIntensity);
+    this.sun = new THREE.DirectionalLight(sky.sunColor, sky.sunIntensity);
     this.sun.position.set(-40, 80, 30);
     if (dynamicShadows) {
       this.sun.castShadow = true;
@@ -76,11 +89,11 @@ export class WorldManager {
     }
     this.group.add(this.hemi, this.sun, this.sun.target);
 
-    this.sky = createSkyDome(preset.sky);
-    this.hills = createHills(preset.sky.hills);
+    this.sky = createSkyDome(sky, this.scenicHigh);
+    this.hills = createHills(sky.hills, this.scenicHigh);
     this.skyline = preset.sky.skyline ? createSkyline(preset.sky.skyline, preset.sky.night?.windowColors) : null;
     if (this.skyline) this.group.add(this.skyline);
-    this.terrainTexture = createTerrainTexture(preset.terrain);
+    this.terrainTexture = createTerrainTexture(this.scenicHigh ? { ...preset.terrain, base: '#79a84a', speckles: ['#5b9039', '#a6c85c', '#497f35'], patches: ['#b2ce70', '#568b40', '#90b552'] } : preset.terrain);
     const size = CONFIG.world.terrainSize;
     this.terrainTexture.repeat.set(size / this.terrainTile, size / this.terrainTile);
     this.terrain = new THREE.Mesh(
@@ -95,7 +108,7 @@ export class WorldManager {
     if (preset.alpineScenery) this.chunks.group.traverse(object => {
       if (object instanceof THREE.Mesh) object.receiveShadow = true;
     });
-    this.alpine = preset.alpineScenery ? new AlpineScenery(this.road, this.chunks) : null;
+    this.alpine = preset.alpineScenery ? new AlpineScenery(this.road, this.chunks, this.scenicHigh) : null;
     if (this.alpine) {
       this.group.add(this.alpine.group);
       if (highRenderer) this.alpine.enableReflections(highRenderer, this.sky, this.hills);
@@ -147,9 +160,14 @@ export class WorldManager {
       const { rain } = this.weather.update(dt, focus, Math.atan(this.road.slope(progress)), weatherActive);
       this.chunks.updateWetness(rain, dt);
       this.alpine?.setRain(rain);
-      this.sun.intensity = this.preset.sky.sunIntensity * (1 - 0.42 * rain);
-      this.hemi.intensity = this.preset.sky.hemiIntensity * (1 - 0.12 * rain);
+      this.sun.intensity = this.skyStyle.sunIntensity * (1 - 0.42 * rain);
+      this.hemi.intensity = this.skyStyle.hemiIntensity * (1 - 0.12 * rain);
       (this.sky.material as THREE.MeshBasicMaterial).color.copy(this.clearTint).lerp(this.rainTint, rain * 0.65);
+      if (this.scenicHigh) {
+        this.fog.near = THREE.MathUtils.lerp(this.skyStyle.fogNear, 85, rain);
+        this.fog.far = THREE.MathUtils.lerp(this.skyStyle.fogFar, 270, rain);
+        this.fog.color.set(this.skyStyle.fogColor).lerp(this.rainFogColor, rain);
+      }
     }
     this.santaSleigh?.update(dt, progress);
     this.cropDuster?.update(dt, progress);
@@ -173,7 +191,7 @@ export class WorldManager {
   }
 }
 
-function createSkyDome(sky: SkyPreset): THREE.Mesh {
+function createSkyDome(sky: SkyPreset, detailed = false): THREE.Mesh {
   const radius = CONFIG.camera.far * 0.9;
   const geometry = new THREE.SphereGeometry(radius, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2);
   const top = new THREE.Color(sky.top);
@@ -182,7 +200,7 @@ function createSkyDome(sky: SkyPreset): THREE.Mesh {
   const colors = new Float32Array(pos.count * 3);
   const c = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
-    const t = Math.pow(Math.max(0, pos.getY(i) / radius), 0.6);
+    const t = Math.pow(Math.max(0, pos.getY(i) / radius), detailed ? 0.30 : 0.6);
     c.copy(horizon).lerp(top, t);
     colors.set([c.r, c.g, c.b], i * 3);
   }
@@ -248,13 +266,13 @@ function createSkyline(skyline: SkylinePreset, windowColors?: string[]): THREE.G
 }
 
 /** A ring of hills or mountains on the horizon; follows the vehicle so it never gets closer. */
-function createHills(hills: HillsPreset): THREE.Mesh {
+function createHills(hills: HillsPreset, detailed = false): THREE.Mesh {
   const rng = createRng(42);
   const parts: Parameters<typeof buildColoredGeometry>[0] = [];
   const radius = CONFIG.camera.far * 0.75;
   const count = hills.alpineRelief ? 25 : 46;
   if (hills.snowCap) {
-    const mesh = new THREE.Mesh(createMountainRange(hills, radius, count),
+    const mesh = new THREE.Mesh(createMountainRange(hills, radius, count, detailed),
       new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, fog: hills.alpineRelief === true }));
     mesh.frustumCulled = false;
     return mesh;
