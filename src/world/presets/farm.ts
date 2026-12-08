@@ -55,7 +55,7 @@ export const farm: WorldPreset = {
       { kind: 'sheep', weight: 2, minDistance: 3, maxDistance: 16, scale: [0.9, 1.1], maxPerChunk: 3 },
       { kind: 'tractor', weight: 1, minDistance: 5, maxDistance: 18, scale: [1, 1], maxPerChunk: 1 },
       { kind: 'autumnTree', weight: 5, minDistance: 4, maxDistance: 32, scale: [0.9, 1.4], maxPerChunk: 4 },
-      { kind: 'roadPumpkin', weight: 2, minDistance: -1.0, maxDistance: -0.85, scale: [0.85, 1.0], maxPerChunk: 1, every: { chunks: 2, offset: 1 } },
+      { kind: 'roadPumpkin', weight: 2, minDistance: -1.0, maxDistance: -0.85, scale: [0.85, 1.0], maxPerChunk: 1, every: { chunks: 2, offset: 0 } },
       { kind: 'pumpkinPile', weight: 3, minDistance: 2, maxDistance: 6, scale: [0.9, 1.2], maxPerChunk: 2 },
       { kind: 'leafPile', weight: 2, minDistance: 0.8, maxDistance: 4, scale: [0.8, 1.2], maxPerChunk: 2 },
       { kind: 'scarecrow', weight: 1, minDistance: 3, maxDistance: 9, scale: [0.95, 1.1], maxPerChunk: 1, facing: 'road' },
