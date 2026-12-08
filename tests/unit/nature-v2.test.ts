@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alpinePropClear } from '../../src/world/AlpineScenery';
+import { alpinePropClear, alpineGroundHeight } from '../../src/world/AlpineScenery';
 import { nature } from '../../src/world/presets/nature';
 import { buildPropModel } from '../../src/world/props';
 import { buildTrafficGeometries, HALF_WIDTH } from '../../src/traffic/TrafficVehicle';
@@ -12,6 +12,20 @@ describe('Nature v2', () => {
     expect(alpinePropClear(224, -7, 0.5)).toBe(true);
     expect(alpinePropClear(100, -30, 1)).toBe(true);
     expect(alpinePropClear(224 - 320, -30, 1)).toBe(false);
+  });
+
+  it('keeps the road, lake side and wildlife crossing flat while raising the forest hills', () => {
+    expect(alpineGroundHeight(224, 6.5)).toBe(0);
+    expect(alpineGroundHeight(224, -30)).toBe(0);
+    expect(alpineGroundHeight(100, 40)).toBe(0);
+    expect(alpineGroundHeight(224, 40)).toBeGreaterThan(0);
+    expect(alpineGroundHeight(224, 98)).toBe(0);
+    for (let s = -320; s <= 640; s += 5) {
+      for (let d = 0; d <= 100; d += 5) {
+        const y = alpineGroundHeight(s, d);
+        expect(Number.isFinite(y) && y >= 0 && y <= 10).toBe(true);
+      }
+    }
   });
 
   it('builds finite, nonempty geometry for each wildlife model and the spruce', () => {
