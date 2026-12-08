@@ -1,11 +1,32 @@
 import { describe, expect, it } from 'vitest';
 import { alpinePropClear, alpineGroundHeight } from '../../src/world/AlpineScenery';
 import { nature } from '../../src/world/presets/nature';
+import { getPreset, listPresets } from '../../src/world/presets';
+import { buildColoredGeometry, ico } from '../../src/world/geometry';
 import { buildPropModel } from '../../src/world/props';
 import { buildTrafficGeometries, HALF_WIDTH } from '../../src/traffic/TrafficVehicle';
 import { wildlife, type WildlifeKind } from '../../src/world/wildlife';
 
 describe('Nature v2', () => {
+  it('opts only Nature into the alpine rendering experiment', () => {
+    expect(listPresets().filter(p => p.alpineScenery).map(p => p.id)).toEqual(['nature']);
+    expect(getPreset('nature').traffic.polishedMaterials).toBe(true);
+    expect(listPresets().filter(p => p.traffic.polishedMaterials).map(p => p.id)).toEqual(['nature']);
+  });
+
+  it('preserves smooth primitive normals without adding triangles', () => {
+    const flat = buildColoredGeometry([{ geometry: ico(1, 2), color: '#fff' }]);
+    const smooth = buildColoredGeometry([{ geometry: ico(1, 2), color: '#fff' }], true);
+    try {
+      expect(smooth.getAttribute('position').count).toBe(flat.getAttribute('position').count);
+      expect(Array.from(smooth.getAttribute('normal').array).every(Number.isFinite)).toBe(true);
+      expect(Array.from(smooth.getAttribute('normal').array)).not.toEqual(Array.from(flat.getAttribute('normal').array));
+    } finally {
+      flat.dispose();
+      smooth.dispose();
+    }
+  });
+
   it('keeps props off the glacial lake and allows them on the other side', () => {
     expect(alpinePropClear(224, -30, 1)).toBe(false);
     expect(alpinePropClear(224, 30, 1)).toBe(true);
