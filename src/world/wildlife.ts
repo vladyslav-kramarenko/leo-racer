@@ -95,9 +95,10 @@ export function animalParts(kind: WildlifeKind, articulate = false, plush = fals
       head.push(
         soft('#ad6734', [side * 0.40, neckY + 0.37, headZ + 0.03], [0.18, 0.31, 0.12], [0, side * 0.28, -side * 0.65]),
         soft('#e7b796', [side * 0.43, neckY + 0.40, headZ - 0.045], [0.11, 0.22, 0.065], [0, side * 0.28, -side * 0.65]),
-        soft('#f7dbb4', [side * 0.325, neckY + 0.09, headZ - 0.29], [0.15, 0.18, 0.13]),
-        soft('#32251f', [side * 0.385, neckY + 0.10, headZ - 0.35], [0.11, 0.135, 0.105]),
-        soft('#ffffff', [side * 0.425, neckY + 0.15, headZ - 0.42], [0.035, 0.038, 0.026]),
+        // Flattened eyes follow the curved face. No protruding cream eyeballs.
+        soft('#9f6239', [side * 0.343, neckY + 0.10, headZ - 0.281], [0.105, 0.115, 0.033], [0, -side * 0.86, 0]),
+        soft('#32251f', [side * 0.355, neckY + 0.10, headZ - 0.292], [0.078, 0.088, 0.028], [0, -side * 0.86, 0]),
+        soft('#fff5df', [side * 0.373, neckY + 0.13, headZ - 0.316], [0.019, 0.022, 0.009], [0, -side * 0.86, 0]),
       );
       const root: V3 = [side * 0.23, neckY + 0.34, headZ + 0.08];
       const fork: V3 = [side * 0.36, neckY + 0.63, headZ + 0.14];
