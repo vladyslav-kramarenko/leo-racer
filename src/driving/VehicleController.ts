@@ -31,7 +31,8 @@ export class VehicleController {
   /** Runtime multiplier on cruise speed (session ending slows to 0). Never mutates config. */
   private cruiseScale = 1;
 
-  constructor(private readonly cfg: DrivingConfig = CONFIG.driving) {
+  constructor(private readonly cfg: DrivingConfig = CONFIG.driving,
+    private readonly boundary: { softLimit: number; hardLimit: number } = cfg) {
     this.state = {
       progress: 0,
       lateralOffset: 0,
@@ -76,7 +77,7 @@ export class VehicleController {
     let targetVel = s.steering * this.cfg.maxLateralSpeed;
 
     // Soft boundary: outward motion fades out and a spring pulls back.
-    const { softLimit, hardLimit } = this.cfg;
+    const { softLimit, hardLimit } = this.boundary;
     const abs = Math.abs(s.lateralOffset);
     if (abs > softLimit) {
       const side = Math.sign(s.lateralOffset);
