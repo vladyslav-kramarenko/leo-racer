@@ -57,6 +57,21 @@ export class WorldManager {
     this.hemi = new THREE.HemisphereLight(preset.sky.hemiSky, preset.sky.hemiGround, preset.sky.hemiIntensity);
     this.sun = new THREE.DirectionalLight(preset.sky.sunColor, preset.sky.sunIntensity);
     this.sun.position.set(-40, 80, 30);
+    if (preset.alpineScenery) {
+      this.sun.castShadow = true;
+      this.sun.shadow.mapSize.set(1024, 1024);
+      const camera = this.sun.shadow.camera;
+      camera.left = -48;
+      camera.right = 48;
+      camera.top = 48;
+      camera.bottom = -48;
+      camera.near = 1;
+      camera.far = 180;
+      camera.updateProjectionMatrix();
+      this.sun.shadow.bias = -0.00015;
+      this.sun.shadow.normalBias = 0.035;
+      this.sun.shadow.radius = 2;
+    }
     this.group.add(this.hemi, this.sun, this.sun.target);
 
     this.sky = createSkyDome(preset.sky);
@@ -71,9 +86,13 @@ export class WorldManager {
       new THREE.MeshLambertMaterial({ map: this.terrainTexture }),
     );
     this.terrain.rotation.x = -Math.PI / 2;
+    this.terrain.receiveShadow = preset.alpineScenery === true;
     this.group.add(this.sky, this.hills, this.terrain);
 
     this.chunks = new ChunkManager(this.road, preset.road, preset.terrain.bands);
+    if (preset.alpineScenery) this.chunks.group.traverse(object => {
+      if (object instanceof THREE.Mesh) object.receiveShadow = true;
+    });
     this.alpine = preset.alpineScenery ? new AlpineScenery(this.road, this.chunks) : null;
     if (this.alpine) this.group.add(this.alpine.group);
     this.props = new ObjectSpawner(this.road, preset.props, this.chunks.poolSize, preset.sky.night,
@@ -136,8 +155,14 @@ export class WorldManager {
     this.sky.position.set(focus.x, 0, focus.z);
     this.hills.position.set(focus.x, 0, focus.z);
     this.skyline?.position.set(focus.x, 0, focus.z);
-    this.sun.position.set(focus.x - 40, 80, focus.z + 30);
-    this.sun.target.position.set(focus.x, 0, focus.z);
+    if (this.alpine) {
+      // Follow the visible road rather than spending shadow resolution behind the bus.
+      this.sun.target.position.set(focus.x, 0, focus.z - 21);
+      this.sun.position.set(focus.x - 42, 68, focus.z + 7);
+    } else {
+      this.sun.position.set(focus.x - 40, 80, focus.z + 30);
+      this.sun.target.position.set(focus.x, 0, focus.z);
+    }
   }
 }
 
