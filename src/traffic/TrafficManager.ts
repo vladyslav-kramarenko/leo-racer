@@ -158,9 +158,9 @@ export class TrafficManager {
         const clear = !bus.stopArmActive && passingClear(v, contactBus, this.pool);
         // Approach in the normal lane; only enter the passing lane with a clear window.
         if (fullyAhead) targetD = CONFIG.lanes.laneOffset;
-        else if (clear && gapToBus < 25) {
+        else if (clear && gapToBus < 35) {
           targetD = Math.abs(bus.d + CONFIG.lanes.laneOffset) > 1.35 + v.halfWidth + 0.3
-            ? -CONFIG.lanes.laneOffset : bus.d > -1 ? -CONFIG.lanes.shoulderOffset : CONFIG.lanes.shoulderOffset;
+            ? -CONFIG.lanes.laneOffset : bus.d > -2.5 ? -CONFIG.lanes.shoulderOffset : CONFIG.lanes.laneOffset;
         } else if (gapToBus > 0) {
           targetD = CONFIG.lanes.laneOffset;
           speedLimit = Math.min(speedLimit, Math.max(0, speed + (gapToBus - 5) * 0.65));
@@ -180,7 +180,7 @@ export class TrafficManager {
       }
       v.mesh.rotation.z *= Math.exp(-3.8 * dt);
       const ds = v.s - bus.s;
-      if (!bus.stopArmActive && v.overtaking && !v.passed && ds > 0) {
+      if (!bus.stopArmActive && v.overtaking && !v.passed && ds > 4.3 + v.halfLength) {
         v.passed = true;
         this.passListener?.(v.kind);
       }
