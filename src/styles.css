@@ -911,3 +911,22 @@ body {
 .child-world-panel .world-card span { line-height: 1.2; }
 #app:has(.child-world-trigger:not(.hidden)) .gear-indicator { top: calc(68px + env(safe-area-inset-top, 0px)); }
 #app:has(.child-world-trigger:not(.hidden)) .diagnostics { top: calc(68px + env(safe-area-inset-top, 0px)); }
+
+/* Optional compact performance HUD: separate from the parent/world buttons. */
+.fps-overlay {
+  position: absolute;
+  z-index: 2;
+  top: calc(10px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 9px;
+  border-radius: 7px;
+  background: rgba(15, 23, 34, .8);
+  color: #fff;
+  font: 700 13px/1.2 ui-monospace, monospace;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.fps-overlay[data-level="low"] { color: #ff9696; }
+.fps-overlay[data-level="medium"] { color: #ffe17a; }
+.fps-overlay[data-level="high"] { color: #a6f0a8; }
