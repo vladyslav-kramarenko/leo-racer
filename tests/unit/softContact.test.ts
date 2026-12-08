@@ -40,9 +40,12 @@ describe('gentle traffic contact', () => {
     const v = new VehicleController();
     const speed = v.state.speed;
     v.softBump();
-    expect(v.state.speed).toBeCloseTo(speed * 0.85);
+    expect(v.state.speed).toBeCloseTo(speed * 0.75);
     for (let i = 0; i < 120; i++) v.update(1 / 60, 0);
     expect(v.state.speed).toBeCloseTo(speed);
+    v.state.speed = 25;
+    v.softBump();
+    expect(v.state.speed).toBe(21);
     v.state.speed = 0;
     v.softBump();
     expect(v.state.speed).toBe(0);
