@@ -129,7 +129,7 @@ export class Game {
     });
     this.input.onShift((direction) => {
       if (!this.driving || this.paused || this.isEnding()) return;
-      if (!this.isAutomaticTransmission()) this.changeGear(this.vehicle.gearbox.getGear() + direction);
+      if (!this.isAutomaticTransmission() && !this.vehicle.state.braking && this.vehicle.gearbox.getGear() !== 0) this.changeGear(Math.max(1, this.vehicle.gearbox.getGear() + direction));
     });
   }
 
@@ -146,6 +146,9 @@ export class Game {
     this.input.attach(this.scenes.renderer.domElement);
     this.metrics.markDrivingStarted();
     this.session.start();
+    this.vehicle.gearbox.setGear(0);
+    this.vehicle.state.speed = 0;
+    this.changeGear(1);
   }
 
   setPaused(paused: boolean): void {
@@ -183,7 +186,9 @@ export class Game {
     this.session.restart();
     this.automaticGearbox.reset();
     this.world.weather?.reset();
-    this.vehicle.gearbox.reset();
+    this.vehicle.gearbox.setGear(0);
+    this.vehicle.state.speed = 0;
+    this.changeGear(1);
     this.vehicle.setCruiseScale(1);
     this.mixer.setForcedAutopilot(false);
     this.input.touchBrake.setEnabled(!this.paused);
@@ -271,10 +276,14 @@ export class Game {
     }
     this.wasBraking = braking;
     const automatic = this.isAutomaticTransmission();
-    const gear = this.automaticGearbox.update(dt, this.vehicle.gearbox.getGear(),
+    const currentGear = this.vehicle.gearbox.getGear();
+    const gear = this.automaticGearbox.update(dt, currentGear,
       this.driving && !ending && automatic, braking,
-      Math.abs(state.lateralOffset) >= CONFIG.automaticGearbox.asphaltLimit, state.speed > 0.5);
-    this.changeGear(gear);
+      Math.abs(state.lateralOffset) >= CONFIG.automaticGearbox.asphaltLimit, state.speed > 0.001);
+    if (this.driving && !ending) {
+      // Keep P engaged while stationary on the brake, including manual mode.
+      this.changeGear(braking && state.speed <= 0.001 ? 0 : !braking && currentGear === 0 ? 1 : gear);
+    } else this.changeGear(gear);
     this.scenes.renderer.domElement.dataset.transmission = automatic ? 'Automatic' : 'Manual';
 
     // Ending: autopilot pulls over to the shoulder, then slows to a gentle stop.
@@ -301,6 +310,7 @@ export class Game {
     const previousD = state.lateralOffset;
     const previousYaw = state.yaw;
     this.vehicle.update(dt, this.mixedSteer, braking, speedMultiplier);
+    if (this.driving && !ending && braking && state.speed <= 0.001) this.changeGear(0);
     this.traffic.update(dt, this.timeSec, { s: state.progress, d: state.lateralOffset, speed: state.speed, previousS, previousD, yaw: state.yaw, previousYaw,
       stopArmActive: this.bus instanceof Bus && this.bus.isStopArmActive(state) });
     if (this.driving && !ending) {
@@ -366,7 +376,7 @@ export class Game {
       inputSource: this.input.getSource(),
       gamepadId: pad?.id ?? '(none)',
       haptics: this.input.gamepad.haptics.getStatus(),
-      gear: `${this.vehicle.gearbox.getGear()} / 5 (cruise ${(this.vehicle.getCruisingSpeed() * 3.6).toFixed(1)} km/h)`,
+      gear: `${this.vehicle.gearbox.getGear() === 0 ? 'P' : this.vehicle.gearbox.getGear()} / 5 (cruise ${(this.vehicle.getCruisingSpeed() * 3.6).toFixed(1)} km/h)`,
       steeringAxis: cal && pad && cal.gamepadId === pad.id ? `${cal.steeringAxis}${cal.invertAxis ? ' (inv)' : ''}` : `${CONFIG.gamepad.defaultAxis} (default)`,
       rawSteering: this.input.gamepad.getRaw(),
       gamepadAxes: pad ? pad.axes.map((value, axis) => `${axis}:${value.toFixed(3)}`).join(' ') : '(none)',
