@@ -35,16 +35,25 @@ export class GameLoop {
   private readonly tick = (now: number): void => {
     if (!this.running) return;
     // Clamp so a background tab or a hitch never produces a huge simulation step.
-    const dt = Math.min(0.1, Math.max(0, (now - this.last) / 1000));
+    const realDt = Math.max(0, (now - this.last) / 1000);
+    const dt = Math.min(0.1, realDt);
     this.last = now;
 
-    this.fpsFrames++;
-    this.fpsTime += dt;
-    if (this.fpsTime >= 1) {
-      this.fps = Math.round(this.fpsFrames / this.fpsTime);
-      if (this.fps > 0 && document.visibilityState === 'visible') this.minFps = Math.min(this.minFps, this.fps);
+    // Measure actual frame time, not clamped simulation time: a slow phone
+    // must report the real frame rate even when a frame takes over 100 ms.
+    if (document.visibilityState !== 'visible') {
       this.fpsFrames = 0;
       this.fpsTime = 0;
+      this.fps = 0;
+    } else {
+      this.fpsFrames++;
+      this.fpsTime += realDt;
+      if (this.fpsTime >= 1) {
+        this.fps = Math.round(this.fpsFrames / this.fpsTime);
+        if (this.fps > 0) this.minFps = Math.min(this.minFps, this.fps);
+        this.fpsFrames = 0;
+        this.fpsTime = 0;
+      }
     }
 
     try {
