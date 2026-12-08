@@ -63,6 +63,7 @@ export class Game {
   private autoSteer = 0;
   private mixedSteer = 0;
   private wasBraking = false;
+  private trafficContacts = 0;
   private lastPhase: SessionPhase = 'idle';
   private engineLevel = 1;
 
@@ -95,6 +96,7 @@ export class Game {
     };
     this.traffic.onContact(side => {
       if (!this.driving || this.paused || this.isEnding()) return;
+      this.scenes.renderer.domElement.dataset.trafficContacts = String(++this.trafficContacts);
       this.vehicle.softBump();
       if (this.bus instanceof Bus) this.bus.softBump(side);
       this.audio.softBump();
