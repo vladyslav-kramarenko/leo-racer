@@ -115,7 +115,7 @@ export class ObjectSpawner {
         && (!farmShadows || ['barn','autumnTree','cow','sheep','hayBale','tractor','silo'].includes(kind))
         ? this.instanced(contactShadowGeometry(), shadowMaterial, capacity) : undefined;
       const parts = (model.parts ?? []).map((p) => ({
-        mesh: this.instanced(p.geometry, p.unlit ? this.unlit : litMaterial, capacity),
+        mesh: this.instanced(p.geometry, p.unlit ? this.unlit : detailedFoliage && kind === 'wildlifeBridge' && p.anim.type === 'crossing' ? this.wildlifeMaterial : litMaterial, capacity),
         pivot: new THREE.Vector3(...p.pivot),
         anim: p.anim,
       }));
