@@ -30,7 +30,13 @@ test('child can choose a world without opening parents or resetting play time', 
   await expect(picker).toBeHidden();
   await expect.poll(async () => (await state()).paused).toBe(false);
   await trigger.click();
-  await page.getByTestId('child-world-farm').click();
+  await Promise.all([
+    page.waitForEvent('framenavigated', frame => frame === page.mainFrame()),
+    page.getByTestId('child-world-farm').click(),
+  ]);
+  await page.waitForFunction(() => (window as unknown as {
+    __leo?: { state(): { world: string } };
+  }).__leo?.state().world === 'farm');
   await expect.poll(async () => (await state()).world).toBe('farm');
   await expect(trigger).toBeVisible();
   await expect(picker).toBeHidden();
@@ -57,7 +63,13 @@ test('FPS counter is optional and stays enabled after a world reload', async ({ 
   await expect(fps).toBeVisible();
   await expect(fps).toHaveText(/^[1-9][0-9]* FPS$/, { timeout: 15000 });
   await page.getByTestId('child-world-trigger').click();
-  await page.getByTestId('child-world-farm').click();
+  await Promise.all([
+    page.waitForEvent('framenavigated', frame => frame === page.mainFrame()),
+    page.getByTestId('child-world-farm').click(),
+  ]);
+  await page.waitForFunction(() => (window as unknown as {
+    __leo?: { state(): { world: string } };
+  }).__leo?.state().world === 'farm');
   await expect(page.getByTestId('child-world-trigger')).toBeVisible();
   await expect(fps).toBeVisible();
   await openParents();
