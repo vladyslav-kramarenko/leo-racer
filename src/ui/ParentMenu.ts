@@ -3,7 +3,7 @@ import { CONFIG } from '../game/config';
 import { PLAY_TIME_OPTIONS, playTimeLabel, type SessionPhase } from '../session/SessionState';
 import { TRAFFIC_DENSITIES, type TrafficDensity } from '../traffic/TrafficManager';
 import { clear, h } from './dom';
-import { createWorldPicker } from './WorldPicker';
+import type { TransmissionMode } from '../driving/AutomaticGearbox';
 
 export type TiltStatus = 'on' | 'off' | 'unavailable';
 
@@ -21,15 +21,14 @@ export interface ParentMenuHost {
   setDiagnosticsVisible(visible: boolean): void;
   exportDiagnostics(): void;
   copyDiagnostics(): Promise<boolean>;
-  worlds(): { id: string; name: string; thumbnail?: string }[];
-  currentWorld(): string;
-  /** Saves the choice and reloads the page (no hot-swapping of 3D resources). */
-  selectWorld(id: string): void;
   drawingCount(): number;
   playTimeMinutes(): number | null;
   setPlayTimeMinutes(minutes: number | null): void;
   sessionPhase(): SessionPhase;
   startAnotherSession(): void;
+  transmission(): TransmissionMode | null;
+  defaultTransmission(): TransmissionMode;
+  setTransmission(mode: TransmissionMode | null): void;
   trafficDensity(): TrafficDensity;
   setTrafficDensity(density: TrafficDensity): void;
   tiltStatus(): TiltStatus;
@@ -172,7 +171,13 @@ export class ParentMenu {
     this.cleanup = () => clearInterval(tiltTimer);
     tiltButton.addEventListener('click', async () => renderTilt(await host.setTiltEnabled(host.tiltStatus() !== 'on')));
 
-    const worlds = createWorldPicker(host.worlds(), host.currentWorld(), (id) => host.selectWorld(id));
+    const transmission = h('select', { class: 'select', 'data-testid': 'transmission-select', 'aria-label': 'Transmission' });
+    transmission.append(
+      h('option', { value: '', selected: host.transmission() === null }, 'Device default (' + host.defaultTransmission() + ')'),
+      h('option', { value: 'automatic', selected: host.transmission() === 'automatic' }, 'Automatic'),
+      h('option', { value: 'manual', selected: host.transmission() === 'manual' }, 'Manual'),
+    );
+    transmission.addEventListener('change', () => host.setTransmission(transmission.value === '' ? null : transmission.value as TransmissionMode));
 
     const copyStatus = h('span', { class: 'hint' });
 
@@ -213,6 +218,7 @@ export class ParentMenu {
         { class: 'row-section' },
         h('h3', {}, 'Play'),
         row('Play time', playTime),
+        row('Transmission', transmission),
         row('Traffic', traffic),
         row('Sound', toggle(() => host.isSoundOn(), (v) => host.setSound(v), ['On', 'Off'], 'sound-toggle')),
         row('Default horn', horn),
@@ -222,13 +228,6 @@ export class ParentMenu {
           'Fullscreen',
           h('button', { type: 'button', class: 'toggle', onclick: () => host.toggleFullscreen() }, host.isFullscreen() ? 'Exit' : 'Enter'),
         ),
-      ),
-      h(
-        'section',
-        {},
-        h('h3', {}, 'World'),
-        worlds,
-      h('p', { class: 'hint' }, 'Tap a world to switch and start driving there.'),
       ),
       h(
         'section',
