@@ -583,13 +583,44 @@ function rod(a: [number, number, number], b: [number, number, number], r: number
  * Faces the road (-Z): base station near the road, summit station up the slope behind.
  * Cabins glide up one cable and down the other, disappearing into the stations.
  */
+/** Tessellated local peak on the existing lift slope: no changes to cable or station anchors. */
+function gondolaMountainParts(): ColoredPart[] {
+  const sides = 32;
+  const palette = ['#486e58', '#577d62', '#638269', '#788c78', '#9ca69f', '#dce7ec', '#f4f8fb'];
+  const faces = palette.map(() => [] as number[]);
+  type Point = [number, number, number];
+  const ring = (level: number, snowEdge = false): Point[] => Array.from({ length: sides }, (_, j) => {
+    const a = j / sides * Math.PI * 2;
+    const t = snowEdge ? level + 0.07 * Math.sin(j * 0.97) + 0.04 * Math.cos(j * 1.93) : level;
+    const r = 28 * (1 - t);
+    return [r * Math.cos(a), 40 * t, 30 + r * Math.sin(a)];
+  });
+  const rings = [ring(0), ring(0.20), ring(0.40), ring(0.58), ring(0.70, true), ring(0.86), ring(0.95)];
+  for (let k = 0; k < rings.length - 1; k++) for (let j = 0; j < sides; j++) {
+    const n = (j + 1) % sides;
+    const a = rings[k][j], b = rings[k+1][j], c = rings[k][n], d = rings[k+1][n];
+    const shade = k >= 4 ? 5 + (j % 3 === 0 ? 0 : 1) : (j + k) % 4;
+    faces[shade].push(...a, ...b, ...c);
+    faces[k >= 4 ? 6 : (shade + 1) % 5].push(...c, ...b, ...d);
+  }
+  for (let j = 0; j < sides; j++) faces[6].push(...rings[6][j], 0, 40, 30, ...rings[6][(j+1)%sides]);
+  return faces.filter(p => p.length > 0).map(p => {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+    geometry.computeVertexNormals();
+    return { geometry, color: palette[faces.indexOf(p)] };
+  });
+}
+
 function gondola(detailed = false): PropModel {
   const CABLE = '#3c3f44';
   const STATION = '#7a5a3e';
   // Mountain: apex at (0, 40, 30); its surface height at horizontal distance ρ is 40·(1 − ρ/28).
   const parts: ColoredPart[] = [
-    { geometry: cone(28, 40, 8), color: '#4f7058', position: [0, 20, 30] },
-    { geometry: cone(8.4, 12, 8), color: '#f4f8fb', position: [0, 34.05, 30] },
+    ...(detailed ? gondolaMountainParts() : [
+      { geometry: cone(28, 40, 8), color: '#4f7058', position: [0, 20, 30] as [number, number, number] },
+      { geometry: cone(8.4, 12, 8), color: '#f4f8fb', position: [0, 34.05, 30] as [number, number, number] },
+    ]),
     { geometry: ico(3, 0), color: '#8a8b88', position: [-9, 14, 22], scale: [1.4, 0.6, 1] },
     // Base station with a roof, and the summit lodge.
     { geometry: rbox(8, 6, 6, 0.3), color: STATION, position: [0, 3, -14] },
