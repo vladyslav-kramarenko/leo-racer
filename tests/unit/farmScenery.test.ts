@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { buildPropModel } from '../../src/world/props';
-import { farmHills, farmSkyDecor, updateFarmSun } from '../../src/world/FarmScenery';
+import { farmHills, farmSkyDecor } from '../../src/world/FarmScenery';
 import { getPreset } from '../../src/world/presets';
 
 describe('farmstead clearance', () => {
@@ -59,27 +59,37 @@ describe('High autumn tree', () => {
 });
 
 describe('farm sun', () => {
-  it.each([true,false])('stays in the upper-right sky on different cameras (High=%s)', high => {
+  it.each([true,false])('keeps a world-relative direction, not a fixed screen position (High=%s)', high => {
     const sky=farmSkyDecor(high);
     const sun=sky.getObjectByName('farm-sun') as THREE.Sprite;
     expect(sun).toBeInstanceOf(THREE.Sprite);
     expect(sun.material.depthWrite).toBe(false);
     expect(sky.children.length).toBe(high?2:1);
-    for(const aspect of [0.45,0.75,1.0,1.8,2.2]){
+    const anchor=sun.position.clone();
+    const size=sun.scale.clone();
+    for(const aspect of [0.45,0.75,1,1.8,2.2]){
       const camera=new THREE.PerspectiveCamera(58,aspect,0.5,260);
-      for(const heading of [-0.4,0,0.4]){
-        camera.position.set(50,5.8,-180);
-        camera.lookAt(50+25*Math.sin(heading),1.4,-180-25*Math.cos(heading));
+      camera.position.set(0,5.8,11.5);
+      const projected:number[]=[];
+      for(const heading of [-0.25,0,0.25]){
+        camera.lookAt(25*Math.sin(heading),1.4,11.5-25*Math.cos(heading));
         camera.updateMatrixWorld(true);
-        sky.position.set(53,0,-192);
-        updateFarmSun(sky,camera);
         sky.updateMatrixWorld(true);
-        const ndc=sun.getWorldPosition(new THREE.Vector3()).project(camera);
-        expect(ndc.x).toBeCloseTo(0.53,5);
-        expect(ndc.y).toBeCloseTo(0.64,5);
-        expect(ndc.z).toBeLessThan(1);
-        expect(sun.getWorldPosition(new THREE.Vector3()).y).toBeGreaterThan(25);
+        projected.push(sun.getWorldPosition(new THREE.Vector3()).project(camera).x);
+        expect(sun.position.equals(anchor)).toBe(true);
+        expect(sun.scale.equals(size)).toBe(true);
       }
+      expect(projected[0]).toBeGreaterThan(projected[1]+0.1);
+      expect(projected[1]).toBeGreaterThan(projected[2]+0.1);
+      const before=sun.getWorldPosition(new THREE.Vector3()).project(camera);
+      const translation=new THREE.Vector3(130,0,-1800);
+      sky.position.add(translation);
+      camera.position.add(translation);
+      sky.updateMatrixWorld(true);
+      camera.updateMatrixWorld(true);
+      const after=sun.getWorldPosition(new THREE.Vector3()).project(camera);
+      expect(after.distanceTo(before)).toBeLessThan(1e-6);
+      sky.position.set(0,0,0);
     }
     sun.material.map?.dispose();
     sun.material.dispose();
