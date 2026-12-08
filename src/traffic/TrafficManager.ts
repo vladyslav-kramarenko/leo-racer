@@ -18,7 +18,7 @@ const FLASH_HZ = 1.5;
 export type TrafficDensity = keyof typeof CONFIG.traffic.density;
 export const TRAFFIC_DENSITIES: readonly TrafficDensity[] = ['off', 'low', 'normal', 'busy'];
 
-export type BusState = Pick<ContactBus, 's' | 'd'> & Partial<Pick<ContactBus, 'speed' | 'previousS' | 'previousD' | 'yaw' | 'previousYaw'>>;
+export type BusState = Pick<ContactBus, 's' | 'd'> & Partial<Pick<ContactBus, 'speed' | 'previousS' | 'previousD' | 'yaw' | 'previousYaw'>> & { stopArmActive?: boolean };
 
 /**
  * Built-in traffic so the world feels alive without any drawings.
@@ -121,24 +121,47 @@ export class TrafficManager {
       this.nextSpawnIn = min + this.rng() * (max - min);
     }
 
-    for (const v of this.pool) {
+    // Process the nearest car first in each direction so followers queue behind it.
+    const vehicles = bus.stopArmActive
+      ? this.pool.filter(v => v.active).sort((a, b) => Math.sign(a.speed) - Math.sign(b.speed) || Math.sign(a.speed) * (b.s - a.s))
+      : this.pool;
+    let forwardLeader: TrafficVehicle | undefined;
+    let oncomingLeader: TrafficVehicle | undefined;
+    for (const v of vehicles) {
       if (!v.active) continue;
       v.age += dt;
       const speed = bus.speed ?? CONFIG.driving.speed;
-      const result = stepTraffic(v, { ...bus, speed, previousS: bus.previousS ?? bus.s - speed * dt }, dt);
+      const direction = Math.sign(v.speed) || 1;
+      const gap = 4.3 + v.halfLength;
+      const approaching = direction * (bus.s - v.s) >= -gap;
+      let stopAt: number | undefined;
+      if (bus.stopArmActive && approaching) {
+        const { bumperGap, queueGap } = CONFIG.traffic.stopArm;
+        stopAt = bus.s - direction * (gap + bumperGap);
+        const leader = direction > 0 ? forwardLeader : oncomingLeader;
+        if (leader) {
+          const queued = leader.s - direction * (leader.halfLength + v.halfLength + queueGap);
+          stopAt = direction > 0 ? Math.min(stopAt, queued) : Math.max(stopAt, queued);
+        }
+        // If already inside the stopping zone, hold here rather than reversing or teleporting.
+        stopAt = direction > 0 ? Math.max(v.s, stopAt) : Math.min(v.s, stopAt);
+        if (direction > 0) forwardLeader = v;
+        else oncomingLeader = v;
+      }
+      const result = stepTraffic(v, { ...bus, speed, previousS: bus.previousS ?? bus.s - speed * dt, stopAt }, dt);
       if (result.contact) {
         v.mesh.rotation.z = result.side * Math.sign(v.speed) * 0.065;
         this.contactListener?.(result.side);
       }
       v.mesh.rotation.z *= Math.exp(-3.8 * dt);
       const ds = v.s - bus.s;
-      if (v.overtaking && !v.passed && ds > 0) {
+      if (!bus.stopArmActive && v.overtaking && !v.passed && ds > 0) {
         v.passed = true;
         this.passListener?.(v.kind);
       }
       const behindLimit = v.overtaking && !v.passed ? -100 : -30;
       // Recycle only off-camera, never because of a bump.
-      if (ds < behindLimit || ds > 280 || (v.age > 120 && Math.abs(ds) > 60)) {
+      if (stopAt === undefined && (ds < behindLimit || ds > 280 || (v.age > 120 && Math.abs(ds) > 60))) {
         this.release(v);
         continue;
       }
@@ -202,7 +225,7 @@ export class TrafficManager {
       v.mesh.geometry = frames[Math.floor(timeSec * FLASH_HZ * 2) % frames.length];
     }
     const f = this.road.frame(v.s);
-    v.mesh.position.set(f.x + f.rx * v.d, Math.abs(Math.sin(timeSec * 7 + v.s)) * 0.02, f.z + f.rz * v.d);
+    v.mesh.position.set(f.x + f.rx * v.d, Math.abs(Math.sin(timeSec * 7 + v.s)) * 0.02 * v.speedScale, f.z + f.rz * v.d);
     // Face the direction of travel (including sideways motion while making way).
     const heading = Math.atan2(-f.fx * Math.sign(v.speed), -f.fz * Math.sign(v.speed));
     v.mesh.rotation.y = heading - v.yaw;
