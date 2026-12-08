@@ -56,6 +56,7 @@ export type PropKind =
   | 'windmill'
   | 'tractor'
   | 'autumnTree'
+  | 'roadPumpkin'
   | 'pumpkinPile'
   | 'pumpkinPatch'
   | 'harvestStand'
