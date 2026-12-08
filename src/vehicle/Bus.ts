@@ -337,43 +337,83 @@ function createSchoolBusSigns(): THREE.Mesh[] {
 }
 
 /** Baked cabin perspective: no expensive transparent geometry, works in Low. */
+/** A single cabin image projected through both panes from the elevated chase camera.
+ * The opaque bus shell is unchanged: only the inexpensive window texture is replaced. */
 function createRearCabinWindow(): THREE.Mesh {
-  const { canvas, ctx } = makeCanvas(128, 128);
-  ctx.fillStyle = '#ffc21a';
-  ctx.fillRect(0, 0, 128, 128);
-  for (const left of [3, 70]) {
-    ctx.save();
-    ctx.beginPath(); ctx.rect(left, 3, 55, 122); ctx.clip();
-    const glass = ctx.createLinearGradient(0, 0, 0, 128);
-    glass.addColorStop(0, '#9bbac9'); glass.addColorStop(0.36, '#6b8d9e'); glass.addColorStop(1, '#293f50');
-    ctx.fillStyle = glass; ctx.fillRect(left, 3, 55, 122);
-    const cx = left + (left < 64 ? 51 : 4);
-    ctx.fillStyle = '#d1d7c9';
-    ctx.beginPath(); ctx.moveTo(left, 3); ctx.lineTo(left + 55, 3);
-    ctx.lineTo(cx + 7, 28); ctx.lineTo(cx - 7, 28); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#abd8e4'; ctx.fillRect(cx - 6, 28, 12, 15);
-    const dir = left < 64 ? -1 : 1;
-    for (let row = 3; row >= 0; row--) {
-      const depth = row / 3;
-      const w = 30 - 21 * depth, h = 39 - 26 * depth;
-      const y = 113 - 66 * depth, x = cx + dir * (10 + 22 * (1 - depth));
-      const gradient = ctx.createLinearGradient(0, y - h, 0, y);
-      gradient.addColorStop(0, '#6e9aa9'); gradient.addColorStop(1, '#304d61');
-      ctx.fillStyle = gradient; ctx.strokeStyle = '#2b414e'; ctx.lineWidth = 1.3;
-      ctx.fillRect(x - w / 2, y - h, w, h); ctx.strokeRect(x - w / 2, y - h, w, h);
+  const { canvas, ctx } = makeCanvas(192, 120);
+  const w = canvas.width, h = canvas.height;
+  type Point = [number, number, number];
+  const planeZ = 3.565, planeY = 2;
+  const eyeZ = CONFIG.camera.distance, eyeY = CONFIG.camera.height;
+  const project = ([x, y, z]: Point): [number, number] => {
+    const t = (eyeZ - planeZ) / (eyeZ - z);
+    const px = x * t;
+    const py = eyeY + (y - eyeY) * t;
+    return [(0.5 + px / 0.95) * w, (0.5 - (py - planeY) / 0.59) * h];
+  };
+  const face = (color: string, points: Point[]) => {
+    ctx.beginPath();
+    points.forEach((p, i) => {
+      const [x, y] = project(p);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+  };
+
+  ctx.fillStyle = BUS_YELLOW;
+  ctx.fillRect(0, 0, w, h);
+  const panes = [[4, 83], [105, 83]];
+  ctx.save();
+  ctx.beginPath();
+  for (const [left, width] of panes) ctx.rect(left, 3, width, h - 6);
+  ctx.clip();
+  ctx.fillStyle = '#344b59';
+  ctx.fillRect(0, 0, w, h);
+
+  // Looking down through the rear door: the sight line intersects the cabin floor,
+  // not the distant windscreen or ceiling. Both windows share one projection.
+  face('#53616a', [[-1.12, 0.83, -2.6], [1.12, 0.83, -2.6],
+    [1.12, 0.83, 3.48], [-1.12, 0.83, 3.48]]);
+  face('#78888a', [[-0.24, 0.84, -2.6], [0.24, 0.84, -2.6],
+    [0.24, 0.84, 3.48], [-0.24, 0.84, 3.48]]);
+
+  // Paint back-to-front, with both banks of seats facing the front (-Z).
+  for (const z of [-1.8, -0.65, 0.5, 1.65, 2.8]) {
+    for (const side of [-1, 1]) {
+      const x1 = side < 0 ? -1.04 : 0.27;
+      const x2 = side < 0 ? -0.27 : 1.04;
+      const rear = z, front = z - 0.14;
+      const top = 1.67, bottom = 1.08;
+      // Seat cushion and its inner edge, then the rear-facing seat back and its top.
+      face('#607b86', [[x1, 1.12, z - 0.67], [x2, 1.12, z - 0.67],
+        [x2, 1.12, front], [x1, 1.12, front]]);
+      face('#304955', [[x1, bottom, rear], [x2, bottom, rear],
+        [x2, top, rear], [x1, top, rear]]);
+      face('#79929a', [[x1, top, rear], [x2, top, rear],
+        [x2, top, front], [x1, top, front]]);
+      const inner = side < 0 ? x2 : x1;
+      face('#425e69', [[inner, bottom, rear], [inner, top, rear],
+        [inner, top, front], [inner, bottom, front]]);
     }
-    ctx.fillStyle = 'rgba(208,235,255,0.075)'; ctx.fillRect(left, 3, 55, 122);
-    ctx.beginPath(); ctx.moveTo(left + 5, 4); ctx.lineTo(left + 12, 4); ctx.lineTo(left + 43, 124); ctx.lineTo(left + 37, 124); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#26353c'; ctx.lineWidth = 3; ctx.strokeRect(left + 1, 4, 53, 120);
-    ctx.restore();
   }
+  // One subdued glass tint across the whole view, no duplicated perspective.
+  const glass = ctx.createLinearGradient(0, 0, 0, h);
+  glass.addColorStop(0, 'rgba(143,181,200,0.18)');
+  glass.addColorStop(1, 'rgba(45,82,105,0.09)');
+  ctx.fillStyle = glass;
+  ctx.fillRect(0, 0, w, h);
+  ctx.restore();
+  ctx.strokeStyle = '#26353c';
+  ctx.lineWidth = 3;
+  for (const [left, width] of panes) ctx.strokeRect(left + 1, 4, width - 2, h - 8);
+
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  // Match the body lighting so the cabin image no longer looks self-illuminated.
-  // Low's UnlitCompatibility converts this material to Basic while keeping the texture.
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.59), new THREE.MeshLambertMaterial({ map: texture }));
   mesh.receiveShadow = true;
-  mesh.position.set(0, 2.0, 3.565);
+  mesh.position.set(0, planeY, planeZ);
   return mesh;
 }
 
