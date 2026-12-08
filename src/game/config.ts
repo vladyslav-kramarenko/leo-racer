@@ -64,6 +64,14 @@ export const CONFIG = {
     maxYaw: 0.28,
   },
 
+  /** Pedal-free driving: reward uninterrupted driving with a gentle bounded speed ramp. */
+  automaticThrottle: {
+    delaySec: 4,
+    rampSec: 24,
+    maxMultiplier: 1.8,
+    asphaltLimit: 3.3,
+  },
+
   /** Nature allows shoulder driving and a short excursion onto grass. */
   natureBoundary: { softLimit: 5.8, hardLimit: 7.0 },
 
