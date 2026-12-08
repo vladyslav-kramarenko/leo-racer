@@ -14,12 +14,14 @@ export class AlpineScenery {
   private readonly clouds: THREE.Group;
   private readonly waterTexture: THREE.CanvasTexture;
   private readonly lakeMeshes: THREE.Mesh[] = [];
+  private readonly reliefMeshes: THREE.Mesh[] = [];
+  private readonly shoreMeshes: THREE.Mesh[] = [];
   private readonly segments = CONFIG.world.segmentsPerChunk;
 
   constructor(private readonly road: RoadGenerator, chunks: ChunkManager) {
     // The distant range peeks above the existing, darker foreground range.
     const distant = createMountainRange({
-      colors: ['#8da4b8', '#9aafbe', '#849bad', '#a4b8c5'],
+      colors: ['#738b9e', '#8298aa', '#6f879c', '#8c9fac'],
       height: [44, 72], width: [24, 35], snowCap: '#eaf3fa', alpineRelief: true,
     }, CONFIG.camera.far * 0.79, 23);
     this.peaks = new THREE.Mesh(distant, new THREE.MeshBasicMaterial({
@@ -39,14 +41,22 @@ export class AlpineScenery {
       for (let j = 0; j < 5; j++) {
         cloudParts.push({
           geometry: ico(1, 2),
-          color: j === 0 ? '#dde8f0' : '#f4f8fc',
-          position: [x + (j - 2) * 6, y + rng() * 3, z + (rng() - 0.5) * 6],
-          scale: [7 + rng() * 5, 2.4 + rng() * 3, 5 + rng() * 4],
+          color: j === 0 ? '#d0dce7' : '#f1f5fa',
+          position: [x + (j - 2) * 5.3, y + (j === 2 ? 3.5 : 0) + rng() * 3, z + (rng() - 0.5) * 6],
+          scale: [6 + rng() * 4, 3.8 + rng() * 3, 5 + rng() * 4],
         });
       }
     }
     this.clouds = new THREE.Group();
-    this.clouds.add(new THREE.Mesh(buildColoredGeometry(cloudParts),
+    const cloudGeometry = buildColoredGeometry(cloudParts);
+    // Primitive bake flattens normals; an altitude-based shade restores the soft cloud volume.
+    const cloudPos = cloudGeometry.getAttribute('position');
+    const cloudColor = cloudGeometry.getAttribute('color');
+    for (let i = 0; i < cloudPos.count; i++) {
+      const shade = 0.82 + 0.18 * THREE.MathUtils.smoothstep(cloudPos.getY(i), 38, 67);
+      cloudColor.setXYZ(i, cloudColor.getX(i) * shade, cloudColor.getY(i) * shade, cloudColor.getZ(i) * shade);
+    }
+    this.clouds.add(new THREE.Mesh(cloudGeometry,
       new THREE.MeshBasicMaterial({ vertexColors: true, fog: false })));
     this.group.add(this.clouds);
 
@@ -82,7 +92,19 @@ export class AlpineScenery {
       this.lakeMeshes.push(mesh);
       this.group.add(mesh);
     }
-    chunks.onChunkAssigned((slot, index) => this.assignLake(slot, index));
+    const reliefMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    const shoreMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    for (let slot = 0; slot < chunks.poolSize; slot++) {
+      const relief = new THREE.Mesh(makeStrip(this.segments, 9), reliefMaterial);
+      const shore = new THREE.Mesh(makeStrip(this.segments, 3), shoreMaterial);
+      this.reliefMeshes.push(relief);
+      this.shoreMeshes.push(shore);
+      this.group.add(relief, shore);
+    }
+    chunks.onChunkAssigned((slot, index) => {
+      this.assignLake(slot, index);
+      this.assignRelief(slot, index);
+    });
   }
 
   private assignLake(slot: number, index: number): void {
@@ -109,6 +131,53 @@ export class AlpineScenery {
     uv.needsUpdate = true;
     mesh.geometry.computeBoundingSphere();
     mesh.visible = visible;
+  }
+
+  private assignRelief(slot: number, index: number): void {
+    const relief = this.reliefMeshes[slot];
+    const shore = this.shoreMeshes[slot];
+    const pos = relief.geometry.getAttribute('position');
+    const colors = relief.geometry.getAttribute('color');
+    const shorePos = shore.geometry.getAttribute('position');
+    const shoreColors = shore.geometry.getAttribute('color');
+    const offsets = [12, 16, 22, 30, 40, 52, 64, 79, 98];
+    const grass = new THREE.Color('#789b58');
+    const moss = new THREE.Color('#436e4a');
+    const stone = new THREE.Color('#96978b');
+    const c = new THREE.Color();
+    const p = { x: 0, z: 0 };
+    let shoreVisible = false;
+    for (let i = 0; i <= this.segments; i++) {
+      const s = (index + i / this.segments) * CONFIG.world.chunkLength;
+      for (let j = 0; j < offsets.length; j++) {
+        const d = offsets[j];
+        const h = alpineGroundHeight(s, d);
+        this.road.point(s, d, p);
+        const k = i * offsets.length + j;
+        pos.setXYZ(k, p.x, h + 0.012, p.z);
+        c.copy(grass).lerp(moss, 0.15 + 0.25 * (0.5 + 0.5 * Math.sin(s * 0.071 + d * 0.1)));
+        c.lerp(stone, THREE.MathUtils.smoothstep(h, 5, 12) * 0.55);
+        colors.setXYZ(k, c.r, c.g, c.b);
+      }
+      const width = lakeWidth(s);
+      shoreVisible ||= width > 0.05;
+      const inner = lakeInner(s);
+      const band = Math.min(2.2, width * 0.2);
+      for (let j = 0; j < 3; j++) {
+        this.road.point(s, -(inner - band + j * band * 0.65), p);
+        const k = i * 3 + j;
+        shorePos.setXYZ(k, p.x, 0.035 + Math.sin(j * Math.PI / 2) * 0.025, p.z);
+        c.set(j === 0 ? '#a7a58a' : j === 1 ? '#c2b8a0' : '#8caaa2');
+        shoreColors.setXYZ(k, c.r, c.g, c.b);
+      }
+    }
+    for (const mesh of [relief, shore]) {
+      mesh.geometry.getAttribute('position').needsUpdate = true;
+      mesh.geometry.getAttribute('color').needsUpdate = true;
+      mesh.geometry.computeVertexNormals();
+      mesh.geometry.computeBoundingSphere();
+    }
+    shore.visible = shoreVisible;
   }
 
   update(focus: THREE.Vector3, timeSec: number): void {
@@ -159,4 +228,30 @@ export function alpinePropClear(s: number, d: number, scale: number): boolean {
         && -d - margin < lakeInner(sample) + width) return false;
   }
   return true;
+}
+
+/** Smooth, road-relative hills on the forest side; zero across the wildlife crossing. */
+export function alpineGroundHeight(s: number, d: number): number {
+  if (d <= 12 || d >= 98) return 0;
+  const phase = ((s % 320) + 320) % 320;
+  const bridgeClear = THREE.MathUtils.smoothstep(Math.abs(phase - 100), 20, 44);
+  const edge = THREE.MathUtils.smoothstep(d, 12, 40) * (1 - THREE.MathUtils.smoothstep(d, 70, 98));
+  const rolling = 5 + 2.5 * Math.sin(s * 0.035) + 1.8 * Math.sin(s * 0.019 + d * 0.09);
+  return bridgeClear * edge * rolling;
+}
+
+function makeStrip(segments: number, across: number): THREE.BufferGeometry {
+  const g = new THREE.BufferGeometry();
+  const count = (segments + 1) * across;
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3).setUsage(THREE.DynamicDrawUsage));
+  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(count * 3), 3).setUsage(THREE.DynamicDrawUsage));
+  const index: number[] = [];
+  for (let i = 0; i < segments; i++) {
+    for (let j = 0; j < across - 1; j++) {
+      const a = i * across + j;
+      index.push(a, a + 1, a + across, a + 1, a + across + 1, a + across);
+    }
+  }
+  g.setIndex(index);
+  return g;
 }
