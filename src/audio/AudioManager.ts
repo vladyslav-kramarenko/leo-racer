@@ -416,6 +416,27 @@ export class AudioManager {
     noise.stop(now + 1.5);
   }
 
+  /** Quiet, rounded toy-car contact; no crash, breaking glass or alarm sound. */
+  softBump(): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.master || !this.enabled || this.backgrounded) return;
+    this.waveNoise ??= createBrownNoise(ctx, 2.5);
+    const now = ctx.currentTime;
+    const source = ctx.createBufferSource();
+    source.buffer = this.waveNoise;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 320;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(0.055, now + 0.025);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.23);
+    source.connect(filter).connect(gain).connect(this.master);
+    source.onended = () => { source.disconnect(); filter.disconnect(); gain.disconnect(); };
+    source.start(now);
+    source.stop(now + 0.24);
+  }
+
   /** "Pssht!" — school-bus air brake. */
   airBrake(): void {
     const ctx = this.ctx;
