@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CONFIG } from '../game/config';
+import { VehicleHeadlights } from '../world/VehicleHeadlights';
 import { contactShadowGeometry, contactShadowMaterial } from '../world/contactShadow';
 import { stepTraffic, type ContactBus } from './softContact';
 import { passingClear, followingLimit, guardNpcMotion } from './trafficSpacing';
@@ -30,6 +31,7 @@ export type BusState = Pick<ContactBus, 's' | 'd'> & Partial<Pick<ContactBus, 's
 export class TrafficManager {
   readonly group = new THREE.Group();
   private readonly pool: TrafficVehicle[] = [];
+  private readonly headlights = new Map<TrafficVehicle, VehicleHeadlights>();
   private readonly shadows = new Map<TrafficVehicle, THREE.Mesh>();
   private readonly geometries: Map<TrafficKind, THREE.BufferGeometry[]>;
   private readonly material: THREE.Material;
@@ -43,6 +45,7 @@ export class TrafficManager {
     private readonly preset: TrafficPreset,
     density: TrafficDensity = 'normal',
     private readonly rng: () => number = Math.random,
+    night = false,
   ) {
     this.density = preset.enabled ? density : 'off';
     this.material = preset.polishedMaterials
@@ -76,6 +79,11 @@ export class TrafficManager {
         overtaking: false,
         passed: false,
       });
+      if (night) {
+        const lamps = new VehicleHeadlights();
+        mesh.add(lamps.group);
+        this.headlights.set(this.pool[this.pool.length - 1], lamps);
+      }
       if (shadowMaterial && shadowGeometry) {
         const shadow = new THREE.Mesh(shadowGeometry, shadowMaterial);
         shadow.visible = false;
@@ -234,6 +242,7 @@ export class TrafficManager {
     const bounds = v.mesh.geometry.boundingBox;
     if (bounds) v.halfWidth = Math.max(v.halfWidth, Math.abs(bounds.min.x), Math.abs(bounds.max.x));
     v.halfLength = bounds ? Math.max(Math.abs(bounds.min.z), Math.abs(bounds.max.z)) : 2.5;
+    this.headlights.get(v)?.configure(v.kind, v.halfLength, v.halfWidth);
     v.mesh.visible = true;
   }
 
