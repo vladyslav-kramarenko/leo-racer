@@ -3,6 +3,7 @@ import { h } from './dom';
 // Rounded single-line numerals with an independent outer outline. Unlike
 // text-stroke, the outline cannot eat into the white glyph at small sizes.
 const DIGITS: Record<number, string> = {
+  0: 'M 14 52 V 12 H 27 C 42 12 42 33 27 33 H 14',
   1: 'M 15 20 L 25 12 V 52 M 15 52 H 35',
   2: 'M 12 22 C 12 8 36 8 36 22 C 36 32 12 43 12 52 H 37',
   3: 'M 13 17 C 21 7 36 11 36 22 C 36 29 30 32 23 32 C 31 32 38 36 38 44 C 38 57 20 59 11 49',
@@ -57,7 +58,7 @@ export class GearIndicator {
     this.number.dataset.gear = String(gear);
     this.direction.classList.toggle('hidden', gear === previous);
     this.el.dataset.direction = gear > previous ? 'up' : gear < previous ? 'down' : 'none';
-    this.el.setAttribute('aria-label', `Gear ${gear}`);
+    this.el.setAttribute('aria-label', gear === 0 ? 'Gear P' : `Gear ${gear}`);
     this.el.setAttribute('data-shift-description', gear > previous ? 'Upshift' : gear < previous ? 'Downshift' : 'Current gear');
     // Restart the pop even when several shifts arrive close together.
     void this.el.offsetWidth;
