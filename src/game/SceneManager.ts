@@ -7,11 +7,12 @@ export class SceneManager {
   readonly scene = new THREE.Scene();
   readonly camera: THREE.PerspectiveCamera;
 
-  constructor(private readonly container: HTMLElement) {
+  constructor(private readonly container: HTMLElement, alpineLighting = false) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, CONFIG.renderer.maxPixelRatio));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.shadowMap.enabled = false;
+    this.renderer.shadowMap.enabled = alpineLighting;
+    if (alpineLighting) this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.domElement.id = 'game-canvas';
     container.appendChild(this.renderer.domElement);
 
