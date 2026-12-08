@@ -39,3 +39,30 @@ test('child can choose a world without opening parents or resetting play time', 
   await page.evaluate(() => (window as unknown as { __leo: { endSession(): void } }).__leo.endSession());
   await expect(trigger).toBeHidden();
 });
+
+test('FPS counter is optional and stays enabled after a world reload', async ({ page }) => {
+  await page.setViewportSize({ width: 780, height: 360 });
+  await page.goto('/');
+  const fps = page.getByTestId('fps-overlay');
+  await expect(fps).toBeHidden();
+  await page.getByTestId('start-button').click();
+  const openParents = async () => {
+    await page.keyboard.down('Escape');
+    await expect(page.getByTestId('parent-menu')).toBeVisible({ timeout: 6000 });
+    await page.keyboard.up('Escape');
+  };
+  await openParents();
+  await page.getByTestId('fps-toggle').click();
+  await page.getByTestId('resume-button').click();
+  await expect(fps).toBeVisible();
+  await expect(fps).toHaveText(/^[1-9][0-9]* FPS$/, { timeout: 15000 });
+  await page.getByTestId('child-world-trigger').click();
+  await page.getByTestId('child-world-farm').click();
+  await expect(page.getByTestId('child-world-trigger')).toBeVisible();
+  await expect(fps).toBeVisible();
+  await openParents();
+  await expect(page.getByTestId('fps-toggle')).toHaveText('On');
+  await page.getByTestId('fps-toggle').click();
+  await page.getByTestId('resume-button').click();
+  await expect(fps).toBeHidden();
+});
