@@ -33,3 +33,26 @@ describe('farmstead clearance', () => {
     expect(sky.children).toHaveLength(2);
   });
 });
+
+describe('High autumn tree', () => {
+  it('uses one baked mesh with a detailed coloured crown and bounded footprint', () => {
+    const low=buildPropModel('autumnTree');
+    const high=buildPropModel('autumnTree',true);
+    const p=high.body.getAttribute('position'), c=high.body.getAttribute('color'), n=high.body.getAttribute('normal');
+    expect(high.parts).toBeUndefined();
+    expect(p.count).toBeGreaterThan(low.body.getAttribute('position').count);
+    expect(p.count/3).toBeLessThan(4000);
+    expect(c.count).toBe(p.count);
+    expect(n.count).toBe(p.count);
+    expect(Array.from(n.array).every(Number.isFinite)).toBe(true);
+    expect(new Set(Array.from(c.array)).size).toBeGreaterThan(100);
+    high.body.computeBoundingBox();
+    const b=high.body.boundingBox!;
+    expect(b.min.y).toBeGreaterThan(-0.15);
+    expect(b.max.y).toBeLessThan(7.5);
+    expect(b.max.x-b.min.x).toBeLessThan(6);
+    expect(high.tints!.length).toBeGreaterThan(1);
+    low.body.dispose();
+    high.body.dispose();
+  });
+});
