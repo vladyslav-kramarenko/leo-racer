@@ -23,6 +23,8 @@ import { chalet, fox, hare, iceRink, skiSlope, sledHill, snowbank, snowFort, sno
 export type PartAnim =
   /** Fixed geometry, for luminous windows and lamps. */
   | { type: 'steady' }
+  /** Leg stride is driven by the individual animal's movement, not global time. */
+  | { type: 'wildlifeStride'; phase: number }
   /** Continuous rotation (rad/s). */
   | { type: 'spin'; axis: 'x' | 'y' | 'z'; speed: number }
   /** angle = bias + amplitude·sin(speed·t). */
