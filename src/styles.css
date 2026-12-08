@@ -887,12 +887,16 @@ body {
   white-space: nowrap;
 }
 .gear-indicator-number {
-  font-size: clamp(35px, 11vw, 54px);
-  font-weight: 900;
-  line-height: 1;
-  color: #fff;
-  -webkit-text-stroke: 1.8px #302d28;
-  text-shadow: 1px 2px 0 #302d28;
+  display: block;
+  width: auto;
+  height: clamp(35px, 11vw, 54px);
+  aspect-ratio: 50 / 65;
+  flex: none;
+}
+.gear-indicator-number svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 @keyframes gear-pop {
   0% { opacity: 0; transform: translate(-50%, -9px) scale(0.75); }
@@ -902,7 +906,7 @@ body {
 }
 @media (orientation: landscape) and (max-height: 420px) {
   .gear-indicator { width: clamp(80px, 28vh, 110px); top: calc(6px + env(safe-area-inset-top, 0px)); }
-  .gear-indicator-number { font-size: clamp(29px, 10vh, 40px); }
+  .gear-indicator-number { height: clamp(29px, 10vh, 40px); }
 }
 @media (max-width: 360px) and (orientation: portrait) {
   .gear-indicator { top: calc(54px + env(safe-area-inset-top, 0px)); }
