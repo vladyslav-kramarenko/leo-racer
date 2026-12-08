@@ -5,6 +5,8 @@ import { effectiveCanMove } from './drawings/DrawingStorage';
 import { Game } from './game/Game';
 import { TiltInput } from './input/TiltInput';
 import { loadSettings, saveSettings } from './storage/settings';
+import type { SessionState } from './session/SessionState';
+import { ChildWorldMenu } from './ui/ChildWorldMenu';
 import { DiagnosticsOverlay } from './ui/DiagnosticsOverlay';
 import { createAddDrawingScreen, createManageDrawingsScreen } from './ui/DrawingDialog';
 import { downloadJson } from './ui/dom';
@@ -31,10 +33,14 @@ async function main(): Promise<void> {
   const params = new URLSearchParams(location.search);
   let settings = loadSettings();
   const preset = getPreset(settings.worldId);
-  let resumeWorld = false;
+  let resumedSession: SessionState | undefined;
   try {
-    resumeWorld = sessionStorage.getItem(WORLD_RESUME_KEY) === preset.id;
+    const stored = sessionStorage.getItem(WORLD_RESUME_KEY);
     sessionStorage.removeItem(WORLD_RESUME_KEY);
+    if (stored) {
+      const resume = JSON.parse(stored) as { worldId: string; session: SessionState };
+      if (resume.worldId === preset.id) resumedSession = resume.session;
+    }
   } catch { /* Storage may be unavailable. */ }
   const audio = new AudioManager();
   audio.setEnabled(settings.soundOn);
@@ -81,6 +87,7 @@ async function main(): Promise<void> {
   const endScreen = new EndScreen();
   endScreen.mount(root);
   game.onSessionPhase((phase) => {
+    childWorldMenu.setAvailable(phase === 'running');
     if (phase !== 'running') gearIndicator.hide();
     if (phase === 'finished') endScreen.show();
     else if (phase === 'running') endScreen.hide();
@@ -118,29 +125,57 @@ async function main(): Promise<void> {
 
   const selectWorld = (id: string, resume = false) => {
     if (id === preset.id) return;
-    settings = saveSettings({ worldId: id });
     if (resume) {
-      try { sessionStorage.setItem(WORLD_RESUME_KEY, id); } catch { /* Keep world selection available. */ }
+      // Never reload a running game if the session cannot be preserved.
+      try {
+        sessionStorage.setItem(WORLD_RESUME_KEY, JSON.stringify({ worldId: id, session: game.session.snapshot() }));
+      } catch { return; }
+    }
+    settings = saveSettings({ worldId: id });
+    if (loadSettings().worldId !== id) {
+      if (resume) { try { sessionStorage.removeItem(WORLD_RESUME_KEY); } catch { /* Storage unavailable. */ } }
+      return;
     }
     // Reload to rebuild the world with the selected preset.
     location.reload();
   };
 
+  // The native Android build also pauses gameplay and mutes sound in the
+  // background. Keep the parent-menu pause independent from app visibility.
+  const isAndroidApp = navigator.userAgent.includes('LeoRacerAndroid');
+  let parentMenuPaused = false;
+  let worldMenuPaused = false;
+  let appHidden = isAndroidApp && document.hidden;
+  const syncPause = () => {
+    const paused = parentMenuPaused || worldMenuPaused || appHidden;
+    if (paused) gearIndicator.hide();
+    game.setPaused(paused);
+    audio.setDucked(parentMenuPaused || worldMenuPaused);
+    audio.setEnabled(settings.soundOn && !appHidden);
+  };
+  if (isAndroidApp) {
+    document.addEventListener('visibilitychange', () => {
+      appHidden = document.hidden;
+      syncPause();
+    });
+    syncPause();
+  }
+
   const menu = new ParentMenu(
     {
       pause: () => {
-        gearIndicator.hide();
-        game.setPaused(true);
-        audio.setDucked(true);
+        parentMenuPaused = true;
+        childWorldMenu.close();
+        syncPause();
       },
       resume: () => {
-        game.setPaused(false);
-        audio.setDucked(false);
+        parentMenuPaused = false;
+        syncPause();
       },
       isSoundOn: () => settings.soundOn,
       setSound: (on) => {
         settings = saveSettings({ soundOn: on });
-        audio.setEnabled(on);
+        audio.setEnabled(on && !appHidden);
       },
       defaultHorn: () => settings.defaultHorn,
       setDefaultHorn: (variant) => {
@@ -208,17 +243,26 @@ async function main(): Promise<void> {
     },
   );
   menu.mount(root);
+  const childWorldMenu = new ChildWorldMenu(
+    listPresets(), preset.id,
+    () => game.session.phase === 'running' && !menu.isOpen() && !appHidden,
+    (paused) => { worldMenuPaused = paused; syncPause(); },
+    (id) => selectWorld(id, true),
+  );
+  childWorldMenu.mount(root);
 
   const startDriving = (fullscreen: boolean) => {
     // Request sensor access before fullscreen can consume the user activation.
     if (wantsTilt()) void enableTilt();
     audio.start(preset.audio, Boolean(preset.santaSleigh));
     if (fullscreen) void toggleFullscreen();
+    if (resumedSession) game.session.restoreAfterWorldChange(resumedSession);
     game.startDriving();
+    childWorldMenu.setAvailable(game.session.phase === 'running');
     // Parent gestures only once driving started, so the start screen stays simple.
     new ParentGesture(menu).attach(root);
   };
-  if (resumeWorld) {
+  if (resumedSession) {
     startDriving(false);
     // Reload can suspend Web Audio; the next normal input unlocks it without a menu.
     const unlockAudio = () => {
@@ -243,8 +287,8 @@ async function main(): Promise<void> {
       live: () => game.getLive(),
       endSession: () => game.beginEndingSequence(),
     };
-    if (params.has('debug')) diagnostics.setVisible(true);
   }
+  if (params.has('debug') && (import.meta.env.DEV || (typeof __LEO_BUILD__ !== 'undefined' && __LEO_BUILD__.branch !== 'main'))) diagnostics.setVisible(true);
 }
 
 async function toggleFullscreen(): Promise<void> {
