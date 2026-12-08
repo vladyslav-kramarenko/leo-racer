@@ -36,6 +36,8 @@ export const construction: WorldPreset = {
   props: {
     perChunk: [3, 6],
     shoulderCones: 4,
+    // At the painted edge, reachable by the bus without widening the safe corridor.
+    shoulderDistance: -2.5,
     items: [
       { kind: 'pipeTrench', weight: 1, minDistance: 7, maxDistance: 7, scale: [1, 1], maxPerChunk: 1,
         facing: 'traffic', side: 'left', every: { chunks: 8, offset: 3 } },
