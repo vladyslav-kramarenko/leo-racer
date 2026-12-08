@@ -77,7 +77,7 @@ describe('built-in traffic', () => {
   const preset = getPreset('construction');
   const road = new RoadGenerator(preset.road.curve);
 
-  it('reports a real overlap once before recycling the vehicle', () => {
+  it('reports a real overlap once while keeping the vehicle visible', () => {
     const traffic = new TrafficManager(road, preset.traffic, 'low', () => 0.3);
     const contact = vi.fn();
     traffic.onContact(contact);
@@ -87,9 +87,10 @@ describe('built-in traffic', () => {
     expect(vehicle).toBeDefined();
     traffic.update(0, 2, { s: vehicle.s, d: vehicle.d });
     expect(contact).toHaveBeenCalledTimes(1);
-    expect(vehicle.active).toBe(false);
+    expect(vehicle.active).toBe(true);
     traffic.update(0, 2, { s: vehicle.s, d: vehicle.d });
     expect(contact).toHaveBeenCalledTimes(1);
+    expect(vehicle.active).toBe(true);
   });
 
   it('spawns up to the density cap and never more', () => {
