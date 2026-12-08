@@ -51,7 +51,7 @@ describe('Nature v2', () => {
 
   it('builds finite, nonempty geometry for each wildlife model and the spruce', () => {
     const kinds: WildlifeKind[] = ['elk', 'moose', 'bear', 'bighorn', 'wolf'];
-    for (const model of [...kinds.map(wildlife), buildPropModel('alpinePine')]) {
+    for (const model of [...kinds.map(kind => wildlife(kind)), buildPropModel('alpinePine')]) {
       for (const g of [model.body, ...(model.parts ?? []).map(p => p.geometry)]) {
         g.computeBoundingBox();
         expect(g.getAttribute('position').count).toBeGreaterThan(0);
