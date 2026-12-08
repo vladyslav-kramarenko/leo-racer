@@ -2,6 +2,7 @@ import type * as THREE from 'three';
 import { buildColoredGeometry } from '../world/geometry';
 import type { TrafficKind } from '../world/presets/types';
 import { skiPickupParts, snowplowParts } from '../world/winterVehicles';
+import { alpineSuvParts, canoeVanParts, parkShuttleParts } from '../world/alpineVehicles';
 import {
   camperParts,
   carParts,
@@ -74,6 +75,15 @@ export function buildTrafficGeometries(kinds: readonly TrafficKind[]): Map<Traff
       case 'camper':
         out.set(kind, [buildColoredGeometry(camperParts())]);
         break;
+      case 'alpineSuv':
+        out.set(kind, ['#a64637', '#286b83', '#e4e2d8', '#48684e'].map(c => buildColoredGeometry(alpineSuvParts(c))));
+        break;
+      case 'canoeVan':
+        out.set(kind, ['#469d9b', '#d4d5c4'].map(c => buildColoredGeometry(canoeVanParts(c))));
+        break;
+      case 'parkShuttle':
+        out.set(kind, [buildColoredGeometry(parkShuttleParts())]);
+        break;
       case 'sportsCar':
         // Classic 80s supercar colours.
         out.set(kind, ['#e8302a', '#f2f2f2', '#ffc21a'].map((c) => buildColoredGeometry(sportsCarParts(c))));
@@ -98,6 +108,9 @@ export const HALF_WIDTH: Record<TrafficKind, number> = {
   tractor: 1.25,
   cityBus: 1.3,
   camper: 1.05,
+  alpineSuv: 1.1,
+  canoeVan: 1.05,
+  parkShuttle: 1.06,
   sportsCar: 1.0,
   police: 1.05,
 };
