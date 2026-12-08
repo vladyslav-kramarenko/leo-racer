@@ -22,6 +22,8 @@ export interface ContactBus {
   previousD?: number;
   yaw?: number;
   previousYaw?: number;
+  /** Optional longitudinal stop line for this traffic vehicle. */
+  stopAt?: number;
 }
 export interface TrafficStep {
   lateralSpeed: number;
@@ -76,14 +78,27 @@ export function stepTraffic(v: TrafficContactState, bus: ContactBus, seconds: nu
   }
   const side = v.contactSide || Math.sign(v.d - bus.d) || Math.sign(v.laneD) || 1;
   const escape = side * Math.max(lanes.shoulderOffset, side * bus.d + clearance + 0.12);
-  const target = v.contactActive ? escape : avoidanceTarget(
+  const target = bus.stopAt !== undefined ? v.d : v.contactActive ? escape : avoidanceTarget(
     { s: v.s, laneD: v.laneD, d: v.d, busS: bus.s, busD: bus.d, clearance },
     { ...lanes, lookAhead: ahead, lookBehind: behind },
   );
   const threatened = near && Math.abs(v.d - bus.d) < clearance + 0.65 &&
     (relativeClosing > 0 || v.contactActive);
   const desiredScale = v.contactActive ? 0.35 : threatened ? 0.62 : 1;
-  v.speedScale += (desiredScale - v.speedScale) * (1 - Math.exp(-4 * dt));
+  if (bus.stopAt === undefined) {
+    v.speedScale += (desiredScale - v.speedScale) * (1 - Math.exp(-4 * dt));
+  } else {
+    // Brake toward the stop line, regardless of lateral clearance: neither lane may pass.
+    const direction = Math.sign(v.speed) || 1;
+    const remaining = Math.max(0, (bus.stopAt - v.s) * direction);
+    const cap = Math.sqrt(2 * CONFIG.traffic.stopArm.deceleration * remaining);
+    const cruise = Math.abs(v.speed);
+    const current = cruise * v.speedScale;
+    const targetSpeed = Math.min(cruise, cap);
+    const next = Math.max(0, current + Math.max(-CONFIG.traffic.stopArm.deceleration * dt,
+      Math.min(CONFIG.traffic.stopArm.deceleration * dt, targetSpeed - current)));
+    v.speedScale = cruise > 0 ? Math.min(next, remaining / Math.max(dt, 1e-6)) / cruise : 0;
+  }
   const oldD = v.d;
   const maxStep = (v.contactActive ? 5.2 : lanes.dodgeSpeed) * dt;
   v.d += Math.max(-maxStep, Math.min(maxStep, target - v.d));
