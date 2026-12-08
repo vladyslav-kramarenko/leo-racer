@@ -806,20 +806,25 @@ body {
 .gear-indicator {
   position: absolute;
   z-index: 2;
-  top: calc(8px + env(safe-area-inset-top, 0px));
+  top: calc(12px + env(safe-area-inset-top, 0px));
   left: 50%;
+  width: clamp(92px, 32vw, 142px);
+  max-width: calc(100% - 16px);
   display: flex;
   flex-direction: column;
   align-items: center;
-  width: clamp(88px, 25vw, 150px);
-  max-width: calc(100% - 16px);
   pointer-events: none;
+  transform: translateX(-50%);
   animation: gear-pop 1.5s ease-out both;
 }
+.gear-indicator.hidden, .gear-indicator .hidden { display: none !important; }
 .gear-indicator-leo {
   display: block;
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   height: auto;
+  flex: none;
   user-select: none;
 }
 .gear-indicator-board {
@@ -829,50 +834,82 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  width: 66%;
-  margin-top: -20%;
-  padding: 4px 3px 5px;
-  background: #ffc21a;
-  border: 2.5px solid #473420;
-  border-radius: 12px;
-  box-shadow: 0 3px 0 #473420, inset 0 1px 0 #ffe99a;
+  width: 76%;
+  margin-top: -3%;
+  padding: 12px 5px 6px;
+  background: linear-gradient(#ffd746, #ffbd13);
+  border: 3px solid #302d28;
+  border-radius: 17px 17px 24px 24px;
+  box-shadow: inset 0 0 0 2px #fff4bb, 0 3px 0 #302d28;
   color: #26282c;
 }
-.gear-indicator-leo.hidden + .gear-indicator-board { margin-top: 0; }
+.gear-indicator-leo.hidden + .gear-indicator-board { margin-top: 12px; }
+.gear-indicator-direction {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 44%;
+  height: 23px;
+  border-radius: 9px;
+  border: 1px solid rgba(0,0,0,.15);
+  background: linear-gradient(#79c83a, #3a9424);
+  box-shadow: inset 0 1px 1px rgba(255,255,255,.6), 0 2px 2px rgba(0,0,0,.20);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.gear-chevron {
+  width: 10px;
+  height: 10px;
+  border-left: 3px solid #fff;
+  border-top: 3px solid #fff;
+  border-radius: 1px;
+  transform: rotate(45deg);
+  margin-bottom: -3px;
+}
+.gear-indicator[data-direction="down"] .gear-indicator-direction {
+  background: linear-gradient(#ef6460, #c52d32);
+}
+.gear-indicator[data-direction="down"] .gear-chevron {
+  transform: rotate(225deg);
+  margin-top: -3px;
+  margin-bottom: 0;
+}
+.gear-indicator[data-direction="none"] .gear-indicator-direction { display: none; }
+.gear-indicator[data-direction="none"] .gear-indicator-board { padding-top: 6px; }
 .gear-indicator-label {
-  font-size: clamp(9px, 2.8vw, 13px);
+  font-size: clamp(11px, 3vw, 14px);
   font-weight: 900;
-  line-height: 1.1;
-  letter-spacing: .4px;
+  line-height: 1.15;
+  letter-spacing: .8px;
   white-space: nowrap;
 }
 .gear-indicator-number {
-  font-size: clamp(32px, 9vw, 52px);
+  font-size: clamp(35px, 11vw, 54px);
   font-weight: 900;
   line-height: 1;
   color: #fff;
-  -webkit-text-stroke: 1.7px #382c20;
-  text-shadow: 1px 2px 0 #382c20;
+  -webkit-text-stroke: 1.8px #302d28;
+  text-shadow: 1px 2px 0 #302d28;
 }
 @keyframes gear-pop {
-  0% { opacity: 0; transform: translate(-50%, -9px) scale(0.7); }
-  12% { opacity: 1; transform: translate(-50%, 0) scale(1.06); }
+  0% { opacity: 0; transform: translate(-50%, -9px) scale(0.75); }
+  12% { opacity: 1; transform: translate(-50%, 0) scale(1.04); }
   24%, 77% { opacity: 1; transform: translate(-50%, 0) scale(1); }
   100% { opacity: 0; transform: translate(-50%, -8px) scale(0.95); }
 }
-
 @media (orientation: landscape) and (max-height: 420px) {
-  .gear-indicator { width: clamp(82px, 25vh, 115px); top: calc(5px + env(safe-area-inset-top, 0px)); }
-  .gear-indicator-number { font-size: clamp(30px, 10vh, 40px); }
+  .gear-indicator { width: clamp(80px, 28vh, 110px); top: calc(6px + env(safe-area-inset-top, 0px)); }
+  .gear-indicator-number { font-size: clamp(29px, 10vh, 40px); }
 }
 @media (max-width: 360px) and (orientation: portrait) {
   .gear-indicator { top: calc(54px + env(safe-area-inset-top, 0px)); }
 }
-
 @media (prefers-reduced-motion: reduce) {
   .gear-indicator { animation: none; transform: translateX(-50%); }
 }
-
 
 /* Child-facing world choice: large, visual, accessible without a long press. */
 .child-world-trigger {
