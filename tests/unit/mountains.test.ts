@@ -3,8 +3,8 @@ import { createMountainRange } from '../../src/world/mountains';
 import { getPreset } from '../../src/world/presets';
 
 describe('faceted alpine horizon', () => {
-  it('adds bounded deterministic relief in High only', () => {
-    const hills = getPreset('nature').sky.hills;
+  it.each(['nature', 'sea-to-sky', 'winter', 'city', 'farm', 'construction'])('adds bounded deterministic relief in High for %s', (id) => {
+    const hills = getPreset(id).sky.hills;
     const low = createMountainRange(hills, 195, 25);
     const high = createMountainRange(hills, 195, 25, true);
     const repeat = createMountainRange(hills, 195, 25, true);
@@ -15,6 +15,9 @@ describe('faceted alpine horizon', () => {
       expect(high.getAttribute('color').count).toBe(p.count);
       expect(Array.from(p.array).every(Number.isFinite)).toBe(true);
       expect(Array.from(p.array)).toEqual(Array.from(repeat.getAttribute('position').array));
+      high.computeBoundingBox();
+      expect(high.boundingBox!.min.y).toBe(-1);
+      expect(high.boundingBox!.max.y).toBeLessThanOrEqual(hills.height[1]);
     } finally {
       low.dispose(); high.dispose(); repeat.dispose();
     }
