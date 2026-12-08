@@ -166,6 +166,7 @@ export class Bus implements VehicleModel {
   private readonly wheels: THREE.Mesh[] = [];
   private readonly lights: BrakeLight[] = [];
   private readonly amberLights: THREE.MeshBasicMaterial[] = [];
+  private bumpRoll = 0;
   private hornStart = -Infinity;
   private hornEnd = -Infinity;
   /** Stop-sign arm on the driver's side; swings out when the bus stands still. */
@@ -239,6 +240,10 @@ export class Bus implements VehicleModel {
     this.object.add(this.body, createBlobShadow());
   }
 
+  softBump(side: number): void {
+    this.bumpRoll = -Math.sign(side) * 0.045;
+  }
+
   flashHorn(timeSec: number): void {
     if (timeSec >= this.hornEnd) this.hornStart = timeSec;
     this.hornEnd = timeSec + 0.9;
@@ -249,7 +254,8 @@ export class Bus implements VehicleModel {
     for (const wheel of this.wheels) wheel.rotation.x -= spin;
     const moving = state.speed / CONFIG.driving.speed;
     // Gentle lean away from the turn and a soft bounce while moving — comfortable, never jerky.
-    this.body.rotation.z = THREE.MathUtils.clamp(state.lateralVelocity * 0.025, -0.08, 0.08);
+    this.body.rotation.z = THREE.MathUtils.clamp(state.lateralVelocity * 0.025 + this.bumpRoll, -0.09, 0.09);
+    this.bumpRoll *= Math.exp(-5.5 * dtSec);
     this.body.position.y = Math.sin(timeSec * 9) * 0.015 * moving;
 
     // Nose dips a little while braking.
