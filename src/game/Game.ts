@@ -311,6 +311,10 @@ export class Game {
     this.bus.animate(dt, state, this.timeSec);
 
     this.world.update(state.progress, this.busPosition, this.timeSec, dt, this.driving && phase === 'running', state.lateralOffset);
+    const coneHits = this.world.props.updateCones(dt, this.driving && !ending ? {
+      s: state.progress, d: state.lateralOffset, yaw: state.yaw, previousS, previousD, previousYaw, speed: state.speed,
+    } : undefined);
+    if (coneHits > 0) this.audio.softBump(0.45);
     if (this.world.weather) this.audio.setRainLevel(this.world.weather.rainAmount);
     const soundActive = this.driving && phase === 'running';
     if (this.world.freightRailway) this.audio.setTrainSound(this.world.freightRailway.soundDistance(this.busPosition), soundActive);
