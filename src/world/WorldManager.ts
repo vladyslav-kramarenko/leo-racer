@@ -49,6 +49,7 @@ export class WorldManager {
     readonly preset: WorldPreset,
     scene: THREE.Scene,
     dynamicShadows = preset.alpineScenery === true,
+    highRenderer?: THREE.WebGLRenderer,
   ) {
     this.road = new RoadGenerator(preset.road.curve);
 
@@ -90,12 +91,15 @@ export class WorldManager {
     this.terrain.receiveShadow = preset.alpineScenery === true;
     this.group.add(this.sky, this.hills, this.terrain);
 
-    this.chunks = new ChunkManager(this.road, preset.road, preset.terrain.bands);
+    this.chunks = new ChunkManager(this.road, preset.road, preset.terrain.bands, !!highRenderer && !!preset.alpineScenery);
     if (preset.alpineScenery) this.chunks.group.traverse(object => {
       if (object instanceof THREE.Mesh) object.receiveShadow = true;
     });
     this.alpine = preset.alpineScenery ? new AlpineScenery(this.road, this.chunks) : null;
-    if (this.alpine) this.group.add(this.alpine.group);
+    if (this.alpine) {
+      this.group.add(this.alpine.group);
+      if (highRenderer) this.alpine.enableReflections(highRenderer, this.sky, this.hills);
+    }
     this.props = new ObjectSpawner(this.road, preset.props, this.chunks.poolSize, preset.sky.night,
       this.alpine ? alpinePropClear : undefined, this.alpine ? alpineGroundHeight : undefined);
     applyGroundCutouts(this.terrain.material as THREE.MeshLambertMaterial, this.props.groundCutouts, this.props.groundCutoutRotations);
@@ -141,6 +145,8 @@ export class WorldManager {
     this.snowfall?.update(dt, focus);
     if (this.weather) {
       const { rain } = this.weather.update(dt, focus, Math.atan(this.road.slope(progress)), weatherActive);
+      this.chunks.updateWetness(rain, dt);
+      this.alpine?.setRain(rain);
       this.sun.intensity = this.preset.sky.sunIntensity * (1 - 0.42 * rain);
       this.hemi.intensity = this.preset.sky.hemiIntensity * (1 - 0.12 * rain);
       (this.sky.material as THREE.MeshBasicMaterial).color.copy(this.clearTint).lerp(this.rainTint, rain * 0.65);
