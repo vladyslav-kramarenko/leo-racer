@@ -5,7 +5,7 @@ import { getPreset, listPresets } from '../../src/world/presets';
 import { buildColoredGeometry, ico } from '../../src/world/geometry';
 import { buildPropModel } from '../../src/world/props';
 import { buildTrafficGeometries, HALF_WIDTH } from '../../src/traffic/TrafficVehicle';
-import { wildlife, type WildlifeKind } from '../../src/world/wildlife';
+import { wildlife, wildlifeBridge, type WildlifeKind } from '../../src/world/wildlife';
 
 describe('Nature v2', () => {
   it('opts only Nature into the alpine rendering experiment', () => {
@@ -59,6 +59,46 @@ describe('Nature v2', () => {
         expect(g.boundingBox?.isEmpty()).toBe(false);
         g.dispose();
       }
+    }
+  });
+
+  it('uses four articulated legs and one body with a shared crossing path', () => {
+    const bridge = wildlifeBridge();
+    try {
+      const crossing = bridge.parts ?? [];
+      expect(crossing).toHaveLength(5);
+      const animations = crossing.map(p => p.anim);
+      expect(animations.every(a => a.type === 'crossing' && a.period === 36 && a.span === 16)).toBe(true);
+      const legs = animations.flatMap(a => a.type === 'crossing' && a.legPivot ? [a] : []);
+      expect(legs).toHaveLength(4);
+      expect(new Set(legs.map(a => a.legPivot!.join(','))).size).toBe(4);
+      expect(legs.filter(a => a.stridePhase === 0)).toHaveLength(2);
+      expect(legs.filter(a => a.stridePhase === Math.PI)).toHaveLength(2);
+      expect(crossing.every(p => p.pivot.join(',') === '-8,8.5,0')).toBe(true);
+    } finally {
+      bridge.body.dispose();
+      bridge.parts?.forEach(p => p.geometry.dispose());
+    }
+  });
+
+  it('keeps the waterfall a bounded Nature landmark with one flowing animation', () => {
+    const spec = nature.props.items.find(i => i.kind === 'alpineWaterfall')!;
+    expect(spec.side).toBe('right');
+    expect(spec.minDistance).toBeGreaterThan(10);
+    expect(spec.every?.chunks).toBeGreaterThan(8);
+    const model = buildPropModel('alpineWaterfall');
+    try {
+      expect(model.parts).toHaveLength(1);
+      expect(model.parts?.[0].anim.type).toBe('slide');
+      expect(model.placementExclusion).toEqual([12, 13]);
+      model.body.computeBoundingBox();
+      expect(model.body.boundingBox!.max.y).toBeLessThan(7);
+      for (const g of [model.body, ...model.parts!.map(p => p.geometry)]) {
+        expect(Array.from(g.getAttribute('position').array).every(Number.isFinite)).toBe(true);
+      }
+    } finally {
+      model.body.dispose();
+      model.parts?.forEach(p => p.geometry.dispose());
     }
   });
 
