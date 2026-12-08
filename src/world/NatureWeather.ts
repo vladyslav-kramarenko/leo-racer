@@ -105,10 +105,10 @@ export class NatureWeather {
       this.rain.position.set(focus.x, 0, focus.z);
     }
     this.rainbow.visible = rainbow > 0.001;
-    this.rainbow.material.opacity = rainbow * 0.78;
+    this.rainbow.material.opacity = rainbow * 0.93;
     // Offset into the right-hand sky, ahead of the distant mountains. Trees may occlude it.
     const sin = Math.sin(heading), cos = Math.cos(heading);
-    this.rainbow.position.set(focus.x + sin * 110 + cos * 17, -4, focus.z - cos * 110 + sin * 17);
+    this.rainbow.position.set(focus.x + sin * 110 + cos * 10, -3, focus.z - cos * 110 + sin * 10);
     this.rainbow.rotation.y = -heading;
     return this.state;
   }
