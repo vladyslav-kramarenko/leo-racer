@@ -36,18 +36,18 @@ export const construction: WorldPreset = {
   props: {
     perChunk: [3, 6],
     shoulderCones: 4,
-    // At the painted edge, reachable by the bus without widening the safe corridor.
-    shoulderDistance: -2.5,
+    // Cones on the drivable gravel shoulder.
+    shoulderDistance: -1.6,
     items: [
       { kind: 'pipeTrench', weight: 1, minDistance: 7, maxDistance: 7, scale: [1, 1], maxPerChunk: 1,
         facing: 'traffic', side: 'left', every: { chunks: 8, offset: 3 } },
       { kind: 'quarry', weight: 1, minDistance: 13, maxDistance: 13, scale: [1, 1], maxPerChunk: 1,
         facing: 'road', side: 'right', every: { chunks: 8, offset: 1 } },
-      { kind: 'barrier', weight: 3, minDistance: 1.2, maxDistance: 3, scale: [1, 1], maxPerChunk: 3, facing: 'road' },
-      { kind: 'concreteBlock', weight: 2, minDistance: 2, maxDistance: 10, scale: [0.9, 1.2], maxPerChunk: 3 },
-      { kind: 'pipes', weight: 0.8, minDistance: 4, maxDistance: 14, scale: [0.9, 1.2], maxPerChunk: 1 },
-      { kind: 'sign', weight: 2, minDistance: 1.3, maxDistance: 2.5, scale: [1, 1], maxPerChunk: 2, facing: 'traffic' },
-      { kind: 'gravel', weight: 2, minDistance: 5, maxDistance: 18, scale: [0.8, 1.6], maxPerChunk: 2 },
+      { kind: 'barrier', weight: 3, minDistance: 3.5, maxDistance: 5.5, scale: [1, 1], maxPerChunk: 3, facing: 'road' },
+      { kind: 'concreteBlock', weight: 2, minDistance: 5, maxDistance: 12, scale: [0.9, 1.2], maxPerChunk: 3 },
+      { kind: 'pipes', weight: 0.8, minDistance: 5.5, maxDistance: 14, scale: [0.9, 1.2], maxPerChunk: 1 },
+      { kind: 'sign', weight: 2, minDistance: 3.5, maxDistance: 5, scale: [1, 1], maxPerChunk: 2, facing: 'traffic' },
+      { kind: 'gravel', weight: 2, minDistance: 7, maxDistance: 18, scale: [0.8, 1.6], maxPerChunk: 2 },
       { kind: 'excavator', weight: 1.5, minDistance: 7, maxDistance: 18, scale: [1, 1.1], maxPerChunk: 1 },
       { kind: 'dumpTruck', weight: 1.5, minDistance: 7, maxDistance: 18, scale: [1, 1.1], maxPerChunk: 1 },
       { kind: 'crane', weight: 0.8, minDistance: 16, maxDistance: 30, scale: [1, 1.2], maxPerChunk: 1 },
