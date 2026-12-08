@@ -292,7 +292,7 @@ async function main(): Promise<void> {
       endSession: () => game.beginEndingSequence(),
     };
   }
-  if (params.has('debug') && (import.meta.env.DEV || (typeof __LEO_BUILD__ !== 'undefined' && __LEO_BUILD__.branch !== 'main'))) diagnostics.setVisible(true);
+  if (params.has('gpuDebug') || (params.has('debug') && (import.meta.env.DEV || (typeof __LEO_BUILD__ !== 'undefined' && __LEO_BUILD__.branch !== 'main')))) diagnostics.setVisible(true);
 }
 
 async function toggleFullscreen(): Promise<void> {
