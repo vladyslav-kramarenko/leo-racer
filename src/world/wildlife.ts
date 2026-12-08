@@ -77,13 +77,13 @@ export function animalParts(kind: WildlifeKind, articulate = false, plush = fals
     for (const p of head) p.geometry.dispose();
     head.length = 0;
     const soft = (color: string, position: V3, scale: V3, rotation?: V3): ColoredPart =>
-      ({ geometry: new THREE.SphereGeometry(1, 18, 12), color, position, scale, rotation });
+      ({ geometry: new THREE.SphereGeometry(1, 12, 8), color, position, scale, rotation });
     body.push(soft('#ba753c', [0, bodyY + 0.37, -0.64], [0.36, 0.73, 0.40], [-0.23, 0, 0]));
     body.push(soft('#f4d7a6', [0, bodyY + 0.35, -0.91], [0.29, 0.55, 0.19], [-0.24, 0, 0]));
     body.push(soft('#eac694', [0, bodyY - 0.27, 0.08], [0.38, 0.29, 0.78]));
     // Light decorative coat spots follow the torso rather than appearing as floating spheres.
     for (const side of [-1, 1]) for (const [z, y, x] of [[-0.30, 0.30, 0.45], [0.08, 0.40, 0.43], [0.43, 0.27, 0.43], [0.68, 0.06, 0.40]]) {
-      body.push(soft('#f9dfb1', [side * x, bodyY + y, z], [0.065, 0.082, 0.10], [0, side * 0.15, 0]));
+      body.push(soft('#f9dfb1', [side * x, bodyY + y, z], [0.085, 0.082, 0.10], [0, side * 0.15, 0]));
     }
     head.push(
       soft('#ce8846', [0, neckY, headZ], [0.45, 0.46, 0.47]),
