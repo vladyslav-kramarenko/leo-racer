@@ -52,6 +52,7 @@ export class ObjectSpawner {
   private readonly shoulderProp: PropKind;
   private readonly m = new THREE.Matrix4();
   private readonly m2 = new THREE.Matrix4();
+  private readonly m3 = new THREE.Matrix4();
   private readonly q = new THREE.Quaternion();
   private readonly v = new THREE.Vector3();
   private readonly sc = new THREE.Vector3();
@@ -301,7 +302,16 @@ export class ObjectSpawner {
         const k = 0.5 - 0.5 * Math.cos(cycle);
         // Turn gradually while slowing at the ends instead of flipping instantly.
         this.m2.makeRotationY(-Math.PI / 2 * Math.tanh(Math.sin(cycle) * 6));
-        this.m2.setPosition(part.pivot.x + a.span * k, part.pivot.y, part.pivot.z);
+        // All parts share the same path and heading. The legs swing in animal-local space.
+        const moving = Math.abs(Math.sin(cycle));
+        const stride = a.span * k / 0.65 * Math.PI * 2;
+        const bob = 0.025 * moving * (1 - Math.cos(stride * 2));
+        this.m2.setPosition(part.pivot.x + a.span * k, part.pivot.y + bob, part.pivot.z);
+        if (a.legPivot) {
+          this.m3.makeRotationX(0.29 * moving * Math.sin(stride + (a.stridePhase ?? 0)));
+          this.m3.setPosition(...a.legPivot);
+          this.m2.multiply(this.m3);
+        }
         this.m.multiplyMatrices(base, this.m2);
         return;
       }
