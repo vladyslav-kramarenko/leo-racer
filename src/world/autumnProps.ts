@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { box, buildColoredGeometry, cone, cyl, extrudeProfile, ico, rbox, type ColoredPart } from './geometry';
+import { box, buildColoredGeometry, cone, cyl, extrudeProfile, ico, mergeColored, rbox, type ColoredPart } from './geometry';
 import type { PropModel } from './props';
 
 const WOOD = '#98643e';
@@ -38,8 +38,104 @@ function fallenLeaves(x = 0, z = 0): ColoredPart[] {
   });
 }
 
+/** A continuous, irregular crown: broad leafy masses share a single surface,
+ * so they never read as separate balls or fruit attached to a pole. */
+function autumnCrown(): THREE.BufferGeometry {
+  const g = new THREE.SphereGeometry(1, 40, 28);
+  const p = g.getAttribute('position');
+  const normals = g.getAttribute('normal');
+  const lobes = Array.from({length: 15}, (_, i) => {
+    const y = -0.80 + 1.70 * (i + 0.5) / 15;
+    const a = i * 2.399963;
+    const h = Math.sqrt(1 - y*y);
+    return new THREE.Vector3(Math.cos(a)*h, y, Math.sin(a)*h);
+  });
+  const radial = (v: THREE.Vector3): number => {
+    let bump = 0;
+    for (let j=0;j<lobes.length;j++) {
+      const t = Math.max(0, (v.dot(lobes[j])-0.70)/0.30);
+      bump = Math.max(bump, (0.11+0.035*(j%3))*t*t*(3-2*t));
+    }
+    return 0.94+bump + 0.05*Math.sin(4*v.x+2*v.y)*Math.cos(4*v.z-v.y)
+      + 0.022*Math.sin(12*v.x+3*v.z)*Math.sin(11*v.y-4*v.z)
+      + 0.013*Math.sin(23*v.z+9*v.y)*Math.cos(19*v.x);
+  };
+  const u=new THREE.Vector3(), tangent=new THREE.Vector3(), bitangent=new THREE.Vector3();
+  const sample=new THREE.Vector3(), n=new THREE.Vector3();
+  const axes=new THREE.Vector3(2.28,2.02,1.94);
+  const top=new THREE.Color('#f6bf43'), gold=new THREE.Color('#e8a335');
+  const orange=new THREE.Color('#d98529'), rust=new THREE.Color('#bd6429');
+  const color=new THREE.Color(), colors=new Float32Array(p.count*3);
+  for(let i=0;i<p.count;i++){
+    u.set(p.getX(i),p.getY(i),p.getZ(i)).normalize();
+    const radius=radial(u);
+    p.setXYZ(i,u.x*radius*axes.x+0.15,u.y*radius*axes.y+4.65,u.z*radius*axes.z);
+    tangent.crossVectors(Math.abs(u.y)>0.9 ? new THREE.Vector3(1,0,0) : new THREE.Vector3(0,1,0),u).normalize();
+    bitangent.crossVectors(u,tangent);
+    const derivative=(dir:THREE.Vector3)=>{
+      const plus=radial(sample.copy(u).addScaledVector(dir,0.003).normalize());
+      const minus=radial(sample.copy(u).addScaledVector(dir,-0.003).normalize());
+      return (plus-minus)/0.006;
+    };
+    n.copy(u).multiplyScalar(radius).addScaledVector(tangent,-derivative(tangent))
+      .addScaledVector(bitangent,-derivative(bitangent)).divide(axes).normalize();
+    normals.setXYZ(i,n.x,n.y,n.z);
+    // Broad autumn colour transitions, subtle clusters and leaf-sized variation.
+    const height=(u.y+1)*0.5;
+    const patch=0.5+0.5*Math.sin(4.3*u.x+1.6*u.y)*Math.cos(4.7*u.z-1.2*u.y);
+    const flecks=0.5+0.5*Math.sin(21*u.x+12*u.y)*Math.cos(19*u.z-13*u.y);
+    color.copy(orange).lerp(gold,THREE.MathUtils.smoothstep(height,0.12,0.85))
+      .lerp(rust,patch*0.38*(1-height*0.55)).lerp(top, height*0.23+flecks*0.13);
+    color.multiplyScalar(0.94+0.10*flecks);
+    colors.set([color.r,color.g,color.b],i*3);
+  }
+  p.needsUpdate=true;
+  normals.needsUpdate=true;
+  g.deleteAttribute('uv');
+  g.setAttribute('color',new THREE.BufferAttribute(colors,3));
+  const result=g.toNonIndexed();
+  g.dispose();
+  return result;
+}
+
+function treeBranch(a: [number,number,number], b: [number,number,number], bottom:number, top:number, color:string): ColoredPart {
+  const av=new THREE.Vector3(...a), bv=new THREE.Vector3(...b), delta=bv.clone().sub(av);
+  const e=new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),delta.clone().normalize()));
+  return {geometry:cyl(top,bottom,delta.length()+0.07,9),color,
+    position:[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2],rotation:[e.x,e.y,e.z]};
+}
+
 export function autumnTree(detailed = false): PropModel {
-  const parts: ColoredPart[] = [
+  if (detailed) {
+    const bark='#895631', lightBark='#a16c3d';
+    const parts: ColoredPart[] = [
+      treeBranch([0,0,0],[-0.12,1.5,0.08],0.43,0.32,bark),
+      treeBranch([-0.12,1.5,0.08],[0.10,3.12,-0.03],0.33,0.24,bark),
+      treeBranch([0.10,3.12,-0.03],[0.29,4.7,0.12],0.24,0.12,lightBark),
+      treeBranch([-0.04,2.15,0.03],[-0.95,3.55,0.18],0.22,0.12,bark),
+      treeBranch([-0.95,3.55,0.18],[-1.40,4.46,0.30],0.12,0.055,lightBark),
+      treeBranch([0.04,2.65,-0.02],[1.0,3.65,-0.18],0.18,0.095,bark),
+      treeBranch([1.0,3.65,-0.18],[1.42,4.52,-0.34],0.10,0.045,lightBark),
+      treeBranch([0.05,2.60,0.0],[0.32,3.92,1.04],0.15,0.065,bark),
+      treeBranch([0.10,3.05,-0.03],[-0.10,4.16,-1.10],0.14,0.06,bark),
+    ];
+    for(let i=0;i<5;i++){
+      const a=i*2*Math.PI/5+0.3;
+      parts.push(treeBranch([0,0.38,0],[Math.cos(a)*0.64,0.045,Math.sin(a)*0.64],0.20,0.045,bark));
+    }
+    // Small fallen leaf clusters stay grounded and do not resemble floating fruit.
+    for(let i=0;i<24;i++){
+      const a=i*2.399963,r=0.55+(i%8)*0.20;
+      parts.push({geometry:ico(0.12+(i%3)*0.025),color:LEAVES[i%LEAVES.length],
+        position:[Math.cos(a)*r,0.035,Math.sin(a)*r],scale:[1.5,0.16,0.8],rotation:[0,a,0]});
+    }
+    const branches=buildColoredGeometry(parts,true);
+    const crown=autumnCrown();
+    const body=mergeColored([branches,crown]);
+    branches.dispose(); crown.dispose();
+    return {body,tints:['#ffffff','#ffe8bb','#ffdeb5','#f5e5d0']};
+  }
+  return model([
     { geometry: cyl(0.24, 0.4, 3.8, 8), color: WOOD, position: [0, 1.9, 0] },
     { geometry: cyl(0.12, 0.2, 1.8, 6), color: WOOD, position: [-0.5, 3, 0], rotation: [0, 0, 0.7] },
     { geometry: cyl(0.12, 0.2, 1.8, 6), color: WOOD, position: [0.5, 3.2, 0.1], rotation: [0, 0, -0.6] },
@@ -48,18 +144,7 @@ export function autumnTree(detailed = false): PropModel {
     { geometry: ico(1.25, 1), color: LEAVES[2], position: [1.1, 4.4, -0.3] },
     { geometry: ico(1.15, 1), color: LEAVES[3], position: [0.25, 5.55, 0.1] },
     ...fallenLeaves(),
-  ];
-  if (detailed) {
-    // Add smaller overlapping crown lobes instead of simply subdividing the old silhouette.
-    for (let i=0;i<9;i++) {
-      const a=i*2.399;
-      parts.push({geometry:ico(0.72+(i%3)*0.09,2),color:LEAVES[i%LEAVES.length],
-        position:[Math.cos(a)*1.45,4.85+(i%3)*0.48,Math.sin(a)*1.23],
-        scale:[1.15,1.05,1]});
-    }
-    return {body:buildColoredGeometry(parts,true)};
-  }
-  return model(parts);
+  ]);
 }
 
 export function leafPile(): PropModel {
