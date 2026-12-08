@@ -264,8 +264,10 @@ export class Game {
     if (this.mixer.getLastActivityMs() !== before) this.metrics.markInput();
 
     const previousS = state.progress;
+    const previousD = state.lateralOffset;
+    const previousYaw = state.yaw;
     this.vehicle.update(dt, this.mixedSteer, braking, speedMultiplier);
-    this.traffic.update(dt, this.timeSec, { s: state.progress, d: state.lateralOffset, speed: state.speed, previousS });
+    this.traffic.update(dt, this.timeSec, { s: state.progress, d: state.lateralOffset, speed: state.speed, previousS, previousD, yaw: state.yaw, previousYaw });
     if (this.driving && !ending) {
       this.input.gamepad.haptics.roadEdge(now, roadEdgeStrength(state.lateralOffset, manual, state.speed));
     }
