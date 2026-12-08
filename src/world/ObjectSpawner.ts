@@ -77,9 +77,10 @@ export class ObjectSpawner {
     private readonly placementAllowed?: (s: number, d: number, scale: number) => boolean,
     private readonly groundHeight?: (s: number, d: number) => number,
     detailedFoliage = false,
+    farmShadows = false,
   ) {
     this.shoulderProp = preset.shoulderProp ?? 'cone';
-    const shadowMaterial = this.placementAllowed ? contactShadowMaterial() : null;
+    const shadowMaterial = this.placementAllowed || farmShadows ? contactShadowMaterial() : null;
     const kinds = new Map<PropKind, number>();
     for (const item of preset.items) kinds.set(item.kind, Math.max(kinds.get(item.kind) ?? 0, item.maxPerChunk));
     if (preset.shoulderCones > 0) {
@@ -103,12 +104,13 @@ export class ObjectSpawner {
         }
       }
       const isWildlife = ['elk', 'moose', 'bear', 'bighorn', 'wolf'].includes(kind);
-      const litMaterial = this.groundHeight && isWildlife ? this.wildlifeMaterial : this.lit;
+      const litMaterial = (this.groundHeight && isWildlife) || (detailedFoliage && kind === 'autumnTree') ? this.wildlifeMaterial : this.lit;
       const mesh = this.instanced(model.body, litMaterial, capacity);
       const sunShadow = !!this.groundHeight && (kind === 'alpinePine' || kind === 'wildlifeBridge' || kind === 'roundTree');
       mesh.castShadow = sunShadow;
       mesh.receiveShadow = !!this.groundHeight;
       const shadow = shadowMaterial && kind !== 'wildlifeBridge' && kind !== 'flowers'
+        && (!farmShadows || ['barn','autumnTree','cow','sheep','hayBale','tractor','silo'].includes(kind))
         ? this.instanced(contactShadowGeometry(), shadowMaterial, capacity) : undefined;
       const parts = (model.parts ?? []).map((p) => ({
         mesh: this.instanced(p.geometry, p.unlit ? this.unlit : litMaterial, capacity),
@@ -586,9 +588,9 @@ export class ObjectSpawner {
     const animal = pool.animals?.[idx];
     if (animal) Object.assign(animal, { s, d, homeD: d, scale, yaw, stride: 0, moving: 0 });
     if (pool.shadow) {
-      const tree = kind === 'alpinePine' || kind === 'roundTree';
-      const w = tree ? 4.8 : kind === 'rock' || kind === 'bush' ? 3.1 : 1.8;
-      const l = tree ? 5.5 : kind === 'rock' || kind === 'bush' ? 2.5 : 3.0;
+      const tree = kind === 'alpinePine' || kind === 'roundTree' || kind === 'autumnTree';
+      const w = kind === 'barn' ? 16 : tree ? 4.8 : kind === 'rock' || kind === 'bush' ? 3.1 : 1.8;
+      const l = kind === 'barn' ? 11 : tree ? 5.5 : kind === 'rock' || kind === 'bush' ? 2.5 : 3.0;
       this.v.set(p.x - (tree ? 0.55 * scale : 0), groundY + 0.055, p.z + (tree ? 0.6 * scale : 0));
       if (groundY > 0.1 && this.groundHeight) {
         const f = this.road.frame(s);
