@@ -390,7 +390,7 @@ function pine(): PropModel {
 /** A narrow Rocky Mountain spruce: irregular layered boughs, not stacked cylinders. */
 function alpinePineDetailed(): PropModel {
   const foliage: ColoredPart[] = [];
-  const greens = ['#244c37', '#2c6043', '#32694a', '#3b7250', '#448057', '#518b5e', '#598d61'];
+  const greens = ['#285d32', '#34723b', '#3f8340', '#509345', '#609e44', '#72ac49', '#86b74f'];
   for (let layer = 0; layer < 7; layer++) {
     const radius = 1.83 - layer * 0.235;
     const height = 1.8 - layer * 0.105;
@@ -398,7 +398,7 @@ function alpinePineDetailed(): PropModel {
     foliage.push({ geometry: firTier(radius, height, layer), color: greens[layer],
       position: [Math.sin(layer * 1.8) * 0.075, y, Math.cos(layer * 1.7) * 0.06] });
   }
-  foliage.push({ geometry: cone(0.34, 0.99, 9), color: '#4d8055', position: [0, 5.84, 0] });
+  foliage.push({ geometry: cone(0.34, 0.99, 9), color: '#82b549', position: [0, 5.84, 0] });
   return model([
     { geometry: cyl(0.08, 0.24, 5.9, 9), color: '#705740', position: [0, 2.95, 0] },
     { geometry: ico(0.48, 0), color: '#5c7043', position: [0, 0.04, 0], scale: [1.2, 0.22, 1.1] },
