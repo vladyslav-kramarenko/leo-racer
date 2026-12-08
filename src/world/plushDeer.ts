@@ -121,7 +121,7 @@ export function plushDeer(articulate:boolean): {body:ColoredPart[];head:ColoredP
     }
     return col;
   };
-  const body:ColoredPart[]=[sculpt(field,bodyPaint,[-0.8,0.65,-1.38],[0.8,2.85,1.38],0.085)];
+  const body:ColoredPart[]=[sculpt(field,bodyPaint,[-0.8,0.65,-1.38],[0.8,2.85,1.38],0.115)];
   body.push(soft('#d99650',[0,1.59,1.09],[0.18,0.25,0.23],[-0.5,0,0]),soft('#ffedcf',[0,1.65,1.23],[0.12,0.16,0.09]));
   const headField=union(ellipsoid(0,2.50,-1.04,0.45,0.43,0.49),
     union(ellipsoid(0,2.35,-1.42,0.32,0.27,0.38),ellipsoid(0,2.36,-1.20,0.39,0.32,0.40),0.13),0.12);
@@ -131,7 +131,7 @@ export function plushDeer(articulate:boolean): {body:ColoredPart[];head:ColoredP
     const blaze=(1-smoothstep(Math.abs(x),0.12,0.23))*(1-smoothstep(z,-1.08,-0.78))*smoothstep(y,2.42,2.68);
     return col.lerp(cream,Math.max(muzzle,blaze*0.98));
   };
-  const head:ColoredPart[]=[sculpt(headField,headPaint,[-0.58,1.99,-1.91],[0.58,3.02,-0.43],0.063)];
+  const head:ColoredPart[]=[sculpt(headField,headPaint,[-0.58,1.99,-1.91],[0.58,3.02,-0.43],0.080)];
   head.push(soft('#252726',[0,2.42,-1.78],[0.15,0.105,0.095]),soft('#77746b',[-0.042,2.46,-1.846],[0.048,0.018,0.009]));
   for(const side of [-1,1]){
     const origin:V3=[0,2.50,-1.04];
@@ -150,7 +150,7 @@ export function plushDeer(articulate:boolean): {body:ColoredPart[];head:ColoredP
     const upper=ellipsoid(x,0.90,z,back?0.25:0.21,0.57,back?0.30:0.23);
     const lower=ellipsoid(x,0.42,z+(back?0.06:-0.01),0.135,0.42,0.14);
     const legField=union(upper,lower,0.14);
-    const parts=[sculpt(legField,(_x,y)=>fur.clone().lerp(shade,(1-smoothstep(y,0.14,0.8))*0.42),[x-0.36,0.04,z-0.41],[x+0.36,1.55,z+0.41],0.075),
+    const parts=[sculpt(legField,(_x,y)=>fur.clone().lerp(shade,(1-smoothstep(y,0.14,0.8))*0.42),[x-0.36,0.04,z-0.41],[x+0.36,1.55,z+0.41],0.105),
       {geometry:rbox(0.27,0.17,0.31,0.055),color:'#282a29',position:[x,0.085,z-0.035] as V3}];
     if(articulate)legs.push({parts,pivot:[x,1.30,z],phase:x*z>0?0:Math.PI});else body.push(...parts);
   }
