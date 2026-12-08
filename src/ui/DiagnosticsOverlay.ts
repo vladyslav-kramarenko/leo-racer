@@ -1,7 +1,7 @@
 import type { LiveDiagnostics } from '../diagnostics/Diagnostics';
 import { h } from './dom';
 
-/** Debug overlay — only reachable from the Parent Menu (or ?debug in development). */
+/** Debug overlay — available from the Parent Menu and preview debug URLs. */
 export class DiagnosticsOverlay {
   readonly el = h('pre', { class: 'diagnostics hidden', 'data-testid': 'diagnostics' });
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -31,14 +31,23 @@ export class DiagnosticsOverlay {
   private render(): void {
     const d = this.source();
     const build = typeof __LEO_BUILD__ !== 'undefined' ? __LEO_BUILD__ : { branch: 'unknown', commit: 'unknown', builtAt: 'unknown' };
+    const canvas = document.getElementById('game-canvas') as HTMLCanvasElement | null;
+    const gpu = canvas?.dataset;
     this.el.textContent = [
       `branch         ${build.branch}`,
       `commit         ${build.commit.slice(0, 8)}`,
       `built          ${build.builtAt}`,
-      `graphics       ${document.getElementById('game-canvas')?.dataset.graphicsMode ?? 'unknown'}`,
+      `graphics       ${gpu?.graphicsMode ?? 'unknown'}`,
+      `lighting       ${gpu?.lighting ?? 'unknown'}`,
+      `shadows        ${gpu?.shadows ?? 'unknown'}`,
+      `GPU            ${gpu?.gpu ?? 'unknown'}`,
+      `WebGL          ${gpu?.webgl ?? 'unknown'}`,
+      `fragment highp ${gpu?.fragmentHighp ?? 'unknown'}`,
+      ...(gpu?.shaderErrors ? ['Shader errors:', gpu.shaderErrors, ''] : []),
       `FPS            ${d.fps}`,
       `resolution     ${d.resolution}`,
-      `pixelRatio     ${d.devicePixelRatio}`,
+      `device DPR     ${d.devicePixelRatio}`,
+      `render DPR     ${canvas && canvas.clientWidth ? (canvas.width / canvas.clientWidth).toFixed(2) : 'unknown'}`,
       `draw calls     ${d.drawCalls}`,
       `triangles      ${Math.round(d.triangles / 1000)}k`,
       ``,
