@@ -189,6 +189,8 @@ export interface PropsPreset {
   shoulderProp?: PropKind;
   /** Distance of the shoulder row from the road edge (default -1.6, i.e. on the shoulder). */
   shoulderDistance?: number;
+  /** Place the shoulder row on both sides instead of alternating sides. */
+  shoulderBothSides?: boolean;
   items: PropSpec[];
 }
 
