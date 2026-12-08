@@ -253,6 +253,11 @@ export class Bus implements VehicleModel {
     this.nextHornFlash = timeSec + 0.50;
   }
 
+  /** Traffic must wait from the first opening frame until the arm is almost folded. */
+  isStopArmActive(state: VehicleState): boolean {
+    return state.speed < 0.3 || Math.abs(this.stopArm.rotation.y) > 0.04;
+  }
+
   animate(dtSec: number, state: VehicleState, timeSec: number): void {
     const spin = (state.speed / WHEEL_RADIUS) * dtSec;
     for (const wheel of this.wheels) wheel.rotation.x -= spin;
