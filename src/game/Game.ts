@@ -80,7 +80,7 @@ export class Game {
     this.vehicle = new VehicleController(CONFIG.driving, preset.alpineScenery ? CONFIG.natureBoundary : CONFIG.driving);
     this.scenes = new SceneManager(container, preset.alpineScenery === true);
     this.world = new WorldManager(preset, this.scenes.scene, this.scenes.renderer.shadowMap.enabled,
-      preset.alpineScenery && this.scenes.graphicsMode === 'high' ? this.scenes.renderer : undefined);
+      this.scenes.graphicsMode === 'high' ? this.scenes.renderer : undefined);
     this.bus = new Bus();
     this.scenes.scene.add(this.bus.object);
     if (this.scenes.renderer.shadowMap.enabled) this.bus.object.traverse(object => {
