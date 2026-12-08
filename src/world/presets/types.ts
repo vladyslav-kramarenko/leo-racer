@@ -271,6 +271,8 @@ export interface WorldPreset {
   /** A fixed pool of gently falling snowflakes around the player. */
   snowfall?: { count: number; speed: number };
   weather?: WeatherPreset;
+  /** Scenic alpine layers and glacial lakes, rendered with a bounded mesh pool. */
+  alpineScenery?: boolean;
   santaSleigh?: FlypastPreset;
   cropDuster?: FlypastPreset;
   audio: AudioPreset;
