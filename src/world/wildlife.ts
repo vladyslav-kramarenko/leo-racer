@@ -4,6 +4,20 @@ import type { PropModel } from './props';
 
 export type WildlifeKind = 'elk' | 'moose' | 'bear' | 'bighorn' | 'wolf';
 
+type V3 = [number, number, number];
+
+/** A tapered bone or antler branch joining two points. */
+function limb(a: V3, b: V3, ra: number, rb: number, color: string): ColoredPart {
+  const start = new THREE.Vector3(...a);
+  const end = new THREE.Vector3(...b);
+  const delta = end.clone().sub(start);
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.clone().normalize());
+  const e = new THREE.Euler().setFromQuaternion(q);
+  return { geometry: cyl(rb, ra, delta.length(), 7), color,
+    position: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2],
+    rotation: [e.x, e.y, e.z] };
+}
+
 /** Original rounded toy animals; all face -Z with hooves/paws on the ground. */
 export function animalParts(kind: WildlifeKind): { body: ColoredPart[]; head: ColoredPart[]; pivot: [number, number, number] } {
   const bear = kind === 'bear';
@@ -15,11 +29,19 @@ export function animalParts(kind: WildlifeKind): { body: ColoredPart[]; head: Co
   const bodyY = legHeight + 0.4;
   const width = bear ? 1.3 : wolf ? 0.65 : moose ? 1.1 : 0.85;
   const length = bear ? 2.1 : moose ? 2.4 : 1.8;
-  const body: ColoredPart[] = [{ geometry: rbox(width, bear ? 1.2 : 0.9, length, 0.25), color, position: [0, bodyY, 0] }];
+  const body: ColoredPart[] = [
+    { geometry: ico(1, 2), color, position: [0, bodyY, 0], scale: [width * 0.56, bear ? 0.64 : 0.49, length * 0.57] },
+    { geometry: ico(1, 1), color: bear ? '#956748' : moose ? '#765e47' : wolf ? '#a6abad' : '#d0aa77',
+      position: [0, bodyY - 0.22, 0.05], scale: [width * 0.49, 0.31, length * 0.44] },
+    { geometry: ico(1, 1), color, position: [0, bodyY + 0.03, length * 0.29], scale: [width * 0.53, 0.46, length * 0.29] },
+  ];
   for (const x of [-width * 0.32, width * 0.32]) {
     for (const z of [-length * 0.32, length * 0.32]) {
-      body.push({ geometry: cyl(bear ? 0.18 : 0.1, bear ? 0.2 : 0.08, legHeight, 8), color, position: [x, legHeight / 2, z] });
-      body.push({ geometry: rbox(bear ? 0.32 : 0.2, 0.14, 0.28, 0.04), color: '#39342f', position: [x, 0.07, z - 0.04] });
+      const jointZ = z + (z > 0 ? 0.16 : -0.08);
+      body.push(limb([x, legHeight + 0.25, z], [x, legHeight * 0.54, jointZ], bear ? 0.24 : 0.14, bear ? 0.18 : 0.085, color));
+      body.push(limb([x, legHeight * 0.54, jointZ], [x, 0.1, z], bear ? 0.18 : 0.085, bear ? 0.15 : 0.07, bear ? color : '#625344'));
+      body.push({ geometry: rbox(bear ? 0.32 : 0.2, 0.14, bear ? 0.36 : 0.28, 0.04), color: '#39342f', position: [x, 0.07, z - 0.04] });
+      if (!bear && !wolf) body.push({ geometry: box(0.025, 0.06, 0.1), color: '#201f20', position: [x, 0.09, z - 0.15] });
     }
   }
   body.push({ geometry: ico(wolf ? 0.24 : 0.15, 1), color: wolf ? '#bcc4c4' : '#ddcfb5', position: [0, bodyY, length / 2], scale: [0.6, wolf ? 0.7 : 1, wolf ? 2.6 : 1] });
@@ -28,25 +50,38 @@ export function animalParts(kind: WildlifeKind): { body: ColoredPart[]; head: Co
   const headZ = -length / 2 - 0.2;
   const pivot: [number, number, number] = [0, neckY - 0.1, headZ + 0.2];
   const head: ColoredPart[] = [
-    { geometry: rbox(bear ? 0.9 : 0.65, bear ? 0.75 : 0.7, 0.75, 0.18), color, position: [0, neckY, headZ] },
-    { geometry: rbox(bear ? 0.55 : 0.43, 0.35, moose ? 0.75 : 0.5, 0.1), color: bear ? '#bc9570' : color, position: [0, neckY - 0.14, headZ - 0.45] },
+    { geometry: ico(1, 2), color, position: [0, neckY, headZ], scale: [bear ? 0.46 : 0.34, bear ? 0.4 : 0.37, 0.43] },
+    { geometry: ico(1, 2), color: bear ? '#bc9570' : wolf ? '#d5d5cb' : moose ? '#846e55' : '#d1b18b',
+      position: [0, neckY - 0.14, headZ - 0.45], scale: [bear ? 0.28 : 0.23, 0.19, moose ? 0.42 : 0.32] },
+    { geometry: ico(1, 1), color: '#5d493a', position: [0, neckY - 0.25, headZ - 0.47], scale: [0.19, 0.07, 0.2] },
     { geometry: ico(0.11, 1), color: '#2c3031', position: [0, neckY - 0.08, headZ - (moose ? 0.84 : 0.71)], scale: [1.3, 0.75, 0.6] },
   ];
   if (!bear && !wolf) head.push({ geometry: rbox(0.48, 0.95, 0.55, 0.15), color: moose ? '#4c3d32' : '#805534', position: [0, bodyY + 0.38, headZ + 0.3], rotation: [-0.25, 0, 0] });
   for (const side of [-1, 1]) {
-    head.push({ geometry: ico(0.07, 1), color: '#26282c', position: [side * (bear ? 0.39 : 0.29), neckY + 0.12, headZ - 0.32] });
-    head.push({ geometry: ico(0.022, 0), color: '#ffffff', position: [side * (bear ? 0.42 : 0.32), neckY + 0.14, headZ - 0.35] });
+    head.push({ geometry: ico(0.12, 1), color: bear ? '#a57a56' : '#e0c5a5', position: [side * (bear ? 0.37 : 0.27), neckY + 0.12, headZ - 0.22], scale: [0.58, 0.85, 1] });
+    head.push({ geometry: ico(0.07, 1), color: '#26282c', position: [side * (bear ? 0.42 : 0.33), neckY + 0.12, headZ - 0.24] });
+    head.push({ geometry: ico(0.022, 0), color: '#ffffff', position: [side * (bear ? 0.46 : 0.37), neckY + 0.14, headZ - 0.26] });
     head.push({ geometry: bear ? ico(0.18, 1) : cone(0.15, wolf ? 0.4 : 0.3, 6), color,
       position: [side * 0.33, neckY + 0.44, headZ + 0.1], rotation: [0, 0, side * -0.3], scale: [1, 1, bear ? 0.55 : 0.65] });
+    head.push({ geometry: ico(1, 1), color: bear ? '#ad8263' : '#c29d83', position: [side * 0.35, neckY + 0.45, headZ + 0.02], scale: [0.09, bear ? 0.11 : 0.14, 0.045], rotation: [0, 0, -side * 0.25] });
     if (ram) {
       head.push({ geometry: new THREE.TorusGeometry(0.32, 0.1, 6, 16, Math.PI * 1.7), color: '#d3c2a1', position: [side * 0.39, neckY + 0.14, headZ], rotation: [0, Math.PI / 2, 0] });
     }
     if (kind === 'elk' || moose) {
       const antler = '#dcc69d';
-      head.push({ geometry: cyl(0.045, 0.075, 0.85, 6), color: antler, position: [side * 0.45, neckY + 0.75, headZ + 0.16], rotation: [0.25, 0, -side * 0.5] });
-      if (moose) head.push({ geometry: ico(0.48, 0), color: antler, position: [side * 0.7, neckY + 1.05, headZ + 0.3], scale: [1.3, 0.35, 0.8] });
-      for (let tine = 0; tine < 3; tine++) head.push({ geometry: cone(0.045, 0.35, 5), color: antler,
-        position: [side * (0.5 + tine * 0.11), neckY + 0.65 + tine * 0.22, headZ - 0.05], rotation: [-0.5, 0, side * -0.3] });
+      const root: V3 = [side * 0.25, neckY + 0.29, headZ + 0.11];
+      const fork: V3 = [side * 0.53, neckY + 0.70, headZ + 0.25];
+      const upper: V3 = [side * (moose ? 0.83 : 0.73), neckY + 1.1, headZ + 0.43];
+      head.push(limb(root, fork, 0.085, 0.06, antler), limb(fork, upper, 0.06, 0.034, antler));
+      if (moose) {
+        head.push({ geometry: ico(1, 1), color: antler, position: [side * 0.86, neckY + 1.04, headZ + 0.35], scale: [0.48, 0.28, 0.12], rotation: [0, -side * 0.15, -side * 0.45] });
+      }
+      for (let tine = 0; tine < 3; tine++) {
+        const base: V3 = [side * (0.48 + tine * 0.13), neckY + 0.64 + tine * 0.18, headZ + 0.28 + tine * 0.07];
+        const tip: V3 = [side * (0.57 + tine * 0.16), neckY + 0.93 + tine * 0.23, headZ + 0.03 + tine * 0.13];
+        head.push(limb(base, tip, 0.043, 0.008, antler));
+      }
+      head.push(limb(upper, [side * 0.94, neckY + 1.39, headZ + 0.47], 0.034, 0.006, antler));
     }
   }
   return { body, head, pivot };
