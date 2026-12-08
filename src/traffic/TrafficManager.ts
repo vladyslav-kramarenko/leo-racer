@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../game/config';
 import { contactShadowGeometry, contactShadowMaterial } from '../world/contactShadow';
-import { avoidanceTarget, overlapsBus } from '../world/laneAvoidance';
+import { stepTraffic, type ContactBus } from './softContact';
 import type { TrafficKind, TrafficPreset } from '../world/presets/types';
 import type { RoadGenerator } from '../world/RoadGenerator';
 import {
@@ -18,16 +18,13 @@ const FLASH_HZ = 1.5;
 export type TrafficDensity = keyof typeof CONFIG.traffic.density;
 export const TRAFFIC_DENSITIES: readonly TrafficDensity[] = ['off', 'low', 'normal', 'busy'];
 
-export interface BusState {
-  s: number;
-  d: number;
-}
+export type BusState = ContactBus;
 
 /**
  * Built-in traffic so the world feels alive without any drawings.
  * Vehicles follow predefined road-coordinate movement in their lane
  * (same direction ahead of the bus, or oncoming) and make way for the bus.
- * No collisions, no route planning. A fixed pool — nothing is allocated while driving.
+ * Gentle contact resolution, no damage or route planning. A fixed pool — nothing is allocated while driving.
  */
 export class TrafficManager {
   readonly group = new THREE.Group();
@@ -38,9 +35,7 @@ export class TrafficManager {
   private density: TrafficDensity;
   private nextSpawnIn = 2;
   private passListener: ((kind: TrafficKind) => void) | null = null;
-  private contactListener: (() => void) | null = null;
-  /** Overtakers start making room early, from well behind the bus. */
-  private readonly overtakeLanes = { ...CONFIG.lanes, lookBehind: 45 };
+  private contactListener: ((side: number) => void) | null = null;
 
   constructor(
     private readonly road: RoadGenerator,
@@ -71,6 +66,10 @@ export class TrafficManager {
         laneD: 0,
         speed: 0,
         halfWidth: 1,
+        halfLength: 2.5,
+        speedScale: 1,
+        contactSide: 0,
+        contactActive: false,
         age: 0,
         overtaking: false,
         passed: false,
@@ -108,7 +107,7 @@ export class TrafficManager {
     this.passListener = listener;
   }
 
-  onContact(listener: () => void): void {
+  onContact(listener: (side: number) => void): void {
     this.contactListener = listener;
   }
 
@@ -121,32 +120,23 @@ export class TrafficManager {
       this.nextSpawnIn = min + this.rng() * (max - min);
     }
 
-    const lanes = CONFIG.lanes;
     for (const v of this.pool) {
       if (!v.active) continue;
       v.age += dt;
-      v.s += v.speed * dt;
-      const target = avoidanceTarget(
-        { s: v.s, laneD: v.laneD, d: v.d, busS: bus.s, busD: bus.d, clearance: 1.35 + v.halfWidth },
-        v.overtaking ? this.overtakeLanes : lanes,
-      );
-      const step = lanes.dodgeSpeed * dt;
-      const vd = Math.abs(target - v.d) <= step ? 0 : Math.sign(target - v.d) * lanes.dodgeSpeed;
-      v.d = Math.abs(target - v.d) <= step ? target : v.d + Math.sign(target - v.d) * step;
-
+      const result = stepTraffic(v, bus, dt);
+      if (result.contact) this.contactListener?.(result.side);
       const ds = v.s - bus.s;
       if (v.overtaking && !v.passed && ds > 0) {
         v.passed = true;
         this.passListener?.(v.kind);
       }
       const behindLimit = v.overtaking && !v.passed ? -100 : -30;
-      const bumped = overlapsBus(v.s, v.d, bus.s, bus.d, v.halfWidth);
-      if (bumped) this.contactListener?.();
-      if (ds < behindLimit || ds > 280 || v.age > 120 || bumped) {
+      // Recycle only off-camera, never because of a bump.
+      if (ds < behindLimit || ds > 280 || (v.age > 120 && Math.abs(ds) > 60)) {
         this.release(v);
         continue;
       }
-      this.pose(v, vd, timeSec);
+      this.pose(v, result.lateralSpeed, timeSec);
     }
   }
 
@@ -178,9 +168,15 @@ export class TrafficManager {
         : cruise * CONFIG.traffic.sameDirectionSpeed;
     v.halfWidth = HALF_WIDTH[kind];
     v.age = 0;
+    v.speedScale = 1;
+    v.contactActive = false;
+    v.contactSide = 0;
     v.overtaking = overtaking;
     v.passed = false;
     v.mesh.geometry = FLASHING.has(kind) ? variants[0] : variants[Math.floor(this.rng() * variants.length)];
+    if (!v.mesh.geometry.boundingBox) v.mesh.geometry.computeBoundingBox();
+    const bounds = v.mesh.geometry.boundingBox;
+    v.halfLength = bounds ? Math.max(Math.abs(bounds.min.z), Math.abs(bounds.max.z)) : 2.5;
     v.mesh.visible = true;
   }
 
@@ -199,9 +195,9 @@ export class TrafficManager {
     const f = this.road.frame(v.s);
     v.mesh.position.set(f.x + f.rx * v.d, Math.abs(Math.sin(timeSec * 7 + v.s)) * 0.02, f.z + f.rz * v.d);
     // Face the direction of travel (including sideways motion while making way).
-    const dx = f.fx * v.speed + f.rx * vd;
-    const dz = f.fz * v.speed + f.rz * vd;
-    v.mesh.rotation.y = Math.atan2(-dx, -dz);
+    const heading = Math.atan2(-f.fx * Math.sign(v.speed), -f.fz * Math.sign(v.speed));
+    const yaw = THREE.MathUtils.clamp(Math.atan2(vd, Math.max(2, Math.abs(v.speed * v.speedScale))), -0.42, 0.42);
+    v.mesh.rotation.y = heading - Math.sign(v.speed) * yaw;
     const shadow = this.shadows.get(v);
     if (shadow) {
       shadow.visible = true;
