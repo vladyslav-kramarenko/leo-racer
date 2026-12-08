@@ -58,6 +58,7 @@ async function main(): Promise<void> {
     showFatal(root, 'Leo Racer needs WebGL. Please try an up-to-date Chrome, Edge or Firefox.');
     return;
   }
+  game.setTransmission(settings.transmission);
   game.setCalibration(settings.calibration);
   game.input.setDefaultHorn(settings.defaultHorn);
   game.input.tilt.setInverted(settings.tiltInvert);
@@ -203,9 +204,6 @@ async function main(): Promise<void> {
           return false;
         }
       },
-      worlds: () => listPresets().map((p) => ({ id: p.id, name: p.name, thumbnail: p.thumbnail })),
-      currentWorld: () => preset.id,
-      selectWorld: (id) => selectWorld(id, true),
       drawingCount: () => drawings.list().length,
       playTimeMinutes: () => settings.playTimeMinutes,
       setPlayTimeMinutes: (minutes) => {
@@ -214,6 +212,12 @@ async function main(): Promise<void> {
       },
       sessionPhase: () => game.session.phase,
       startAnotherSession: () => game.restartSession(),
+      transmission: () => settings.transmission,
+      defaultTransmission: () => TiltInput.isTouchFirst() && !game.input.gamepad.getConnected() && game.input.getSource() !== 'keyboard' ? 'automatic' : 'manual',
+      setTransmission: (mode) => {
+        settings = saveSettings({ transmission: mode });
+        game.setTransmission(mode);
+      },
       trafficDensity: () => settings.trafficDensity,
       setTrafficDensity: (density) => {
         settings = saveSettings({ trafficDensity: density });
