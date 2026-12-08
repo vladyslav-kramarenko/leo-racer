@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { stepTraffic, type TrafficContactState } from '../../src/traffic/softContact';
+import { stepTraffic, touchesVehicle, type TrafficContactState } from '../../src/traffic/softContact';
 import { VehicleController } from '../../src/driving/VehicleController';
 
 const car = (patch: Partial<TrafficContactState> = {}): TrafficContactState => ({
@@ -34,6 +34,22 @@ describe('gentle traffic contact', () => {
     expect(result.contact).toBe(true);
     expect(Math.abs(v.d)).toBeGreaterThanOrEqual(2.35);
     expect(Math.abs(v.s - 1)).toBeLessThan(0.2);
+  });
+
+  it('detects a rotated bumper corner before the centres overlap laterally', () => {
+    expect(touchesVehicle(2.8, 3.5, 0.35, 0, 1, 2.5)).toBe(true);
+    expect(touchesVehicle(2.8, 3.5, 0, 0, 1, 2.5)).toBe(false);
+  });
+
+  it('does not trigger on a normal parallel pass with a clear gap', () => {
+    expect(touchesVehicle(3.2, 0, 0, 0, 1, 2.5)).toBe(false);
+    expect(touchesVehicle(2.4, 0, 0, 0, 1, 2.5)).toBe(true);
+  });
+
+  it('detects a brief side touch even if avoidance clears it within the frame', () => {
+    const v = car({ s: 0, d: -2.4 });
+    const hit = stepTraffic(v, { s: 0.2, previousS: 0, d: 0, previousD: 0, speed: 8.3 }, 0.1);
+    expect(hit.contact).toBe(true);
   });
 
   it('never reverses or permanently slows the bus', () => {
