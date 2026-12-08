@@ -48,12 +48,11 @@ export const farm: WorldPreset = {
     shoulderDistance: 1.0,
     shoulderBothSides: true,
     items: [
-      { kind: 'barn', weight: 1.2, minDistance: 14, maxDistance: 26, scale: [1, 1.1], maxPerChunk: 1, facing: 'road' },
+      { kind: 'barn', weight: 1.2, minDistance: 15, maxDistance: 17, scale: [1, 1.1], maxPerChunk: 1, facing: 'road', every: { chunks: 6, offset: 0 } },
       { kind: 'silo', weight: 1, minDistance: 16, maxDistance: 30, scale: [0.9, 1.1], maxPerChunk: 1 },
       { kind: 'hayBale', weight: 2.5, minDistance: 4, maxDistance: 22, scale: [0.9, 1.2], maxPerChunk: 4 },
       { kind: 'cow', weight: 3, minDistance: 4, maxDistance: 20, scale: [0.9, 1.1], maxPerChunk: 3 },
       { kind: 'sheep', weight: 2, minDistance: 3, maxDistance: 16, scale: [0.9, 1.1], maxPerChunk: 3 },
-      { kind: 'windmill', weight: 0.8, minDistance: 18, maxDistance: 34, scale: [1, 1.2], maxPerChunk: 1, facing: 'traffic' },
       { kind: 'tractor', weight: 1, minDistance: 5, maxDistance: 18, scale: [1, 1], maxPerChunk: 1 },
       { kind: 'autumnTree', weight: 5, minDistance: 4, maxDistance: 32, scale: [0.9, 1.4], maxPerChunk: 4 },
       { kind: 'pumpkinPile', weight: 3, minDistance: 2, maxDistance: 6, scale: [0.9, 1.2], maxPerChunk: 2 },
