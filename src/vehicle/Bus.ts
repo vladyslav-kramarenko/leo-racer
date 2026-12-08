@@ -167,8 +167,8 @@ export class Bus implements VehicleModel {
   private readonly lights: BrakeLight[] = [];
   private readonly amberLights: THREE.MeshBasicMaterial[] = [];
   private bumpRoll = 0;
-  private hornStart = -Infinity;
   private hornEnd = -Infinity;
+  private nextHornFlash = -Infinity;
   /** Stop-sign arm on the driver's side; swings out when the bus stands still. */
   private readonly stopArm = new THREE.Group();
   private prevSpeed: number | null = null;
@@ -245,8 +245,10 @@ export class Bus implements VehicleModel {
   }
 
   flashHorn(timeSec: number): void {
-    if (timeSec >= this.hornEnd) this.hornStart = timeSec;
-    this.hornEnd = timeSec + 0.9;
+    // One pulse per press, with a short safety interval against rapid repeated flashes.
+    if (timeSec < this.nextHornFlash) return;
+    this.hornEnd = timeSec + 0.30;
+    this.nextHornFlash = timeSec + 0.50;
   }
 
   animate(dtSec: number, state: VehicleState, timeSec: number): void {
@@ -278,8 +280,8 @@ export class Bus implements VehicleModel {
       light.material.color.copy(on ? LIGHT_ON : LIGHT_DIM);
       light.glow.visible = on;
     }
-    // Use the brake flash phase when both signals are active, avoiding competing flashes.
-    const hornOn = timeSec < this.hornEnd && Math.floor((timeSec - (this.brakeStart ?? this.hornStart)) * Math.min(2, CONFIG.driving.brakeLightHz) * 2) % 2 === 0;
+    // Horn feedback is a single amber pulse, independent of the red brake lights.
+    const hornOn = timeSec < this.hornEnd;
     for (const amber of this.amberLights) amber.color.set(hornOn ? '#fff3a0' : '#e7a025');
   }
 
