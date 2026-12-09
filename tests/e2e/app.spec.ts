@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
+import { CONFIG } from '../../src/game/config';
+import { GEARS } from '../../src/driving/Gearbox';
 
 interface LeoState {
   driving: boolean;
@@ -19,6 +21,32 @@ interface LeoState {
 
 const state = (page: Page) =>
   page.evaluate(() => (window as unknown as { __leo: { state(): LeoState } }).__leo.state());
+
+// START now shifts P -> 1 and accelerates from rest. A single frame after
+// clicking START is not a cruising-speed reference.
+const FIRST_GEAR_CRUISE = CONFIG.driving.speed * GEARS[0].speed;
+const liveGear = (page: Page) => page.evaluate(() =>
+  (window as unknown as { __leo: { live(): { gear: string } } }).__leo.live().gear);
+
+async function expectFirstGearCruise(page: Page): Promise<void> {
+  await expect.poll(() => liveGear(page)).toMatch(/^1 \/ 5/);
+  await expect.poll(async () => (await state(page)).speed, { timeout: 30_000 }).toBeCloseTo(FIRST_GEAR_CRUISE, 2);
+  expect((await state(page)).braking).toBe(false);
+}
+
+async function expectBoost(page: Page): Promise<void> {
+  await expect.poll(async () => (await state(page)).speed, { timeout: 30_000 }).toBeGreaterThan(FIRST_GEAR_CRUISE * 1.5);
+  expect((await state(page)).braking).toBe(false);
+  await expect.poll(() => liveGear(page)).toMatch(/^1 \/ 5/);
+}
+
+async function expectParked(page: Page): Promise<void> {
+  await expect.poll(async () => {
+    const { speed, braking } = await state(page);
+    return { speed, braking };
+  }, { timeout: 30_000 }).toEqual({ speed: 0, braking: true });
+  await expect.poll(() => liveGear(page)).toMatch(/^P \/ 5/);
+}
 
 function trackErrors(page: Page): string[] {
   const errors: string[] = [];
@@ -136,7 +164,7 @@ test('child world selection resumes driving while entrance selection keeps the s
 });
 
 test('saved wheel can calibrate its brake pedal and brake after reload', async ({ page }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(240_000);
   await page.setViewportSize({ width: 640, height: 360 });
   await page.addInitScript(() => {
     const axes = [0, 1, 1];
@@ -144,8 +172,9 @@ test('saved wheel can calibrate its brake pedal and brake after reload', async (
     Object.defineProperty(navigator, 'getGamepads', { value: () => [{
       id: 'Test Wheel', index: 0, connected: true, axes, buttons: [],
     }] });
-    if (!localStorage.getItem('leo.settings')) {
+    if (!localStorage.getItem('leo.settings') && !localStorage.getItem('leo.defaultWheelCalibration')) {
       localStorage.setItem('leo.settings', JSON.stringify({
+        transmission: 'manual', trafficDensity: 'off',
         calibration: { gamepadId: 'Test Wheel', steeringAxis: 0, invertAxis: false,
           min: -1, center: 0, max: 1, deadzone: 0.04 },
       }));
@@ -158,7 +187,7 @@ test('saved wheel can calibrate its brake pedal and brake after reload', async (
     (window as unknown as { __testWheelAxes: number[] }).__testWheelAxes[2] = pressed;
   }, value);
   await startDriving(page);
-  const cruise = (await state(page)).speed;
+  await expectFirstGearCruise(page);
   await openParentMenu(page);
   await page.getByTestId('calibrate-button').click();
   await page.getByRole('button', { name: 'Calibrate brake pedal', exact: true }).click();
@@ -177,23 +206,41 @@ test('saved wheel can calibrate its brake pedal and brake after reload', async (
   await saveAccelerator.click();
   await expect(page.getByText('Accelerator axis 2: 100%')).toBeVisible();
   await page.getByRole('button', { name: 'Done', exact: true }).click();
-  await page.getByTestId('resume-button').click();
-  await expect.poll(async () => (await state(page)).speed, { timeout: 15_000 }).toBeGreaterThan(cruise);
+  // Release the accelerator used for calibration before resuming.
   await accelerator(1);
-  await expect.poll(async () => (await state(page)).speed, { timeout: 15_000 }).toBe(cruise);
+  await page.getByTestId('resume-button').click();
+  await expectFirstGearCruise(page);
+  await accelerator(-1);
+  await expectBoost(page);
+  await accelerator(1);
+  await expectFirstGearCruise(page);
+  // Brake must win even with the accelerator held.
+  await accelerator(-1);
+  await expectBoost(page);
   await pedal(-1);
-  await expect.poll(async () => (await state(page)).braking).toBe(true);
+  await expectParked(page);
+  await accelerator(1);
   await pedal(1);
-  await expect.poll(async () => (await state(page)).braking).toBe(false);
-  await expect.poll(async () => (await state(page)).speed).toBeGreaterThan(0);
+  await expectFirstGearCruise(page);
   // The separately saved default must survive a reset of general settings.
+  // The init script deliberately does not reseed calibration when the backup exists.
   await page.evaluate(() => localStorage.removeItem('leo.settings'));
   await page.reload();
   await page.getByTestId('start-button').click();
+  const pedals = () => page.evaluate(() => {
+    const { pedalBrake, pedalThrottle } =
+      (window as unknown as { __leo: { live(): { pedalBrake: string; pedalThrottle: string } } }).__leo.live();
+    return { pedalBrake, pedalThrottle };
+  });
+  await expect.poll(pedals).toEqual({ pedalBrake: 'axis 1: 0%', pedalThrottle: 'axis 2: 0%' });
+  await expectFirstGearCruise(page);
   await accelerator(-1);
-  await expect.poll(async () => (await state(page)).speed, { timeout: 15_000 }).toBeGreaterThan(cruise);
+  await expectBoost(page);
   await pedal(-1);
-  await expect.poll(async () => (await state(page)).braking).toBe(true);
+  await expectParked(page);
+  await accelerator(1);
+  await pedal(1);
+  await expectFirstGearCruise(page);
 });
 
 test('wheel gear bindings persist and shift once per press', async ({ page }) => {
@@ -252,21 +299,34 @@ test('wheel gear bindings persist and shift once per press', async ({ page }) =>
 });
 
 test('holding forward boosts speed, releasing restores cruise and brake overrides gas', async ({ page }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(120_000);
   await page.setViewportSize({ width: 640, height: 360 });
+  // Isolate input and speed from automatic shifts and random traffic bumps.
+  await page.addInitScript(() => {
+    localStorage.setItem('leo.settings', JSON.stringify({ transmission: 'manual', trafficDensity: 'off' }));
+  });
   await startDriving(page);
-  const cruise = (await state(page)).speed;
+  await expectFirstGearCruise(page);
   await page.keyboard.down('ArrowUp');
-  await expect.poll(async () => (await state(page)).speed, { timeout: 15_000 }).toBeGreaterThan(cruise);
-  await page.keyboard.down('ArrowDown');
-  await expect.poll(async () => (await state(page)).braking).toBe(true);
-  await page.keyboard.up('ArrowDown');
+  await expectBoost(page);
   await page.keyboard.up('ArrowUp');
-  await expect.poll(async () => (await state(page)).speed, { timeout: 15_000 }).toBe(cruise);
+  await expectFirstGearCruise(page);
   await page.keyboard.down('KeyW');
-  await expect.poll(async () => (await state(page)).speed, { timeout: 15_000 }).toBeGreaterThan(cruise);
+  await expectBoost(page);
   await page.keyboard.up('KeyW');
-  await expect.poll(async () => (await state(page)).speed, { timeout: 15_000 }).toBe(cruise);
+  await expectFirstGearCruise(page);
+  await page.keyboard.down('ArrowUp');
+  await expectBoost(page);
+  await page.keyboard.down('ArrowDown');
+  await expectParked(page);
+  const stopped = await state(page);
+  await page.waitForTimeout(500);
+  expect((await state(page)).progress).toBe(stopped.progress);
+  // Releasing only the brake must resume movement even with gas still held.
+  await page.keyboard.up('ArrowDown');
+  await expectBoost(page);
+  await page.keyboard.up('ArrowUp');
+  await expectFirstGearCruise(page);
 });
 
 test('START works: bus drives on autopilot with no child-facing UI', async ({ page }) => {
