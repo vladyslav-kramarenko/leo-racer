@@ -32,7 +32,7 @@ export class VehicleController {
   private cruiseScale = 1;
 
   constructor(private readonly cfg: DrivingConfig = CONFIG.driving,
-    private readonly boundary: { softLimit: number; hardLimit: number } = cfg) {
+    private readonly boundary: { softLimit: number; hardLimit: number; fenceOffset?: number } = cfg) {
     this.state = {
       progress: 0,
       lateralOffset: 0,
@@ -78,7 +78,11 @@ export class VehicleController {
     let targetVel = s.steering * this.cfg.maxLateralSpeed;
 
     // Soft boundary: outward motion fades out and a spring pulls back.
-    const { softLimit, hardLimit } = this.boundary;
+    const { fenceOffset } = this.boundary;
+    // Account for the swinging front/rear corners near a solid fence.
+    const yawExtent = 1.35 * Math.abs(Math.cos(s.yaw)) + 4.3 * Math.abs(Math.sin(s.yaw));
+    const hardLimit = fenceOffset === undefined ? this.boundary.hardLimit : Math.min(this.boundary.hardLimit, fenceOffset - 0.15 - yawExtent);
+    const softLimit = Math.min(this.boundary.softLimit, hardLimit - 0.45);
     const abs = Math.abs(s.lateralOffset);
     if (abs > softLimit) {
       const side = Math.sign(s.lateralOffset);
@@ -100,6 +104,16 @@ export class VehicleController {
 
     const yawTarget = clamp(Math.atan2(s.lateralVelocity, Math.max(s.speed, 1)) * 1.6, -this.cfg.maxYaw, this.cfg.maxYaw);
     s.yaw += (yawTarget - s.yaw) * (1 - Math.exp(-8 * dt));
+    if (fenceOffset !== undefined) {
+      const extent = 1.35 * Math.abs(Math.cos(s.yaw)) + 4.3 * Math.abs(Math.sin(s.yaw));
+      const safe = Math.min(this.boundary.hardLimit, fenceOffset - 0.15 - extent);
+      if (Math.abs(s.lateralOffset) > safe) {
+        const side = Math.sign(s.lateralOffset);
+        s.lateralOffset = side * safe;
+        if (side * s.lateralVelocity > 0) s.lateralVelocity = 0;
+        s.yaw *= Math.exp(-8 * dt);
+      }
+    }
     return s;
   }
 }

@@ -15,6 +15,7 @@ import { SessionManager } from '../session/SessionManager';
 import type { SessionPhase } from '../session/SessionState';
 import { TrafficManager, type TrafficDensity } from '../traffic/TrafficManager';
 import { Bus } from '../vehicle/Bus';
+import { VehicleHeadlights } from '../world/VehicleHeadlights';
 import type { VehicleModel } from '../vehicle/VehicleModel';
 import type { WorldPreset } from '../world/presets/types';
 import { WorldManager } from '../world/WorldManager';
@@ -51,6 +52,7 @@ export class Game {
   private readonly mixer = new SteeringMixer();
   private readonly autopilot = new Autopilot();
   private readonly vehicle: VehicleController;
+  private readonly boundary: { softLimit: number; hardLimit: number; fenceOffset?: number };
   private readonly automaticGearbox = new AutomaticGearbox();
   private transmission: TransmissionMode | null = null;
   private readonly world: WorldManager;
@@ -77,11 +79,15 @@ export class Game {
     private readonly audio: AudioManager,
     options: GameOptions,
   ) {
-    this.vehicle = new VehicleController(CONFIG.driving, preset.alpineScenery ? CONFIG.natureBoundary : CONFIG.driving);
+    this.boundary = preset.alpineScenery ? CONFIG.natureBoundary : preset.props.shoulderProp === 'fence'
+      ? { ...CONFIG.shoulderBoundary, fenceOffset: CONFIG.road.halfWidth + CONFIG.road.shoulderWidth + (preset.props.shoulderDistance ?? 1) }
+      : CONFIG.shoulderBoundary;
+    this.vehicle = new VehicleController(CONFIG.driving, this.boundary);
     this.scenes = new SceneManager(container, preset.alpineScenery === true);
     this.world = new WorldManager(preset, this.scenes.scene, this.scenes.renderer.shadowMap.enabled,
-      preset.alpineScenery && this.scenes.graphicsMode === 'high' ? this.scenes.renderer : undefined);
+      this.scenes.graphicsMode === 'high' ? this.scenes.renderer : undefined);
     this.bus = new Bus();
+    if (preset.sky.night) this.bus.object.add(new VehicleHeadlights().group);
     this.scenes.scene.add(this.bus.object);
     if (this.scenes.renderer.shadowMap.enabled) this.bus.object.traverse(object => {
       if (object instanceof THREE.Mesh && !Array.isArray(object.material) && !object.material.transparent) {
@@ -90,7 +96,7 @@ export class Game {
       }
     });
     const trafficPreset = this.scenes.graphicsMode === 'low' ? { ...preset.traffic, polishedMaterials: false } : preset.traffic;
-    this.traffic = new TrafficManager(this.world.road, trafficPreset, options.trafficDensity);
+    this.traffic = new TrafficManager(this.world.road, trafficPreset, options.trafficDensity, Math.random, !!preset.sky.night);
     this.scenes.scene.add(this.traffic.group);
     this.traffic.onPass(() => {
       if (this.driving && !this.paused) this.audio.zoom();
@@ -125,7 +131,7 @@ export class Game {
     });
     this.input.onShift((direction) => {
       if (!this.driving || this.paused || this.isEnding()) return;
-      if (!this.isAutomaticTransmission()) this.changeGear(this.vehicle.gearbox.getGear() + direction);
+      if (!this.isAutomaticTransmission() && !this.vehicle.state.braking && this.vehicle.gearbox.getGear() !== 0) this.changeGear(Math.max(1, this.vehicle.gearbox.getGear() + direction));
     });
   }
 
@@ -142,6 +148,9 @@ export class Game {
     this.input.attach(this.scenes.renderer.domElement);
     this.metrics.markDrivingStarted();
     this.session.start();
+    this.vehicle.gearbox.setGear(0);
+    this.vehicle.state.speed = 0;
+    this.changeGear(1);
   }
 
   setPaused(paused: boolean): void {
@@ -179,7 +188,9 @@ export class Game {
     this.session.restart();
     this.automaticGearbox.reset();
     this.world.weather?.reset();
-    this.vehicle.gearbox.reset();
+    this.vehicle.gearbox.setGear(0);
+    this.vehicle.state.speed = 0;
+    this.changeGear(1);
     this.vehicle.setCruiseScale(1);
     this.mixer.setForcedAutopilot(false);
     this.input.touchBrake.setEnabled(!this.paused);
@@ -267,10 +278,14 @@ export class Game {
     }
     this.wasBraking = braking;
     const automatic = this.isAutomaticTransmission();
-    const gear = this.automaticGearbox.update(dt, this.vehicle.gearbox.getGear(),
+    const currentGear = this.vehicle.gearbox.getGear();
+    const gear = this.automaticGearbox.update(dt, currentGear,
       this.driving && !ending && automatic, braking,
-      Math.abs(state.lateralOffset) >= (this.preset.alpineScenery ? CONFIG.automaticGearbox.asphaltLimit : CONFIG.driving.softLimit), state.speed > 0.5);
-    this.changeGear(gear);
+      Math.abs(state.lateralOffset) >= CONFIG.automaticGearbox.asphaltLimit, state.speed > 0.001);
+    if (this.driving && !ending) {
+      // Keep P engaged while stationary on the brake, including manual mode.
+      this.changeGear(braking && state.speed <= 0.001 ? 0 : !braking && currentGear === 0 ? 1 : gear);
+    } else this.changeGear(gear);
     this.scenes.renderer.domElement.dataset.transmission = automatic ? 'Automatic' : 'Manual';
 
     // Ending: autopilot pulls over to the shoulder, then slows to a gentle stop.
@@ -297,10 +312,11 @@ export class Game {
     const previousD = state.lateralOffset;
     const previousYaw = state.yaw;
     this.vehicle.update(dt, this.mixedSteer, braking, speedMultiplier);
+    if (this.driving && !ending && braking && state.speed <= 0.001) this.changeGear(0);
     this.traffic.update(dt, this.timeSec, { s: state.progress, d: state.lateralOffset, speed: state.speed, previousS, previousD, yaw: state.yaw, previousYaw,
       stopArmActive: this.bus instanceof Bus && this.bus.isStopArmActive(state) });
     if (this.driving && !ending) {
-      this.input.gamepad.haptics.roadEdge(now, roadEdgeStrength(state.lateralOffset, manual, state.speed, this.preset.alpineScenery ? CONFIG.natureBoundary : CONFIG.driving));
+      this.input.gamepad.haptics.roadEdge(now, roadEdgeStrength(state.lateralOffset, manual, state.speed, this.boundary));
     }
 
     // Place the bus on the road.
@@ -311,6 +327,15 @@ export class Game {
     this.bus.animate(dt, state, this.timeSec);
 
     this.world.update(state.progress, this.busPosition, this.timeSec, dt, this.driving && phase === 'running', state.lateralOffset);
+    const propBus = this.driving && !ending ? {
+      s: state.progress, d: state.lateralOffset, yaw: state.yaw, previousS, previousD, previousYaw, speed: state.speed,
+    } : undefined;
+    const coneHits = this.world.props.updateCones(dt, propBus);
+    const snowmanHits = this.world.props.updateSnowmen(dt, propBus);
+    const pumpkinHits = this.world.props.updatePumpkins(dt, propBus);
+    if (pumpkinHits > 0) this.audio.softBump(0.33);
+    if (snowmanHits > 0) this.audio.softBump(0.28);
+    if (coneHits > 0) this.audio.softBump(0.45);
     if (this.world.weather) this.audio.setRainLevel(this.world.weather.rainAmount);
     const soundActive = this.driving && phase === 'running';
     if (this.world.freightRailway) this.audio.setTrainSound(this.world.freightRailway.soundDistance(this.busPosition), soundActive);
@@ -355,7 +380,7 @@ export class Game {
       inputSource: this.input.getSource(),
       gamepadId: pad?.id ?? '(none)',
       haptics: this.input.gamepad.haptics.getStatus(),
-      gear: `${this.vehicle.gearbox.getGear()} / 5 (cruise ${(this.vehicle.getCruisingSpeed() * 3.6).toFixed(1)} km/h)`,
+      gear: `${this.vehicle.gearbox.getGear() === 0 ? 'P' : this.vehicle.gearbox.getGear()} / 5 (cruise ${(this.vehicle.getCruisingSpeed() * 3.6).toFixed(1)} km/h)`,
       steeringAxis: cal && pad && cal.gamepadId === pad.id ? `${cal.steeringAxis}${cal.invertAxis ? ' (inv)' : ''}` : `${CONFIG.gamepad.defaultAxis} (default)`,
       rawSteering: this.input.gamepad.getRaw(),
       gamepadAxes: pad ? pad.axes.map((value, axis) => `${axis}:${value.toFixed(3)}`).join(' ') : '(none)',

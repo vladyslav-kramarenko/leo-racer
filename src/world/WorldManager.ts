@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CONFIG } from '../game/config';
+import { farmHills, farmSkyDecor } from './FarmScenery';
 import { ChunkManager } from './ChunkManager';
 import { AlpineScenery, alpinePropClear, alpineGroundHeight } from './AlpineScenery';
 import { Guideway } from './Guideway';
@@ -46,6 +47,7 @@ export class WorldManager {
   private readonly terrainTile = 24;
   private readonly skyStyle: SkyPreset;
   private readonly scenicHigh: boolean;
+  private readonly farmDecor: THREE.Group | null;
   private readonly fog: THREE.Fog;
   private readonly rainFogColor = new THREE.Color('#bacbd7');
 
@@ -58,7 +60,9 @@ export class WorldManager {
     this.road = new RoadGenerator(preset.road.curve);
 
     this.scenicHigh = !!highRenderer && !!preset.alpineScenery;
-    this.skyStyle = this.scenicHigh ? {
+    const farmHigh = !!highRenderer && preset.id === 'farm';
+    this.skyStyle = farmHigh ? { ...preset.sky, top:'#3199e6', horizon:'#bde4f5', fogColor:'#c8e3d9', fogNear:125, fogFar:260,
+      sunColor:'#fff0ce', sunIntensity:2.15, hemiSky:'#deefff', hemiGround:'#8ea34d', hemiIntensity:1.25 } : this.scenicHigh ? {
       ...preset.sky,
       top: '#268ee5', horizon: '#acd9f5', fogColor: '#9dc9ed', fogNear: 170, fogFar: 430,
       sunColor: '#fff3da', sunIntensity: 2.15, hemiSky: '#d6ecff', hemiGround: '#68844a', hemiIntensity: 1.20,
@@ -89,11 +93,13 @@ export class WorldManager {
     }
     this.group.add(this.hemi, this.sun, this.sun.target);
 
-    this.sky = createSkyDome(sky, this.scenicHigh);
-    this.hills = createHills(sky.hills, this.scenicHigh);
+    this.sky = createSkyDome(sky, this.scenicHigh || farmHigh);
+    this.hills = farmHigh ? farmHills() : createHills(sky.hills, !!highRenderer);
+    this.farmDecor = preset.id === 'farm' ? farmSkyDecor(farmHigh) : null;
+    if (this.farmDecor) this.group.add(this.farmDecor);
     this.skyline = preset.sky.skyline ? createSkyline(preset.sky.skyline, preset.sky.night?.windowColors) : null;
     if (this.skyline) this.group.add(this.skyline);
-    this.terrainTexture = createTerrainTexture(this.scenicHigh ? { ...preset.terrain, base: '#79a84a', speckles: ['#5b9039', '#a6c85c', '#497f35'], patches: ['#b2ce70', '#568b40', '#90b552'] } : preset.terrain);
+    this.terrainTexture = createTerrainTexture(farmHigh ? { ...preset.terrain, base:'#8caf43', speckles:['#83a341','#a6bd55','#71983c'], patches:['#a9be55','#7b9f43','#9eb94e'] } : this.scenicHigh ? { ...preset.terrain, base: '#79a84a', speckles: ['#5b9039', '#a6c85c', '#497f35'], patches: ['#b2ce70', '#568b40', '#90b552'] } : preset.terrain);
     const size = CONFIG.world.terrainSize;
     this.terrainTexture.repeat.set(size / this.terrainTile, size / this.terrainTile);
     this.terrain = new THREE.Mesh(
@@ -104,7 +110,8 @@ export class WorldManager {
     this.terrain.receiveShadow = preset.alpineScenery === true;
     this.group.add(this.sky, this.hills, this.terrain);
 
-    this.chunks = new ChunkManager(this.road, preset.road, preset.terrain.bands, !!highRenderer && !!preset.alpineScenery);
+    const farmBands = farmHigh ? preset.terrain.bands?.flatMap(b => Array.from({length:Math.ceil((b.to-b.from)/3.5)},(_,i)=>({...b,from:b.from+i*3.5,to:Math.min(b.to,b.from+(i+1)*3.5),color:(b.color==='#b58c5c'||b.color==='#a47a56') ? ['#b8a25c','#c4b270'][i%2] : ['#a3b64b','#bac459','#c6bc57'][i%3]}))) : preset.terrain.bands;
+    this.chunks = new ChunkManager(this.road, farmHigh ? {...preset.road,asphalt:'#a97249',asphaltSpeckle:'#c18c5e',shoulder:'#c5a76b'} : preset.road, farmBands, !!highRenderer && !!preset.alpineScenery);
     if (preset.alpineScenery) this.chunks.group.traverse(object => {
       if (object instanceof THREE.Mesh) object.receiveShadow = true;
     });
@@ -116,7 +123,7 @@ export class WorldManager {
     const props = this.scenicHigh ? { ...preset.props, perChunk: [24, 30] as [number, number],
       items: preset.props.items.map(item => item.kind === 'flowers' ? { ...item, weight: 7, maxPerChunk: 5 } : item) } : preset.props;
     this.props = new ObjectSpawner(this.road, props, this.chunks.poolSize, preset.sky.night,
-      this.alpine ? alpinePropClear : undefined, this.alpine ? alpineGroundHeight : undefined, !!highRenderer);
+      this.alpine ? alpinePropClear : undefined, this.alpine ? alpineGroundHeight : undefined, !!highRenderer, farmHigh, preset.freightRailway?.offset);
     applyGroundCutouts(this.terrain.material as THREE.MeshLambertMaterial, this.props.groundCutouts, this.props.groundCutoutRotations);
     this.chunks.onChunkAssigned((slot, index) => this.props.populate(slot, index));
     this.nightLighting = preset.sky.night ? new NightLighting(this.road, preset.props, preset.sky.night, this.chunks.poolSize) : null;
@@ -181,6 +188,7 @@ export class WorldManager {
 
     this.sky.position.set(focus.x, 0, focus.z);
     this.hills.position.set(focus.x, 0, focus.z);
+    this.farmDecor?.position.set(focus.x,0,focus.z);
     this.skyline?.position.set(focus.x, 0, focus.z);
     if (this.alpine) {
       // Follow the visible road rather than spending shadow resolution behind the bus.
@@ -273,7 +281,7 @@ function createHills(hills: HillsPreset, detailed = false): THREE.Mesh {
   const parts: Parameters<typeof buildColoredGeometry>[0] = [];
   const radius = CONFIG.camera.far * 0.75;
   const count = hills.alpineRelief ? 25 : 46;
-  if (hills.snowCap) {
+  if (hills.snowCap || detailed) {
     const mesh = new THREE.Mesh(createMountainRange(hills, radius, count, detailed),
       new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, fog: hills.alpineRelief === true }));
     mesh.frustumCulled = false;

@@ -417,12 +417,12 @@ export class AudioManager {
   }
 
   /** Quiet, rounded toy-car contact; no crash, breaking glass or alarm sound. */
-  softBump(): void {
+  softBump(volume = 1): void {
     const ctx = this.ctx;
     if (!ctx || !this.master || !this.enabled || this.backgrounded) return;
     const now = ctx.currentTime;
     // Short hollow toy-plastic knock with midrange content audible on phone speakers.
-    tone(ctx, this.master, now, 'triangle', [220, 330], 0.12, 0.012, 0.14, 1100);
+    tone(ctx, this.master, now, 'triangle', [220, 330], 0.12 * volume, 0.012, 0.14, 1100);
     this.whiteNoise ??= createWhiteNoise(ctx, 1);
     const source = ctx.createBufferSource();
     source.buffer = this.whiteNoise;
@@ -432,7 +432,7 @@ export class AudioManager {
     filter.Q.value = 0.85;
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(0.16, now + 0.012);
+    gain.gain.linearRampToValueAtTime(0.16 * volume, now + 0.012);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
     source.connect(filter).connect(gain).connect(this.master);
     source.onended = () => { source.disconnect(); filter.disconnect(); gain.disconnect(); };

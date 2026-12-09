@@ -67,6 +67,8 @@ export const CONFIG = {
   /** One higher gear after each uninterrupted driving interval. */
   automaticGearbox: { shiftIntervalSec: 7, asphaltLimit: 3.3 },
 
+  /** Bus centre can reach the shoulder; its outer wheels approach the gravel edge before pushback. */
+  shoulderBoundary: { softLimit: 5.4, hardLimit: 6.3 },
   /** Nature allows shoulder driving and a short excursion onto grass. */
   natureBoundary: { softLimit: 5.8, hardLimit: 7.0 },
 

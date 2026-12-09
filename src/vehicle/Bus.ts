@@ -4,9 +4,9 @@ import type { VehicleState } from '../driving/VehicleController';
 import { CONFIG } from '../game/config';
 import { box, buildColoredGeometry, cyl, ico, makeCanvas, type ColoredPart } from '../world/geometry';
 import type { VehicleModel } from './VehicleModel';
+import { busShellGeometry } from './BusShell';
 
 const BUS_YELLOW = '#ffc21a';
-const ROOF_YELLOW = '#ffd34f';
 const BLACK = '#26282c';
 const DARK = '#3a3d42';
 const GLASS = '#a6dcff';
@@ -27,14 +27,6 @@ interface BrakeLight {
 
 const rbox = (w: number, h: number, d: number, r: number, segments = 3) => new RoundedBoxGeometry(w, h, d, segments, r);
 
-/** Upper half of a cylinder lying along Z, squashed into a gently domed roof. */
-function domedRoof(width: number, length: number, rise: number): THREE.BufferGeometry {
-  const g = new THREE.CylinderGeometry(width / 2, width / 2, length, 18, 1, false, Math.PI / 2, Math.PI);
-  g.rotateX(Math.PI / 2);
-  g.scale(1, rise / (width / 2), 1);
-  return g;
-}
-
 /** Black arch over a wheel on the body side (half torus in the YZ plane). */
 function wheelArch(x: number, z: number): ColoredPart {
   const g = new THREE.TorusGeometry(0.7, 0.07, 6, 14, Math.PI);
@@ -44,10 +36,6 @@ function wheelArch(x: number, z: number): ColoredPart {
 
 function bodyParts(): ColoredPart[] {
   const parts: ColoredPart[] = [
-    // Body shell with rounded edges and a domed roof.
-    { geometry: rbox(2.5, 2.0, 6.2, 0.18, 4), color: BUS_YELLOW, position: [0, 1.55, 0.4] },
-    { geometry: domedRoof(2.44, 6.0, 0.32), color: ROOF_YELLOW, position: [0, 2.5, 0.4] },
-
     // Hood, sloping slightly down to the front, with black fenders over the front wheels.
     { geometry: rbox(2.1, 1.0, 1.6, 0.22, 4), color: BUS_YELLOW, position: [0, 1.08, -3.42], rotation: [-0.05, 0, 0] },
     { geometry: rbox(0.5, 0.34, 1.4, 0.14), color: BLACK, position: [-1.05, 1.0, FRONT_AXLE_Z] },
@@ -91,8 +79,7 @@ function bodyParts(): ColoredPart[] {
     { geometry: rbox(0.42, 0.6, 0.05, 0.03, 1), color: BLACK, position: [0.25, 2.0, 3.53] },
     { geometry: box(0.3, 0.05, 0.06), color: CHROME, position: [0.3, 1.45, 3.54] },
 
-    // Boards for the SCHOOL BUS signs on the roof edge.
-    { geometry: rbox(2.36, 0.36, 0.30, 0.12, 3), color: BUS_YELLOW, position: [0, 2.49, 3.39] },
+    // Flush SCHOOL BUS sign mounts on the continuous body shell.
     { geometry: rbox(1.12, 0.23, 0.045, 0.025, 2), color: BLACK, position: [0, 2.51, 3.55] },
     { geometry: rbox(1.56, 0.3, 0.06, 0.03, 1), color: BLACK, position: [0, 2.68, -2.63] },
 
@@ -178,7 +165,9 @@ export class Bus implements VehicleModel {
 
   constructor() {
     const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-    this.body.add(new THREE.Mesh(buildColoredGeometry(bodyParts()), material));
+    const shell = new THREE.Mesh(busShellGeometry(), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: false }));
+    shell.name = 'continuous-bus-shell';
+    this.body.add(shell, new THREE.Mesh(buildColoredGeometry(bodyParts()), material));
     this.body.add(...createSchoolBusSigns(), createRearCabinWindow());
     this.body.add(this.createStopArm(material));
 

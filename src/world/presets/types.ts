@@ -56,6 +56,7 @@ export type PropKind =
   | 'windmill'
   | 'tractor'
   | 'autumnTree'
+  | 'roadPumpkin'
   | 'pumpkinPile'
   | 'pumpkinPatch'
   | 'harvestStand'
@@ -108,6 +109,8 @@ export interface HillsPreset {
   width: [number, number];
   /** Optional snow cap colour for mountains. */
   snowCap?: string;
+  /** High-detail snowline, expressed as a relief band index (0–8). */
+  detailedSnowline?: number;
   /** Optional less uniform mountain skyline; preserves legacy worlds by default. */
   alpineRelief?: boolean;
 }
@@ -187,6 +190,8 @@ export interface PropsPreset {
   shoulderProp?: PropKind;
   /** Distance of the shoulder row from the road edge (default -1.6, i.e. on the shoulder). */
   shoulderDistance?: number;
+  /** Place the shoulder row on both sides instead of alternating sides. */
+  shoulderBothSides?: boolean;
   items: PropSpec[];
 }
 

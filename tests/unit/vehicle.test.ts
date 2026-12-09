@@ -224,3 +224,35 @@ describe('Nature shoulder driving', () => {
     expect(shoulderSpeedScale(7)).toBeCloseTo(0.5);
   });
 });
+
+
+describe('shared shoulder and solid farm fences', () => {
+  it('permits stable slow shoulder cruising on both sides', () => {
+    for (const side of [-1, 1]) {
+      const v = new VehicleController(CONFIG.driving, CONFIG.shoulderBoundary);
+      v.state.lateralOffset = 5.1 * side;
+      drive(v, 10, () => 0);
+      expect(v.state.lateralOffset).toBeCloseTo(5.1 * side, 5);
+      expect(v.state.speed).toBeCloseTo(speed * 0.7, 5);
+      expect(drive(v, 10, () => side)).toBeLessThanOrEqual(CONFIG.shoulderBoundary.hardLimit + 1e-9);
+      drive(v, 5, () => 0);
+      expect(Math.abs(v.state.lateralOffset)).toBeLessThanOrEqual(CONFIG.shoulderBoundary.softLimit + 0.01);
+      expect(Math.abs(v.state.lateralOffset)).toBeGreaterThan(4);
+    }
+  });
+
+  it('never lets the angled bus through the farm fence, including fast steering', () => {
+    const fenceOffset = 7.5;
+    for (const side of [-1, 1]) {
+      const v = new VehicleController(CONFIG.driving, { ...CONFIG.shoulderBoundary, fenceOffset });
+      for (let i = 0; i < 1800; i++) {
+        const s = v.update(1/60, side, false, i < 600 ? 3 : 1);
+        const edge = Math.abs(s.lateralOffset) + 1.35 * Math.abs(Math.cos(s.yaw)) + 4.3 * Math.abs(Math.sin(s.yaw));
+        expect(edge).toBeLessThanOrEqual(fenceOffset - 0.15 + 1e-9);
+      }
+      drive(v, 4, () => 0);
+      expect(Math.abs(v.state.lateralOffset)).toBeGreaterThan(4);
+      expect(Math.abs(v.state.lateralOffset)).toBeLessThanOrEqual(CONFIG.shoulderBoundary.softLimit + 0.01);
+    }
+  });
+});

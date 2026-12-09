@@ -30,6 +30,16 @@ describe('automatic gearbox', () => {
     expect(advance(box, 3, 1)).toBe(4);
   });
 
+  it('parks on full brake stop and returns to first on release', () => {
+    const box = new AutomaticGearbox();
+    expect(box.update(0, 0, true, false, false, false)).toBe(1);
+    expect(box.update(0.1, 3, true, true, false, true)).toBe(1);
+    expect(box.update(0.1, 1, true, true, false, false)).toBe(0);
+    expect(box.update(0.1, 0, true, true, false, false)).toBe(0);
+    expect(box.contact(0)).toBe(0);
+    expect(box.update(0.1, 0, true, false, false, false)).toBe(1);
+  });
+
   it('limits gears on the shoulder, downshifts on braking and ignores manual mode', () => {
     const box = new AutomaticGearbox();
     box.update(0, 3, true, false, false, true);

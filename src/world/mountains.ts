@@ -14,7 +14,8 @@ export function createMountainRange(hills: HillsPreset, radius: number, count = 
   const colors: number[] = [];
   const snow = new THREE.Color(hills.snowCap ?? '#f4f8fb');
   const sculpted = hills.alpineRelief === true;
-  const rich = sculpted && detailed;
+  const rich = detailed;
+  const snowy = hills.snowCap !== undefined;
   const sides = rich ? 32 : SIDES;
 
   for (let i = 0; i < count; i++) {
@@ -32,12 +33,13 @@ export function createMountainRange(hills: HillsPreset, radius: number, count = 
     const offsetX = (rng() - 0.5) * width * 0.22;
     const offsetZ = (rng() - 0.5) * width * 0.22;
     const ridgeScale = Array.from({ length: sides }, (_, j) =>
-      (rich ? 0.88 + 0.18 * Math.cos(j * 1.57) + 0.10 * Math.sin(j * 0.83) : j % 2 === 0 ? 1.04 : 0.82) * (0.9 + rng() * 0.2));
+      (rich ? snowy ? 0.88 + 0.18 * Math.cos(j * 1.57) + 0.10 * Math.sin(j * 0.83) : 0.97 + 0.045 * Math.sin(j * 0.51 + i) : j % 2 === 0 ? 1.04 : 0.82) * (0.9 + rng() * 0.2));
     const angles = Array.from({ length: sides }, (_, j) => yaw + j / sides * Math.PI * 2);
     const ring = (level: number, spread: number, jitter: number): Point[] =>
       angles.map((theta, j) => {
-        const t = level + (rng() - 0.5) * jitter;
-        const r = width * spread * ridgeScale[j] * (0.91 + rng() * 0.18);
+        const t = level + (rng() - 0.5) * jitter * (rich && !snowy ? 0.35 : 1);
+        const r = width * (rich && !snowy ? 0.92 * Math.sqrt(Math.max(0, 1 - level * level)) : spread)
+          * ridgeScale[j] * (rich && !snowy ? 0.97 + rng() * 0.06 : 0.91 + rng() * 0.18);
         return [cx + offsetX * t + Math.cos(theta) * r, -1 + height * t,
           cz + offsetZ * t + Math.sin(theta) * r];
       });
@@ -64,23 +66,23 @@ export function createMountainRange(hills: HillsPreset, radius: number, count = 
       const ledges = [base, ring(0.15, 0.81, 0.10), ring(0.28, 0.71, 0.12), shoulder,
         ring(0.45, 0.54, 0.12), ring(0.55, 0.43, 0.12), ring(0.64, 0.35, 0.14),
         ring(0.73, 0.26, 0.12), ring(0.83, 0.19, 0.09), ring(0.92, 0.10, 0.05)];
-      const slate = rock.clone().lerp(new THREE.Color('#365979'), 0.30);
-      const granite = rock.clone().lerp(new THREE.Color('#b4b3ab'), 0.28);
-      const icy = snow.clone().lerp(new THREE.Color('#719cc7'), 0.28);
+      const slate = sculpted ? rock.clone().lerp(new THREE.Color('#365979'), 0.30) : rock.clone().multiplyScalar(snowy ? 0.83 : 0.96);
+      const granite = sculpted ? rock.clone().lerp(new THREE.Color('#b4b3ab'), 0.28) : rock.clone().multiplyScalar(snowy ? 1.20 : 1.04);
+      const icy = snow.clone().lerp(sculpted ? new THREE.Color('#719cc7') : rock, 0.28);
       for (let k = 0; k < ledges.length - 1; k++) {
         for (let j = 0; j < sides; j++) {
           const n = (j + 1) % sides;
           const gully = Math.sin(j * 1.17 + i * 2.3) + 0.42 * Math.cos(j * 0.61 + i);
-          const threshold = 6.0 + gully * 1.65;
+          const threshold = snowy ? (hills.detailedSnowline ?? 6.0) + gully * 1.65 : Infinity;
           const a = k >= threshold ? snow : k % 3 === 1 ? granite : slate;
           const b = k + 0.55 >= threshold ? (gully > 0.3 ? icy : snow) : k % 3 === 1 ? rock : granite;
-          const shade = 0.88 + 0.18 * rng();
+          const shade = snowy ? 0.88 + 0.18 * rng() : 0.96 + 0.08 * rng();
           face(ledges[k][j], ledges[k+1][j], ledges[k][n], a, shade);
           face(ledges[k][n], ledges[k+1][j], ledges[k+1][n], b, shade * (0.94 + 0.12 * rng()));
         }
       }
       const upper = ledges[ledges.length - 1];
-      for (let j = 0; j < sides; j++) face(upper[j], summit, upper[(j + 1) % sides], j % 3 === 0 ? icy : snow, 0.96 + rng() * 0.04);
+      for (let j = 0; j < sides; j++) face(upper[j], summit, upper[(j + 1) % sides], snowy ? (j % 3 === 0 ? icy : snow) : rock, 0.96 + rng() * 0.04);
       continue;
     }
     strip(base, shoulder, rock);

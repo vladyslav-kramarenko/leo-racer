@@ -6,6 +6,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 export interface ColoredPart {
   geometry: THREE.BufferGeometry;
   color: THREE.ColorRepresentation;
+  /** Retain deliberately painted vertex colors when baking this part. */
+  preserveColor?: boolean;
   position?: [number, number, number];
   rotation?: [number, number, number];
   scale?: [number, number, number];
@@ -41,7 +43,7 @@ export function buildColoredGeometry(parts: ColoredPart[], preserveNormals = fal
       colors[i * 3 + 1] = color.g;
       colors[i * 3 + 2] = color.b;
     }
-    g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    if (!part.preserveColor || !g.hasAttribute('color')) g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     return g;
   });
   const merged = mergeGeometries(baked, false);

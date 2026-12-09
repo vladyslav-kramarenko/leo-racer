@@ -228,27 +228,27 @@ test('wheel gear bindings persist and shift once per press', async ({ page }) =>
   await expect(page.getByRole('button', { name: 'Done', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Done', exact: true }).click();
   await page.getByTestId('resume-button').click();
-  await expect.poll(gear).toMatch(/^3 \/ 5/);
+  await expect.poll(gear).toMatch(/^1 \/ 5/);
   await press(-1);
   await page.waitForTimeout(200);
   await press(2);
-  await expect.poll(gear).toMatch(/^4 \/ 5/);
+  await expect.poll(gear).toMatch(/^2 \/ 5/);
   await page.waitForTimeout(300);
-  await expect.poll(gear).toMatch(/^4 \/ 5/);
+  await expect.poll(gear).toMatch(/^2 \/ 5/);
   await expect.poll(async () => (await state(page)).speed).toBeGreaterThan(cruise);
   await page.reload();
   await page.getByTestId('start-button').click();
-  await expect.poll(gear).toMatch(/^3 \/ 5/);
+  await expect.poll(gear).toMatch(/^1 \/ 5/);
   await expect.poll(() => page.evaluate(() =>
     (window as unknown as { __leo: { live(): { gamepadId: string } } }).__leo.live().gamepadId,
   )).toBe('Gear Wheel');
   await press(2);
-  await expect.poll(gear).toMatch(/^4 \/ 5/);
+  await expect.poll(gear).toMatch(/^2 \/ 5/);
   await page.evaluate(() => (window as unknown as { __leo: { endSession(): void } }).__leo.endSession());
   await press(-1);
   await page.waitForTimeout(200);
   await press(3);
-  await expect.poll(gear).toMatch(/^4 \/ 5/);
+  await expect.poll(gear).toMatch(/^2 \/ 5/);
 });
 
 test('holding forward boosts speed, releasing restores cruise and brake overrides gas', async ({ page }) => {
@@ -567,7 +567,9 @@ test('gear numerals have a visible SVG viewport on narrow and landscape screens'
   await page.setViewportSize({ width: 360, height: 780 });
   await startDriving(page);
   const badge = page.getByTestId('gear-indicator');
-  for (const [key, gear] of [['ShiftRight', '4'], ['ShiftLeft', '3'], ['ShiftLeft', '2'], ['ShiftLeft', '1'], ['ShiftRight', '2'], ['ShiftRight', '3'], ['ShiftRight', '4'], ['ShiftRight', '5']]) {
+  await expect(badge).toHaveAttribute('aria-label', 'Gear 1');
+  await expect(badge).toHaveAttribute('data-direction', 'up');
+  for (const [key, gear] of [['ShiftRight', '2'], ['ShiftLeft', '1'], ['ShiftRight', '2'], ['ShiftRight', '3'], ['ShiftRight', '4'], ['ShiftRight', '5']]) {
     await page.keyboard.press(key);
     await expect(badge).toHaveAttribute('aria-label', 'Gear ' + gear);
     await expect(badge.locator('.gear-indicator-number')).toHaveAttribute('data-gear', gear);

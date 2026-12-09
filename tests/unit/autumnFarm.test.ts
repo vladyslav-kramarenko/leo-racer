@@ -17,10 +17,14 @@ describe('Autumn Farm', () => {
     expect(preset.name).toBe('Farm');
     expect(preset.road.centerLine).toBeNull();
     expect(preset.road.edgeLine).toBeNull();
-    for (const kind of ['barn', 'cow', 'sheep', 'windmill', 'tractor', 'pumpkinPatch', 'harvestStand', 'autumnTree', 'cornRows']) {
+    for (const kind of ['barn', 'cow', 'sheep', 'tractor', 'pumpkinPatch', 'harvestStand', 'autumnTree', 'cornRows']) {
       expect(preset.props.items.some((spec) => spec.kind === kind), kind).toBe(true);
     }
     expect(preset.props.items.some((spec) => spec.kind === 'roundTree')).toBe(false);
+    const farmstead = buildPropModel('barn');
+    expect(farmstead.parts?.some(p => p.anim.type === 'spin')).toBe(true);
+    farmstead.body.dispose();
+    farmstead.parts?.forEach(p => p.geometry.dispose());
   });
 
   it('keeps the full harvest scenes and roadside pumpkins outside the driving corridor', () => {
