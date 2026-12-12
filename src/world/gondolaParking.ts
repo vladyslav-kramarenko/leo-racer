@@ -29,6 +29,7 @@ export function gondolaParkingParts(detailed: boolean): ColoredPart[] {
     const g=buildColoredGeometry(i===3 ? pickupParts(colors[i]) : carParts(colors[i]),detailed);
     // All cars face the aisle; the empty third stall keeps the lot readable.
     g.scale(0.88,0.88,0.88);
+    // Front faces the aisle toward the station access lane.
     g.translate(x,0.115,-2.8);
     parts.push({geometry:g,color:'#ffffff',preserveColor:true});
   }
