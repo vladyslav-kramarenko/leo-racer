@@ -1,5 +1,6 @@
 import type * as THREE from 'three';
 import { buildColoredGeometry } from '../world/geometry';
+import { bcPoliceParts } from '../world/bcPolice';
 import type { TrafficKind } from '../world/presets/types';
 import { skiPickupParts, snowplowParts } from '../world/winterVehicles';
 import { alpineSuvParts, canoeVanParts, parkShuttleParts } from '../world/alpineVehicles';
@@ -43,7 +44,7 @@ export interface TrafficVehicle {
 }
 
 /** Geometry variants per kind (cars come in several colours). Built once, shared by the pool. */
-export function buildTrafficGeometries(kinds: readonly TrafficKind[], preserveNormals = false): Map<TrafficKind, THREE.BufferGeometry[]> {
+export function buildTrafficGeometries(kinds: readonly TrafficKind[], preserveNormals = false, bcPolice = false): Map<TrafficKind, THREE.BufferGeometry[]> {
   const out = new Map<TrafficKind, THREE.BufferGeometry[]>();
   for (const kind of new Set(kinds)) {
     switch (kind) {
@@ -95,7 +96,7 @@ export function buildTrafficGeometries(kinds: readonly TrafficKind[], preserveNo
         break;
       case 'police':
         // Two frames of the flashing light bar; the manager alternates them.
-        out.set(kind, [buildColoredGeometry(policeParts('red')), buildColoredGeometry(policeParts('blue'))]);
+        out.set(kind, (['red', 'blue'] as const).map(lit => buildColoredGeometry(bcPolice ? bcPoliceParts(lit) : policeParts(lit), bcPolice || preserveNormals)));
         break;
     }
   }
