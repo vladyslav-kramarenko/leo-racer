@@ -1011,3 +1011,34 @@ body {
 .child-world-panel .world-card span { line-height: 1.2; }
 #app:has(.child-world-trigger:not(.hidden)) .diagnostics { top: calc(68px + env(safe-area-inset-top, 0px)); }
 
+
+/* Touch steering guide: matches the 72% non-brake area without intercepting taps. */
+.touch-steering-guide {
+  position: absolute;
+  inset: 0 0 28%;
+  pointer-events: none;
+}
+.touch-turn {
+  position: absolute;
+  top: 58%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: clamp(44px, 8vw, 68px);
+  height: clamp(44px, 8vw, 68px);
+  border-radius: 50%;
+  background: rgba(20, 32, 45, 0.16);
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  color: rgba(255, 255, 255, 0.8);
+  font-size: clamp(24px, 5vw, 38px);
+  line-height: 1;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+.touch-turn.left { left: max(12px, env(safe-area-inset-left, 0px)); }
+.touch-turn.right { right: max(12px, env(safe-area-inset-right, 0px)); }
+.touch-steering-guide[data-direction="-1"] .left,
+.touch-steering-guide[data-direction="1"] .right {
+  background: rgba(20, 32, 45, 0.48);
+  border-color: #fff;
+  color: #fff;
+}

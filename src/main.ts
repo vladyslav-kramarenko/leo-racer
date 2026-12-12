@@ -10,10 +10,10 @@ import type { SessionState } from './session/SessionState';
 import { ChildWorldMenu } from './ui/ChildWorldMenu';
 import { DiagnosticsOverlay } from './ui/DiagnosticsOverlay';
 import { createAddDrawingScreen, createManageDrawingsScreen } from './ui/DrawingDialog';
-import { downloadJson } from './ui/dom';
+import { downloadJson, h } from './ui/dom';
 import { EndScreen } from './ui/EndScreen';
 import { GearIndicator } from './ui/GearIndicator';
-import { ParentGesture, ParentMenu, type TiltStatus } from './ui/ParentMenu';
+import { ParentGesture, ParentMenu, type TiltStatus, type MobileSteeringMode } from './ui/ParentMenu';
 import { StartScreen } from './ui/StartScreen';
 import { TouchBrakeIndicator } from './ui/TouchBrakeIndicator';
 import { createWheelSetupScreen } from './ui/WheelSetup';
@@ -63,6 +63,7 @@ async function main(): Promise<void> {
   game.setCalibration(settings.calibration);
   game.input.setDefaultHorn(settings.defaultHorn);
   game.input.tilt.setInverted(settings.tiltInvert);
+  game.input.touchBrake.setSteeringEnabled(settings.touchSteering);
   game.boot();
 
   // CREATE layer → WORLD: drawings become sprite sources.
@@ -86,6 +87,15 @@ async function main(): Promise<void> {
   brakeIndicator.mount(root);
   game.input.touchBrake.onChange((braking) => brakeIndicator.setVisible(braking));
 
+  const touchSteeringGuide = h('div', { class: 'touch-steering-guide hidden', 'aria-hidden': 'true', 'data-testid': 'touch-steering-guide' },
+    h('span', { class: 'touch-turn left' }, '❮'), h('span', { class: 'touch-turn right' }, '❯'));
+  root.append(touchSteeringGuide);
+  const syncTouchSteering = () => touchSteeringGuide.classList.toggle('hidden',
+    !settings.touchSteering || game.isPaused() || game.session.phase !== 'running');
+  game.input.touchBrake.onSteeringChange(direction => {
+    touchSteeringGuide.dataset.direction = String(direction);
+  });
+
   const gearIndicator = new GearIndicator();
   gearIndicator.mount(root);
   game.onGearChange((gear, previous) => gearIndicator.show(gear, previous));
@@ -98,13 +108,17 @@ async function main(): Promise<void> {
     if (phase === 'finished') endScreen.show();
     else if (phase === 'running') endScreen.hide();
     syncScreenAwake();
+    syncTouchSteering();
   });
 
   // Tilt: automatic on touch-first devices unless the parent decided otherwise.
   let tiltFailed = false;
-  const wantsTilt = () => settings.tiltEnabled ?? TiltInput.isTouchFirst();
+  const mobileSteering = (): MobileSteeringMode => settings.touchSteering ? 'touch' : settings.tiltEnabled === null ? 'auto' : settings.tiltEnabled ? 'tilt' : 'off';
+  const wantsTilt = () => !settings.touchSteering && (settings.tiltEnabled ?? TiltInput.isTouchFirst());
   const enableTilt = async (): Promise<TiltStatus> => {
+    if (!wantsTilt()) return 'off';
     const ok = await game.input.tilt.enable();
+    if (!wantsTilt()) return 'off';
     tiltFailed = !ok;
     return ok ? 'on' : 'unavailable';
   };
@@ -157,6 +171,7 @@ async function main(): Promise<void> {
     const paused = parentMenuPaused || worldMenuPaused || appHidden;
     if (paused) gearIndicator.hide();
     game.setPaused(paused);
+    syncTouchSteering();
     audio.setDucked(parentMenuPaused || worldMenuPaused);
     audio.setEnabled(settings.soundOn && !appHidden);
     audio.setBackgrounded(appHidden);
@@ -235,9 +250,13 @@ async function main(): Promise<void> {
       },
       tiltStatus,
       tiltSignal,
-      setTiltEnabled: async (enabled) => {
-        settings = saveSettings({ tiltEnabled: enabled });
-        if (!enabled) {
+      mobileSteering,
+      setMobileSteering: async (mode) => {
+        settings = saveSettings({ touchSteering: mode === 'touch',
+          tiltEnabled: mode === 'auto' ? null : mode === 'tilt' });
+        game.input.touchBrake.setSteeringEnabled(settings.touchSteering);
+        syncTouchSteering();
+        if (!wantsTilt()) {
           game.input.tilt.disable();
           tiltFailed = false;
           return 'off';
@@ -276,6 +295,7 @@ async function main(): Promise<void> {
     if (fullscreen) void toggleFullscreen();
     if (resumedSession) game.session.restoreAfterWorldChange(resumedSession);
     game.startDriving();
+    syncTouchSteering();
     syncScreenAwake();
     childWorldMenu.setAvailable(game.session.phase === 'running');
     // Parent gestures only once driving started, so the start screen stays simple.
