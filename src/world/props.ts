@@ -6,6 +6,7 @@ import { quarry } from './quarry';
 import { pipeTrench } from './pipeTrench';
 import { wildlife, wildlifeBridge } from './wildlife';
 import { firTier } from './firGeometry';
+import { gondolaParkingParts } from './gondolaParking';
 import { alpineWaterfall } from './alpineWaterfall';
 import { autumnTree, cornRows, harvestStand, leafPile, pumpkinPatch, pumpkinPile, roadPumpkin, scarecrow } from './autumnProps';
 import { harvestRide } from './harvestRide';
@@ -629,6 +630,7 @@ function gondola(detailed = false): PropModel {
     { geometry: rbox(6.5, 5, 6.5, 0.3), color: STATION, position: [0, 36.2, 27] },
     { geometry: prism(7.5, 2, 7), color: '#3f4a3a', position: [0, 38.7, 27], rotation: [0, Math.PI / 2, 0] },
   ];
+  parts.push(...gondolaParkingParts(detailed));
   // Little pines dotted on the slopes.
   for (const [x, z] of [
     [-10, 12],
@@ -678,6 +680,7 @@ function gondola(detailed = false): PropModel {
     }).flat();
   const period = 9; // ~1.3 m/s along the cable
   return model(parts, {
+    placementExclusion: [58, 42],
     parts: [
       part(cabins(-1.4, 0, 1), [0, 0, 0], { type: 'slide', vector: step, period }),
       part(cabins(1.4, 1, -1), [0, 0, 0], { type: 'slide', vector: [0, -step[1], -step[2]], period }),
