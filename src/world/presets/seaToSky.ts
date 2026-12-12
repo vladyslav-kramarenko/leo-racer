@@ -61,10 +61,11 @@ export const seaToSky: WorldPreset = {
       { kind: 'gondola', weight: 1, minDistance: 30, maxDistance: 34, scale: [1, 1], maxPerChunk: 1, facing: 'road', side: 'right', every: { chunks: 13, offset: 4 } },
     ],
   },
-  // Sea to Sky highway: campers, the odd sports car zooming past, an RCMP-style patrol.
+  // Sea to Sky highway: campers, sports cars and a BC-inspired patrol SUV.
   freightRailway: { offset: 12, wagons: 5, speed: 20, intervalSec: [14, 24] },
   traffic: {
     enabled: true,
+    bcPolice: true,
     vehicles: ['car', 'camper', 'pickup', 'van', 'car', 'camper', 'sportsCar', 'police'],
     overtaking: ['sportsCar'],
   },
