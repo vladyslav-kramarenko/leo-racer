@@ -219,6 +219,8 @@ export interface TrafficPreset {
   contactShadows?: boolean;
   /** Smooth painted toy finish for this world's traffic. */
   polishedMaterials?: boolean;
+  /** White/blue BC-inspired patrol SUV in Sea to Sky only. */
+  bcPolice?: boolean;
   vehicles: TrafficKind[];
   /** Kinds that come from behind and zoom past the bus here; elsewhere they drive like normal traffic. */
   overtaking?: TrafficKind[];
