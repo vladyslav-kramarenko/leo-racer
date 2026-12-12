@@ -1,14 +1,13 @@
 import { box, buildColoredGeometry, rbox, type ColoredPart } from './geometry';
 import { carParts, pickupParts } from './toyParts';
 
-/** In gondola-local coordinates: the base station occupies x ±4, z -17..-11;
- * the mountainside starts at z=2. The lot sits beside/behind the station
- * on level ground, well away from the highway-facing side of the landmark. */
-export const GONDOLA_PARKING = { minX: 5.2, maxX: 21.8, minZ: -12, maxZ: 0, stalls: 5 } as const;
+/** Standalone roadside parking, local -Z faces the highway.
+ * Scheduled one chunk after the gondola rather than inside its mountain model. */
+export const GONDOLA_PARKING = { minX: -8.3, maxX: 8.3, minZ: -6, maxZ: 6, stalls: 5 } as const;
 export function gondolaParkingParts(detailed: boolean): ColoredPart[] {
   const parts: ColoredPart[] = [
     {geometry:box(16.6,0.10,12),color:'#676b70',position:[13.5,0.06,-6]},
-    {geometry:box(2.0,0.10,3.8),color:'#777a7d',position:[4.5,0.055,-9]},
+    {geometry:box(4.2,0.10,1.1),color:'#777a7d',position:[13.5,0.055,-12.3]},
     {geometry:box(16.6,0.18,0.20),color:'#bdbbb0',position:[13.5,0.13,0]},
     {geometry:box(0.20,0.18,12),color:'#bdbbb0',position:[21.8,0.13,-6]},
     {geometry:box(0.12,1.65,0.12),color:'#8a969b',position:[5.6,0.825,-10.7]},
@@ -32,6 +31,11 @@ export function gondolaParkingParts(detailed: boolean): ColoredPart[] {
     // Front faces the aisle toward the station access lane.
     g.translate(x,0.115,-2.8);
     parts.push({geometry:g,color:'#ffffff',preserveColor:true});
+  }
+  // Recenter all components, including the already-baked parked cars.
+  for (const p of parts) {
+    if (p.position) p.position = [p.position[0]-13.5,p.position[1],p.position[2]+6];
+    else p.geometry.translate(-13.5,0,6);
   }
   return parts;
 }
