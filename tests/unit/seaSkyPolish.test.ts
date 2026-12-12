@@ -7,12 +7,21 @@ import { gondolaParkingParts, GONDOLA_PARKING } from '../../src/world/gondolaPar
 import { buildPropModel } from '../../src/world/props';
 import { ObjectSpawner } from '../../src/world/ObjectSpawner';
 import { RoadGenerator } from '../../src/world/RoadGenerator';
+import { railwayPropClear } from '../../src/world/railClearance';
+import { CONFIG } from '../../src/game/config';
 
 describe('bear, regional patrol and gondola parking', () => {
   it.each([false,true])('keeps a level bear torso and four animated legs (High=%s)', high => {
     const model=wildlife('bear',high);
     expect(model.parts).toHaveLength(5);
     expect(model.parts!.filter(p=>p.anim.type==='wildlifeStride')).toHaveLength(4);
+    // The higher head and raised belly distinguish the reference model from the old squat bear.
+    model.body.computeBoundingBox();
+    expect(model.body.boundingBox!.min.y).toBeGreaterThan(0.5);
+    const head=model.parts![0];
+    head.geometry.computeBoundingBox();
+    expect(head.geometry.boundingBox!.max.y+head.pivot[1]).toBeGreaterThan(2.3);
+    expect(new Set(Array.from(model.body.getAttribute('color').array)).size).toBeGreaterThan(50);
     const p=model.body.getAttribute('position');
     let front=-Infinity, rear=-Infinity;
     for(let i=0;i<p.count;i++){
@@ -58,16 +67,41 @@ describe('bear, regional patrol and gondola parking', () => {
     const model=buildPropModel('gondola',high);
     expect(model.parts).toHaveLength(2);
     expect(model.placementExclusion?.[0]).toBeGreaterThan(44);
+    const parking=buildPropModel('gondolaParking',high);
+    expect(parking.parts).toBeUndefined();
+    expect(parking.placementExclusion).toEqual([24,20]);
+    parking.body.dispose();
     model.body.dispose();model.parts?.forEach(p=>p.geometry.dispose());
   });
-  it('keeps gondola landmarks populated behind the railway on curved chunks',()=>{
+  it.each([false,true])('spawns a separate parking lot in the chunk after each gondola, behind the railway (High=%s)', high=>{
     const p=getPreset('sea-to-sky'), road=new RoadGenerator(p.road.curve);
-    const spawner=new ObjectSpawner(road,p.props,1,undefined,undefined,undefined,false,false,p.freightRailway!.offset);
-    const pool=(spawner as unknown as {pools:Map<string,{active:boolean[];mesh:THREE.InstancedMesh}>}).pools.get('gondola')!;
+    const station=p.props.items.find(x=>x.kind==='gondola')!;
+    const parking=p.props.items.find(x=>x.kind==='gondolaParking')!;
+    expect(parking.every?.chunks).toBe(station.every?.chunks);
+    expect(parking.every?.offset).toBe((station.every?.offset??0)+1);
+    const model=buildPropModel('gondolaParking',high);
+    model.body.computeBoundingBox();
+    const edge=CONFIG.road.halfWidth+CONFIG.road.shoulderWidth;
+    // Test both ends of the random placement interval, not just one seed.
+    for(let chunk=-8;chunk<150;chunk+=13)for(const fraction of [0.4,0.5,0.6]){
+      const s=(chunk+fraction)*CONFIG.world.chunkLength;
+      const f=road.frame(s);
+      const yaw=Math.atan2(f.rx,f.rz);
+      for(const d of [edge+parking.minDistance,edge+parking.maxDistance]){
+        expect(railwayPropClear(road,p.freightRailway!.offset,s,d,1,yaw,model.body.boundingBox!)).toBe(true);
+      }
+    }
+    model.body.dispose();
+    const spawner=new ObjectSpawner(road,p.props,2,undefined,undefined,undefined,high,false,p.freightRailway!.offset);
+    const pools=(spawner as unknown as {pools:Map<string,{active:boolean[];mesh:THREE.InstancedMesh}>}).pools;
+    const stationPool=pools.get('gondola')!, lotPool=pools.get('gondolaParking')!;
     let placed=0;
     for(const chunk of [4,17,30,43,56]){
       spawner.populate(0,chunk);
-      if(pool.active.some(Boolean))placed++;
+      spawner.populate(1,chunk+1);
+      expect(lotPool.active[0]).toBe(false);
+      expect(lotPool.active[1]).toBe(true);
+      if(stationPool.active[0])placed++;
     }
     expect(placed).toBeGreaterThan(0);
   });
