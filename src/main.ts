@@ -10,7 +10,7 @@ import type { SessionState } from './session/SessionState';
 import { ChildWorldMenu } from './ui/ChildWorldMenu';
 import { DiagnosticsOverlay } from './ui/DiagnosticsOverlay';
 import { createAddDrawingScreen, createManageDrawingsScreen } from './ui/DrawingDialog';
-import { downloadJson } from './ui/dom';
+import { downloadJson, h } from './ui/dom';
 import { EndScreen } from './ui/EndScreen';
 import { GearIndicator } from './ui/GearIndicator';
 import { ParentGesture, ParentMenu, type TiltStatus, type MobileSteeringMode } from './ui/ParentMenu';
@@ -87,6 +87,15 @@ async function main(): Promise<void> {
   brakeIndicator.mount(root);
   game.input.touchBrake.onChange((braking) => brakeIndicator.setVisible(braking));
 
+  const touchSteeringGuide = h('div', { class: 'touch-steering-guide hidden', 'aria-hidden': 'true', 'data-testid': 'touch-steering-guide' },
+    h('span', { class: 'touch-turn left' }, '❮'), h('span', { class: 'touch-turn right' }, '❯'));
+  root.append(touchSteeringGuide);
+  const syncTouchSteering = () => touchSteeringGuide.classList.toggle('hidden',
+    !settings.touchSteering || game.isPaused() || game.session.phase !== 'running');
+  game.input.touchBrake.onSteeringChange(direction => {
+    touchSteeringGuide.dataset.direction = String(direction);
+  });
+
   const gearIndicator = new GearIndicator();
   gearIndicator.mount(root);
   game.onGearChange((gear, previous) => gearIndicator.show(gear, previous));
@@ -99,6 +108,7 @@ async function main(): Promise<void> {
     if (phase === 'finished') endScreen.show();
     else if (phase === 'running') endScreen.hide();
     syncScreenAwake();
+    syncTouchSteering();
   });
 
   // Tilt: automatic on touch-first devices unless the parent decided otherwise.
@@ -161,6 +171,7 @@ async function main(): Promise<void> {
     const paused = parentMenuPaused || worldMenuPaused || appHidden;
     if (paused) gearIndicator.hide();
     game.setPaused(paused);
+    syncTouchSteering();
     audio.setDucked(parentMenuPaused || worldMenuPaused);
     audio.setEnabled(settings.soundOn && !appHidden);
     audio.setBackgrounded(appHidden);
@@ -284,6 +295,7 @@ async function main(): Promise<void> {
     if (fullscreen) void toggleFullscreen();
     if (resumedSession) game.session.restoreAfterWorldChange(resumedSession);
     game.startDriving();
+    syncTouchSteering();
     syncScreenAwake();
     childWorldMenu.setAvailable(game.session.phase === 'running');
     // Parent gestures only once driving started, so the start screen stays simple.
