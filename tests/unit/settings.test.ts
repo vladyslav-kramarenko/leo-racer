@@ -56,6 +56,19 @@ describe('saved pedal defaults', () => {
     expect(loadSettings().playTimeMinutes).toBe(5);
   });
 
+  it('defaults to existing tilt behavior and persists explicit backup touch steering', () => {
+    expect(loadSettings().touchSteering).toBe(false);
+    saveSettings({ tiltEnabled: false, touchSteering: true });
+    saveSettings({ soundOn: false });
+    expect(loadSettings().touchSteering).toBe(true);
+    expect(loadSettings().tiltEnabled).toBe(false);
+    saveSettings({ tiltEnabled: true, touchSteering: false });
+    expect(loadSettings().touchSteering).toBe(false);
+    expect(loadSettings().tiltEnabled).toBe(true);
+    values.set('leo.settings', JSON.stringify({ touchSteering: 'true' }));
+    expect(loadSettings().touchSteering).toBe(false);
+  });
+
   it('preserves explicit transmission preferences and defaults to device detection', () => {
     expect(loadSettings().transmission).toBeNull();
     saveSettings({ transmission: 'automatic' });
