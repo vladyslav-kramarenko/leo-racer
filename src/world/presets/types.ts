@@ -29,6 +29,7 @@ export type PropKind =
   | 'viewpoint'
   | 'sailboat'
   | 'gondola'
+  | 'gondolaParking'
   | 'elk'
   | 'moose'
   | 'bear'
