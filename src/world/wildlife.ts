@@ -3,6 +3,7 @@ import { box, buildColoredGeometry, cone, cyl, ico, rbox, type ColoredPart } fro
 import type { PropModel } from './props';
 import { firTier } from './firGeometry';
 import { plushDeer } from './plushDeer';
+import { plushBear } from './plushBear';
 
 export type WildlifeKind = 'elk' | 'moose' | 'bear' | 'bighorn' | 'wolf';
 
@@ -22,9 +23,11 @@ function limb(a: V3, b: V3, ra: number, rb: number, color: string): ColoredPart 
 
 /** Original rounded toy animals; all face -Z with hooves/paws on the ground. */
 export function animalParts(kind: WildlifeKind, articulate = false, plush = false): { body: ColoredPart[]; head: ColoredPart[]; pivot: V3; legs: { parts: ColoredPart[]; pivot: V3; phase: number }[] } {
+  if (kind === 'bear') return plushBear(articulate, plush);
   if (kind === 'elk' && plush) return plushDeer(articulate);
   const legs: { parts: ColoredPart[]; pivot: V3; phase: number }[] = [];
-  const bear = kind === 'bear';
+  // Bear has its own rounded model; legacy proportions below serve other species.
+  const bear: boolean = false;
   const wolf = kind === 'wolf';
   const moose = kind === 'moose';
   const ram = kind === 'bighorn';

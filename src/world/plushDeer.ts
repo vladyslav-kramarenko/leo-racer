@@ -11,10 +11,10 @@ const honey = new THREE.Color('#df9c55');
 const shade = new THREE.Color('#ad6837');
 const cream = new THREE.Color('#ffedcf');
 
-function ellipsoid(cx:number,cy:number,cz:number,rx:number,ry:number,rz:number):Field {
+export function ellipsoid(cx:number,cy:number,cz:number,rx:number,ry:number,rz:number):Field {
   return (x,y,z)=>(Math.hypot((x-cx)/rx,(y-cy)/ry,(z-cz)/rz)-1)*Math.min(rx,ry,rz);
 }
-function union(a:Field,b:Field,k:number):Field {
+export function union(a:Field,b:Field,k:number):Field {
   return (x,y,z)=>{
     const d=a(x,y,z),e=b(x,y,z),h=Math.max(k-Math.abs(d-e),0)/k;
     return Math.min(d,e)-h*h*k*0.25;
@@ -22,7 +22,7 @@ function union(a:Field,b:Field,k:number):Field {
 }
 
 /** Smooth implicit sculpture, sampled once at model creation. */
-function sculpt(field:Field,paint:Paint,min:V3,max:V3,step:number):ColoredPart {
+export function sculpt(field:Field,paint:Paint,min:V3,max:V3,step:number):ColoredPart {
   const size=max.map((v,i)=>Math.ceil((v-min[i])/step));
   const positions:number[]=[],normals:number[]=[],colors:number[]=[];
   const corners:V3[]=[[0,0,0],[1,0,0],[1,1,0],[0,1,0],[0,0,1],[1,0,1],[1,1,1],[0,1,1]];
@@ -92,7 +92,7 @@ function antler(points:V3[],r0:number,r1:number,color:string):ColoredPart[] {
 }
 
 /** Locate a facial detail on the sculpted skin and make it almost flush. */
-function faceDetail(field:Field,origin:V3,direction:V3,width:number,height:number,depth:number,color:string,offset=0):ColoredPart {
+export function faceDetail(field:Field,origin:V3,direction:V3,width:number,height:number,depth:number,color:string,offset=0):ColoredPart {
   const o=new THREE.Vector3(...origin),d=new THREE.Vector3(...direction).normalize();
   let lo=0,hi=1.2;
   for(let i=0;i<22;i++){
