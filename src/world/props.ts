@@ -630,7 +630,6 @@ function gondola(detailed = false): PropModel {
     { geometry: rbox(6.5, 5, 6.5, 0.3), color: STATION, position: [0, 36.2, 27] },
     { geometry: prism(7.5, 2, 7), color: '#3f4a3a', position: [0, 38.7, 27], rotation: [0, Math.PI / 2, 0] },
   ];
-  parts.push(...gondolaParkingParts(detailed));
   // Little pines dotted on the slopes.
   for (const [x, z] of [
     [-10, 12],
@@ -1165,6 +1164,7 @@ const BUILDERS: Record<PropKind, () => PropModel> = {
   viewpoint,
   sailboat,
   gondola,
+  gondolaParking: () => model(gondolaParkingParts(false), { placementExclusion: [24, 20] }),
   elk: () => wildlife('elk'),
   moose: () => wildlife('moose'),
   bear: () => wildlife('bear'),
@@ -1222,6 +1222,7 @@ export function buildPropModel(kind: PropKind, detailedFoliage = false): PropMod
   if (kind === 'iceRink') return iceRink(detailedFoliage);
   if (kind === 'sledHill') return sledHill(detailedFoliage);
   if (kind === 'gondola') return gondola(detailedFoliage);
+  if (kind === 'gondolaParking') return model(gondolaParkingParts(detailedFoliage), { placementExclusion: [24, 20] });
   if (kind === 'wildlifeBridge') return wildlifeBridge(detailedFoliage);
   if (kind === 'bear' && detailedFoliage) return wildlife('bear', true);
   if (kind === 'elk' && detailedFoliage) return wildlife('elk', true);
