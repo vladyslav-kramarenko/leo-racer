@@ -35,6 +35,7 @@ export class TrafficManager {
   private readonly shadows = new Map<TrafficVehicle, THREE.Mesh>();
   private readonly geometries: Map<TrafficKind, THREE.BufferGeometry[]>;
   private readonly material: THREE.Material;
+  private readonly bcPoliceMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: false });
   private density: TrafficDensity;
   private nextSpawnIn = 2;
   private passListener: ((kind: TrafficKind) => void) | null = null;
@@ -237,6 +238,7 @@ export class TrafficManager {
     v.mesh.rotation.z = 0;
     v.overtaking = overtaking;
     v.passed = false;
+    v.mesh.material = this.preset.bcPolice && kind === 'police' ? this.bcPoliceMaterial : this.material;
     v.mesh.geometry = FLASHING.has(kind) ? variants[0] : variants[Math.floor(this.rng() * variants.length)];
     if (!v.mesh.geometry.boundingBox) v.mesh.geometry.computeBoundingBox();
     const bounds = v.mesh.geometry.boundingBox;
