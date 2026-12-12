@@ -1220,6 +1220,7 @@ export function buildPropModel(kind: PropKind, detailedFoliage = false): PropMod
   if (kind === 'sledHill') return sledHill(detailedFoliage);
   if (kind === 'gondola') return gondola(detailedFoliage);
   if (kind === 'wildlifeBridge') return wildlifeBridge(detailedFoliage);
+  if (kind === 'bear' && detailedFoliage) return wildlife('bear', true);
   if (kind === 'elk' && detailedFoliage) return wildlife('elk', true);
   if (kind === 'flowers' && detailedFoliage) return alpineFlowers();
   return BUILDERS[kind]();
