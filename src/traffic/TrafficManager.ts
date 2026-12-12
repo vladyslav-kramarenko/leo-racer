@@ -51,7 +51,7 @@ export class TrafficManager {
     this.material = preset.polishedMaterials
       ? new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 45, specular: '#353c43' })
       : new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-    this.geometries = buildTrafficGeometries(preset.enabled ? preset.vehicles : [], preset.polishedMaterials);
+    this.geometries = buildTrafficGeometries(preset.enabled ? preset.vehicles : [], preset.polishedMaterials, preset.bcPolice);
     const shadowMaterial = preset.contactShadows ? contactShadowMaterial() : null;
     const shadowGeometry = shadowMaterial ? contactShadowGeometry() : null;
     for (let i = 0; i < CONFIG.traffic.maxVehicles; i++) {
