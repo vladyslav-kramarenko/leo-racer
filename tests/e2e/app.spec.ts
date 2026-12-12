@@ -479,6 +479,57 @@ test('touch brake: pressing the bottom of the screen brakes', async ({ page }) =
 test.describe('mobile touch controls', () => {
   test.use({ hasTouch: true, viewport: { width: 640, height: 360 } });
 
+  test('parent can enable backup touch steering, steer and brake, and switch back after reload', async ({ page }) => {
+    test.setTimeout(150_000);
+    await page.addInitScript(() => {
+      if (!localStorage.getItem('leo.settings')) localStorage.setItem('leo.settings', JSON.stringify({ trafficDensity: 'off' }));
+    });
+    await startDriving(page);
+    const guide = page.getByTestId('touch-steering-guide');
+    await expect(guide).toBeHidden();
+    await openParentMenu(page);
+    const steering = page.getByTestId('mobile-steering-select');
+    await expect(steering).toHaveValue('auto');
+    await steering.selectOption('touch');
+    await expect(page.getByTestId('recenter-tilt')).toBeHidden();
+    await page.getByTestId('resume-button').click();
+    await expect(guide).toBeVisible();
+    const box = (await page.locator('#game-canvas').boundingBox())!;
+    const cdp = await page.context().newCDPSession(page);
+    const left = { x: Math.round(box.x + box.width * 0.18), y: Math.round(box.y + box.height * 0.4), id: 1 };
+    const right = { x: Math.round(box.x + box.width * 0.82), y: left.y, id: 2 };
+    const brake = { x: Math.round(box.x + box.width * 0.82), y: Math.round(box.y + box.height * 0.9), id: 3 };
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [left] });
+    await expect(guide).toHaveAttribute('data-direction', '-1');
+    await expect.poll(async () => (await state(page)).manualSteering, { timeout: 20_000 }).toBeLessThan(-0.8);
+    expect((await state(page)).braking).toBe(false);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect.poll(async () => (await state(page)).manualSteering).toBe(0);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [right] });
+    await expect.poll(async () => (await state(page)).manualSteering, { timeout: 20_000 }).toBeGreaterThan(0.8);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [right, brake] });
+    await expect.poll(async () => (await state(page)).braking).toBe(true);
+    expect((await state(page)).manualSteering).toBeGreaterThan(0.8);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect.poll(async () => (await state(page)).braking).toBe(false);
+    await expect.poll(async () => (await state(page)).manualSteering).toBe(0);
+    expect((await state(page)).hornPresses).toBe(0);
+    await page.touchscreen.tap(box.x + box.width * 0.5, left.y);
+    await expect.poll(async () => (await state(page)).hornPresses).toBe(1);
+    await cdp.detach();
+    await page.reload();
+    await page.getByTestId('start-button').click();
+    await expect(guide).toBeVisible();
+    await openParentMenu(page);
+    await expect(steering).toHaveValue('touch');
+    await steering.selectOption('off');
+    await page.getByTestId('resume-button').click();
+    await expect(guide).toBeHidden();
+    await page.touchscreen.tap(left.x, left.y);
+    await expect.poll(async () => (await state(page)).hornPresses).toBe(1);
+    expect((await state(page)).manualSteering).toBe(0);
+  });
+
   test('tap the road to honk, bottom to brake, reserve parent corner', async ({ page }) => {
     test.setTimeout(90_000);
     await startDriving(page);
