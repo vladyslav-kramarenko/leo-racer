@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { CONFIG } from '../game/config';
-import { avoidanceTarget, overlapsBus } from '../world/laneAvoidance';
+import { VehicleHeadlights } from '../world/VehicleHeadlights';
+import { contactShadowGeometry, contactShadowMaterial } from '../world/contactShadow';
+import { stepTraffic, type ContactBus } from './softContact';
+import { passingClear, followingLimit, guardNpcMotion } from './trafficSpacing';
 import type { TrafficKind, TrafficPreset } from '../world/presets/types';
 import type { RoadGenerator } from '../world/RoadGenerator';
 import {
@@ -17,40 +20,45 @@ const FLASH_HZ = 1.5;
 export type TrafficDensity = keyof typeof CONFIG.traffic.density;
 export const TRAFFIC_DENSITIES: readonly TrafficDensity[] = ['off', 'low', 'normal', 'busy'];
 
-export interface BusState {
-  s: number;
-  d: number;
-}
+export type BusState = Pick<ContactBus, 's' | 'd'> & Partial<Pick<ContactBus, 'speed' | 'previousS' | 'previousD' | 'yaw' | 'previousYaw'>> & { stopArmActive?: boolean };
 
 /**
  * Built-in traffic so the world feels alive without any drawings.
  * Vehicles follow predefined road-coordinate movement in their lane
  * (same direction ahead of the bus, or oncoming) and make way for the bus.
- * No collisions, no route planning. A fixed pool — nothing is allocated while driving.
+ * Gentle contact resolution, no damage or route planning. A fixed pool — nothing is allocated while driving.
  */
 export class TrafficManager {
   readonly group = new THREE.Group();
   private readonly pool: TrafficVehicle[] = [];
+  private readonly headlights = new Map<TrafficVehicle, VehicleHeadlights>();
+  private readonly shadows = new Map<TrafficVehicle, THREE.Mesh>();
   private readonly geometries: Map<TrafficKind, THREE.BufferGeometry[]>;
-  private readonly material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  private readonly material: THREE.Material;
   private density: TrafficDensity;
   private nextSpawnIn = 2;
   private passListener: ((kind: TrafficKind) => void) | null = null;
-  private contactListener: (() => void) | null = null;
-  /** Overtakers start making room early, from well behind the bus. */
-  private readonly overtakeLanes = { ...CONFIG.lanes, lookBehind: 45 };
+  private contactListener: ((side: number) => void) | null = null;
 
   constructor(
     private readonly road: RoadGenerator,
     private readonly preset: TrafficPreset,
     density: TrafficDensity = 'normal',
     private readonly rng: () => number = Math.random,
+    night = false,
   ) {
     this.density = preset.enabled ? density : 'off';
-    this.geometries = buildTrafficGeometries(preset.enabled ? preset.vehicles : []);
+    this.material = preset.polishedMaterials
+      ? new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 45, specular: '#353c43' })
+      : new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    this.geometries = buildTrafficGeometries(preset.enabled ? preset.vehicles : [], preset.polishedMaterials);
+    const shadowMaterial = preset.contactShadows ? contactShadowMaterial() : null;
+    const shadowGeometry = shadowMaterial ? contactShadowGeometry() : null;
     for (let i = 0; i < CONFIG.traffic.maxVehicles; i++) {
       const mesh = new THREE.Mesh(undefined, this.material);
       mesh.visible = false;
+      mesh.castShadow = preset.polishedMaterials === true;
+      mesh.receiveShadow = preset.polishedMaterials === true;
       mesh.matrixAutoUpdate = true;
       this.group.add(mesh);
       this.pool.push({
@@ -62,10 +70,26 @@ export class TrafficManager {
         laneD: 0,
         speed: 0,
         halfWidth: 1,
+        halfLength: 2.5,
+        yaw: 0,
+        speedScale: 1,
+        contactSide: 0,
+        contactActive: false,
         age: 0,
         overtaking: false,
         passed: false,
       });
+      if (night) {
+        const lamps = new VehicleHeadlights();
+        mesh.add(lamps.group);
+        this.headlights.set(this.pool[this.pool.length - 1], lamps);
+      }
+      if (shadowMaterial && shadowGeometry) {
+        const shadow = new THREE.Mesh(shadowGeometry, shadowMaterial);
+        shadow.visible = false;
+        this.shadows.set(this.pool[this.pool.length - 1], shadow);
+        this.group.add(shadow);
+      }
     }
   }
 
@@ -93,7 +117,7 @@ export class TrafficManager {
     this.passListener = listener;
   }
 
-  onContact(listener: () => void): void {
+  onContact(listener: (side: number) => void): void {
     this.contactListener = listener;
   }
 
@@ -106,32 +130,75 @@ export class TrafficManager {
       this.nextSpawnIn = min + this.rng() * (max - min);
     }
 
-    const lanes = CONFIG.lanes;
-    for (const v of this.pool) {
+    // Process the nearest car first in each direction so followers queue behind it.
+    const vehicles = bus.stopArmActive
+      ? this.pool.filter(v => v.active).sort((a, b) => Math.sign(a.speed) - Math.sign(b.speed) || Math.sign(a.speed) * (b.s - a.s))
+      : this.pool;
+    let forwardLeader: TrafficVehicle | undefined;
+    let oncomingLeader: TrafficVehicle | undefined;
+    for (const v of vehicles) {
       if (!v.active) continue;
       v.age += dt;
-      v.s += v.speed * dt;
-      const target = avoidanceTarget(
-        { s: v.s, laneD: v.laneD, d: v.d, busS: bus.s, busD: bus.d, clearance: 1.35 + v.halfWidth },
-        v.overtaking ? this.overtakeLanes : lanes,
-      );
-      const step = lanes.dodgeSpeed * dt;
-      const vd = Math.abs(target - v.d) <= step ? 0 : Math.sign(target - v.d) * lanes.dodgeSpeed;
-      v.d = Math.abs(target - v.d) <= step ? target : v.d + Math.sign(target - v.d) * step;
-
+      const speed = bus.speed ?? CONFIG.driving.speed;
+      const direction = Math.sign(v.speed) || 1;
+      const gap = 4.3 + v.halfLength;
+      const approaching = direction * (bus.s - v.s) >= -gap;
+      let stopAt: number | undefined;
+      if (bus.stopArmActive && approaching) {
+        const { bumperGap, queueGap } = CONFIG.traffic.stopArm;
+        stopAt = bus.s - direction * (gap + bumperGap);
+        const leader = direction > 0 ? forwardLeader : oncomingLeader;
+        if (leader) {
+          const queued = leader.s - direction * (leader.halfLength + v.halfLength + queueGap);
+          stopAt = direction > 0 ? Math.min(stopAt, queued) : Math.max(stopAt, queued);
+        }
+        // If already inside the stopping zone, hold here rather than reversing or teleporting.
+        stopAt = direction > 0 ? Math.max(v.s, stopAt) : Math.min(v.s, stopAt);
+        if (direction > 0) forwardLeader = v;
+        else oncomingLeader = v;
+      }
+      const contactBus = { ...bus, speed, previousS: bus.previousS ?? bus.s - speed * dt, stopAt };
+      let targetD: number | undefined;
+      let speedLimit = Math.abs(v.speed);
+      if (v.overtaking) {
+        const gapToBus = bus.s - v.s - 4.3 - v.halfLength;
+        const fullyAhead = gapToBus < -(8.6 + v.halfLength * 2 + 5);
+        const clear = !bus.stopArmActive && passingClear(v, contactBus, this.pool);
+        // Approach in the normal lane; only enter the passing lane with a clear window.
+        if (fullyAhead) targetD = CONFIG.lanes.laneOffset;
+        else if (clear && gapToBus < 35) {
+          targetD = Math.abs(bus.d + CONFIG.lanes.laneOffset) > 1.35 + v.halfWidth + 0.3
+            ? -CONFIG.lanes.laneOffset : bus.d > -2.5 ? -CONFIG.lanes.shoulderOffset : CONFIG.lanes.laneOffset;
+        } else if (gapToBus > 0) {
+          targetD = CONFIG.lanes.laneOffset;
+          speedLimit = Math.min(speedLimit, Math.max(0, speed + (gapToBus - 5) * 0.65));
+        } else {
+          // Finish an already-started pass if the bus is alongside; the pair guard
+          // still prevents contact with an unexpected NPC.
+          targetD = v.d;
+        }
+      }
+      speedLimit = Math.min(speedLimit, followingLimit(v, this.pool, targetD ?? v.laneD));
+      const old = { s: v.s, d: v.d, yaw: v.yaw };
+      const result = stepTraffic(v, { ...contactBus, targetD, speedLimit }, dt);
+      guardNpcMotion(v, old, this.pool, dt);
+      if (result.contact) {
+        v.mesh.rotation.z = result.side * Math.sign(v.speed) * 0.065;
+        this.contactListener?.(result.side);
+      }
+      v.mesh.rotation.z *= Math.exp(-3.8 * dt);
       const ds = v.s - bus.s;
-      if (v.overtaking && !v.passed && ds > 0) {
+      if (!bus.stopArmActive && v.overtaking && !v.passed && ds > 4.3 + v.halfLength) {
         v.passed = true;
         this.passListener?.(v.kind);
       }
       const behindLimit = v.overtaking && !v.passed ? -100 : -30;
-      const bumped = overlapsBus(v.s, v.d, bus.s, bus.d, v.halfWidth);
-      if (bumped) this.contactListener?.();
-      if (ds < behindLimit || ds > 280 || v.age > 120 || bumped) {
+      // Recycle only off-camera, never because of a bump.
+      if (stopAt === undefined && (ds < behindLimit || ds > 280 || (v.age > 120 && Math.abs(ds) > 60))) {
         this.release(v);
         continue;
       }
-      this.pose(v, vd, timeSec);
+      this.pose(v, timeSec);
     }
   }
 
@@ -145,8 +212,8 @@ export class TrafficManager {
     const cruise = CONFIG.driving.speed * (SPEED_FACTOR[kind] ?? 1);
     const overtaking = this.preset.overtaking?.includes(kind) ?? false;
     const oncoming = !overtaking && this.rng() < 0.6;
-    // Overtakers come from behind in the left (passing) lane.
-    const laneD = oncoming || overtaking ? -CONFIG.lanes.laneOffset : CONFIG.lanes.laneOffset;
+    // Overtakers approach from behind in the normal lane before choosing a safe pass.
+    const laneD = oncoming ? -CONFIG.lanes.laneOffset : CONFIG.lanes.laneOffset;
     const s = overtaking ? bus.s - 75 : oncoming ? bus.s + 190 + this.rng() * 30 : bus.s + 130 + this.rng() * 40;
     // Keep a gap to anything already in that lane.
     if (this.pool.some((o) => o.active && Math.sign(o.laneD) === Math.sign(laneD) && Math.abs(o.s - s) < 25)) return;
@@ -163,27 +230,45 @@ export class TrafficManager {
         : cruise * CONFIG.traffic.sameDirectionSpeed;
     v.halfWidth = HALF_WIDTH[kind];
     v.age = 0;
+    v.speedScale = 1;
+    v.contactActive = false;
+    v.contactSide = 0;
+    v.yaw = 0;
+    v.mesh.rotation.z = 0;
     v.overtaking = overtaking;
     v.passed = false;
     v.mesh.geometry = FLASHING.has(kind) ? variants[0] : variants[Math.floor(this.rng() * variants.length)];
+    if (!v.mesh.geometry.boundingBox) v.mesh.geometry.computeBoundingBox();
+    const bounds = v.mesh.geometry.boundingBox;
+    if (bounds) v.halfWidth = Math.max(v.halfWidth, Math.abs(bounds.min.x), Math.abs(bounds.max.x));
+    v.halfLength = bounds ? Math.max(Math.abs(bounds.min.z), Math.abs(bounds.max.z)) : 2.5;
+    this.headlights.get(v)?.configure(v.kind, v.halfLength, v.halfWidth);
     v.mesh.visible = true;
   }
 
   private release(v: TrafficVehicle): void {
     v.active = false;
     v.mesh.visible = false;
+    const shadow = this.shadows.get(v);
+    if (shadow) shadow.visible = false;
   }
 
-  private pose(v: TrafficVehicle, vd: number, timeSec: number): void {
+  private pose(v: TrafficVehicle, timeSec: number): void {
     if (FLASHING.has(v.kind)) {
       const frames = this.geometries.get(v.kind)!;
       v.mesh.geometry = frames[Math.floor(timeSec * FLASH_HZ * 2) % frames.length];
     }
     const f = this.road.frame(v.s);
-    v.mesh.position.set(f.x + f.rx * v.d, Math.abs(Math.sin(timeSec * 7 + v.s)) * 0.02, f.z + f.rz * v.d);
+    v.mesh.position.set(f.x + f.rx * v.d, Math.abs(Math.sin(timeSec * 7 + v.s)) * 0.02 * v.speedScale, f.z + f.rz * v.d);
     // Face the direction of travel (including sideways motion while making way).
-    const dx = f.fx * v.speed + f.rx * vd;
-    const dz = f.fz * v.speed + f.rz * vd;
-    v.mesh.rotation.y = Math.atan2(-dx, -dz);
+    const heading = Math.atan2(-f.fx * Math.sign(v.speed), -f.fz * Math.sign(v.speed));
+    v.mesh.rotation.y = heading - v.yaw;
+    const shadow = this.shadows.get(v);
+    if (shadow) {
+      shadow.visible = true;
+      shadow.position.set(v.mesh.position.x, 0.045, v.mesh.position.z);
+      shadow.rotation.y = v.mesh.rotation.y;
+      shadow.scale.set(v.halfWidth * 2.8, 1, v.kind === 'pickup' || v.kind === 'camper' ? 5.7 : 5.1);
+    }
   }
 }

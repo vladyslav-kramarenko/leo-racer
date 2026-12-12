@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js';
 import { box, buildColoredGeometry, cone, cyl, extrudeProfile, ico, prism, rbox, type ColoredPart } from './geometry';
 import type { PartAnim, PartModel, PropModel } from './props';
+import { firTier } from './firGeometry';
 
 const SNOW = '#fffdf8';
 const ICE = '#aad9ed';
@@ -28,9 +29,25 @@ function beam(from: [number, number, number], to: [number, number, number], widt
   return { geometry, color, position: a.add(b).multiplyScalar(0.5).toArray() as [number, number, number] };
 }
 
-function pineParts(x = 0, y = 0, z = 0, scale = 1): ColoredPart[] {
+function pineParts(x = 0, y = 0, z = 0, scale = 1, detailed = false): ColoredPart[] {
   const parts: ColoredPart[] = [{ geometry: cyl(0.22 * scale, 0.3 * scale, 1.7 * scale), color: WOOD,
     position: [x, y + 0.85 * scale, z] }];
+  if (detailed) {
+    // The snow rests on the uneven boughs, not on separate straight cones.
+    const greens = ['#265947', '#306750', '#38765a', '#448564', '#4c8e68'];
+    const whites = ['#d9e8f1', '#e9f1f7', '#f4f8fb', '#fffdf8', '#fffdf8'];
+    for (let tier = 0; tier < 5; tier++) {
+      const radius = (1.72 - tier * 0.30) * scale;
+      const height = (1.85 - tier * 0.11) * scale;
+      const center = y + (1.76 + tier * 0.88) * scale;
+      parts.push({ geometry: firTier(radius, height, tier, 12), color: greens[tier], position: [x, center, z] });
+      parts.push({ geometry: firTier(radius * 0.92, height * 0.86, tier, 12),
+        color: whites[tier], position: [x, center + 0.16 * height, z] });
+    }
+    parts.push({ geometry: cone(0.32 * scale, 0.96 * scale, 9), color: SNOW,
+      position: [x, y + 5.64 * scale, z] });
+    return parts;
+  }
   for (let tier = 0; tier < 3; tier++) {
     const radius = (1.7 - tier * 0.42) * scale;
     const height = (2.8 - tier * 0.3) * scale;
@@ -43,7 +60,7 @@ function pineParts(x = 0, y = 0, z = 0, scale = 1): ColoredPart[] {
   return parts;
 }
 
-export const snowPine = (): PropModel => model(pineParts());
+export const snowPine = (detailed = false): PropModel => model(pineParts(0, 0, 0, 1, detailed));
 
 export function snowbank(): PropModel {
   return model([
@@ -77,23 +94,37 @@ export function chalet(): PropModel {
   return model(body, { parts: [windows, smoke], placementExclusion: [9, 9] });
 }
 
-export function snowman(): PropModel {
-  const parts: ColoredPart[] = [];
-  for (const [radius, y] of [[0.75, 0.65], [0.55, 1.65], [0.4, 2.42]]) {
-    parts.push({ geometry: ico(radius, 1), color: SNOW, position: [0, y, 0] });
-  }
-  parts.push(
-    { geometry: cyl(0.48, 0.48, 0.09), color: DARK, position: [0, 2.8, 0] },
-    { geometry: cyl(0.28, 0.28, 0.5), color: DARK, position: [0, 3.05, 0] },
+/** The three original snowballs, with their own accessories, can tumble independently. */
+function snowmanSections(): ColoredPart[][] {
+  const base: ColoredPart[] = [{ geometry: ico(0.75, 1), color: SNOW, position: [0, 0.65, 0] }];
+  const torso: ColoredPart[] = [
+    { geometry: ico(0.55, 1), color: SNOW, position: [0, 1.65, 0] },
     { geometry: cyl(0.55, 0.55, 0.12), color: '#e35154', position: [0, 1.96, 0] },
     { geometry: box(0.18, 0.6, 0.1), color: '#e35154', position: [0.25, 1.65, -0.55] },
-    { geometry: cone(0.09, 0.45, 8), color: '#ff983c', position: [0, 2.42, -0.5], rotation: [-Math.PI / 2, 0, 0] },
     beam([-0.45, 1.65, 0], [-1.25, 2.1, 0], 0.04, WOOD),
     beam([0.45, 1.65, 0], [1.25, 1.9, 0], 0.04, WOOD),
-  );
-  for (const x of [-0.13, 0.13]) parts.push({ geometry: ico(0.05), color: DARK, position: [x, 2.53, -0.35] });
-  for (const y of [1.5, 1.75]) parts.push({ geometry: ico(0.055), color: DARK, position: [0, y, -0.55] });
-  return model(parts);
+  ];
+  const head: ColoredPart[] = [
+    { geometry: ico(0.4, 1), color: SNOW, position: [0, 2.42, 0] },
+    { geometry: cyl(0.48, 0.48, 0.09), color: DARK, position: [0, 2.8, 0] },
+    { geometry: cyl(0.28, 0.28, 0.5), color: DARK, position: [0, 3.05, 0] },
+    { geometry: cone(0.09, 0.45, 8), color: '#ff983c', position: [0, 2.42, -0.5], rotation: [-Math.PI / 2, 0, 0] },
+  ];
+  for (const x of [-0.13, 0.13]) head.push({ geometry: ico(0.05), color: DARK, position: [x, 2.53, -0.35] });
+  for (const y of [1.5, 1.75]) torso.push({ geometry: ico(0.055), color: DARK, position: [0, y, -0.55] });
+  return [base, torso, head];
+}
+
+export function snowman(): PropModel {
+  return model(snowmanSections().flat());
+}
+
+export function snowmanFragments(): THREE.BufferGeometry[] {
+  return snowmanSections().map((parts, i) => {
+    const geometry = buildColoredGeometry(parts);
+    geometry.translate(0, -[0.65, 1.65, 2.42][i], 0);
+    return geometry;
+  });
 }
 
 function person(color: string, skiing = false): ColoredPart[] {
@@ -134,7 +165,7 @@ function chair(x: number, z: number, facing: number): ColoredPart[] {
   return parts;
 }
 
-export function skiSlope(): PropModel {
+export function skiSlope(detailed = false): PropModel {
   const slopeAngle = Math.atan(0.5);
   const body: ColoredPart[] = [
     { geometry: extrudeProfile([[0, 0], [44, 0], [44, 22]], 24), color: '#d9e8f3', rotation: [0, -Math.PI / 2, 0] },
@@ -166,7 +197,7 @@ export function skiSlope(): PropModel {
   }
   for (const [x, z] of [[10, 8], [10, 25], [10, 38], [-18, 16]]) {
     const ground = Math.max(0, z / 2 - 2.75 * Math.max(0, Math.abs(x) - 12));
-    body.push(...pineParts(x, ground, z, 1.1));
+    body.push(...pineParts(x, ground, z, 1.1, detailed));
   }
   const parts: PartModel[] = [];
   for (const [i, color] of ['#e45853', '#3b8ddb', '#8d5ec3'].entries()) {
@@ -184,7 +215,7 @@ export function skiSlope(): PropModel {
   return model(body, { parts, placementExclusion: [44, 104] });
 }
 
-export function iceRink(): PropModel {
+export function iceRink(detailed = false): PropModel {
   const body: ColoredPart[] = [
     { geometry: cyl(11, 11, 0.18, 32), color: ICE, position: [0, 0.12, 0], scale: [1, 1, 0.7] },
     { geometry: new THREE.TorusGeometry(11, 0.28, 5, 32), color: SNOW, position: [0, 0.25, 0],
@@ -200,7 +231,7 @@ export function iceRink(): PropModel {
     }
     for (const y of [0.3, 0.7, 1.1, 1.5]) body.push(beam([backX, y, -1.2], [backX, y, 1.2], 0.015, '#eef8ff'));
   }
-  body.push(...pineParts(-11, 0, 5), ...pineParts(10, 0, 6));
+  body.push(...pineParts(-11, 0, 5, 1, detailed), ...pineParts(10, 0, 6, 1, detailed));
   return model(body, {
     parts: [
       animated(person('#e65b76'), [0, 0.23, 0], { type: 'orbit', radius: [5, 3], period: 18 }),
@@ -210,12 +241,12 @@ export function iceRink(): PropModel {
   });
 }
 
-export function sledHill(): PropModel {
+export function sledHill(detailed = false): PropModel {
   const slope = 5 / 18;
   const body: ColoredPart[] = [
     { geometry: extrudeProfile([[0, 0], [18, 0], [18, 5]], 12), color: '#d8e7f2', rotation: [0, -Math.PI / 2, 0] },
     { geometry: rbox(12, 0.28, Math.hypot(18, 5)), color: SNOW, position: [0, 2.58, 9], rotation: [-Math.atan(slope), 0, 0] },
-    ...pineParts(-8, 0, 10), ...pineParts(8, 0, 14),
+    ...pineParts(-8, 0, 10, 1, detailed), ...pineParts(8, 0, 14, 1, detailed),
   ];
   const sled = animated([
     { geometry: rbox(0.9, 0.18, 1.6), color: '#f26c52', position: [0, 0.18, 0] },

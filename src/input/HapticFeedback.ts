@@ -78,9 +78,10 @@ export class HapticFeedback {
 }
 
 /** Only intentional outward steering while moving triggers the roadside rumble. */
-export function roadEdgeStrength(offset: number, steering: number, speed: number): number {
+export function roadEdgeStrength(offset: number, steering: number, speed: number,
+  boundary: { softLimit: number; hardLimit: number } = CONFIG.driving): number {
   if (![offset, steering, speed].every(Number.isFinite) || speed <= 0.1
-    || Math.abs(offset) < CONFIG.driving.softLimit || steering * Math.sign(offset) <= 0.1) return 0;
-  const depth = (Math.abs(offset) - CONFIG.driving.softLimit) / (CONFIG.driving.hardLimit - CONFIG.driving.softLimit);
+    || Math.abs(offset) < boundary.softLimit || steering * Math.sign(offset) <= 0.1) return 0;
+  const depth = (Math.abs(offset) - boundary.softLimit) / (boundary.hardLimit - boundary.softLimit);
   return 0.25 + 0.75 * clamp(depth, 0, 1);
 }

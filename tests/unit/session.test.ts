@@ -79,3 +79,31 @@ describe('SessionManager', () => {
     expect(s.phase).toBe('ending');
   });
 });
+
+describe('child world changes', () => {
+  it('preserves the remaining play time across multiple world reloads', () => {
+    const original = new SessionManager(5);
+    original.start(1000);
+    original.tick(4 * MIN, true);
+    const next = new SessionManager(5);
+    next.restoreAfterWorldChange(original.snapshot());
+    next.start();
+    expect(next.remainingMs()).toBe(MIN);
+    next.tick(MIN / 2, true);
+    const third = new SessionManager(5);
+    third.restoreAfterWorldChange(next.snapshot());
+    expect(third.remainingMs()).toBe(MIN / 2);
+    third.tick(MIN / 2, true);
+    expect(third.phase).toBe('ending');
+  });
+  it('does not restart a finished session after a world reload', () => {
+    const original = new SessionManager(5, 100);
+    original.start();
+    original.tick(5 * MIN, true);
+    original.tick(100, true);
+    const next = new SessionManager(5);
+    next.restoreAfterWorldChange(original.snapshot());
+    next.start();
+    expect(next.phase).toBe('finished');
+  });
+});

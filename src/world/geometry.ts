@@ -6,6 +6,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 export interface ColoredPart {
   geometry: THREE.BufferGeometry;
   color: THREE.ColorRepresentation;
+  /** Retain deliberately painted vertex colors when baking this part. */
+  preserveColor?: boolean;
   position?: [number, number, number];
   rotation?: [number, number, number];
   scale?: [number, number, number];
@@ -21,7 +23,7 @@ const tmpScale = new THREE.Vector3();
  * Bake several primitive parts into one vertex-coloured, non-indexed geometry.
  * One geometry per model means one draw call per model type (with instancing).
  */
-export function buildColoredGeometry(parts: ColoredPart[]): THREE.BufferGeometry {
+export function buildColoredGeometry(parts: ColoredPart[], preserveNormals = false): THREE.BufferGeometry {
   const baked = parts.map((part) => {
     const g = part.geometry.index ? part.geometry.toNonIndexed() : part.geometry.clone();
     part.geometry.dispose();
@@ -41,13 +43,13 @@ export function buildColoredGeometry(parts: ColoredPart[]): THREE.BufferGeometry
       colors[i * 3 + 1] = color.g;
       colors[i * 3 + 2] = color.b;
     }
-    g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    if (!part.preserveColor || !g.hasAttribute('color')) g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     return g;
   });
   const merged = mergeGeometries(baked, false);
   baked.forEach((g) => g.dispose());
   if (!merged) throw new Error('Failed to merge geometry');
-  merged.computeVertexNormals();
+  if (!preserveNormals) merged.computeVertexNormals();
   merged.computeBoundingSphere();
   return merged;
 }

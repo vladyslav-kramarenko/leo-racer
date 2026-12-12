@@ -11,10 +11,14 @@ export class Gearbox {
   private index = 2;
 
   getGear(): number { return this.index + 1; }
-  getRatios(): { speed: number; rpm: number } { return GEARS[this.index]; }
+  getRatios(): { speed: number; rpm: number } { return this.index < 0 ? { speed: 0, rpm: 0.75 } : GEARS[this.index]; }
 
   shift(direction: -1 | 1): void {
     this.index = Math.max(0, Math.min(GEARS.length - 1, this.index + direction));
+  }
+
+  setGear(gear: number): void {
+    if (Number.isFinite(gear)) this.index = Math.max(-1, Math.min(GEARS.length - 1, Math.round(gear) - 1));
   }
 
   reset(): void { this.index = 2; }

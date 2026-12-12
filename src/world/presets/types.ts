@@ -19,6 +19,8 @@ export type PropKind =
   | 'unfinishedBuilding'
   // Nature
   | 'pine'
+  | 'alpinePine'
+  | 'alpineWaterfall'
   | 'roundTree'
   | 'rock'
   | 'bush'
@@ -54,6 +56,7 @@ export type PropKind =
   | 'windmill'
   | 'tractor'
   | 'autumnTree'
+  | 'roadPumpkin'
   | 'pumpkinPile'
   | 'pumpkinPatch'
   | 'harvestStand'
@@ -106,6 +109,10 @@ export interface HillsPreset {
   width: [number, number];
   /** Optional snow cap colour for mountains. */
   snowCap?: string;
+  /** High-detail snowline, expressed as a relief band index (0–8). */
+  detailedSnowline?: number;
+  /** Optional less uniform mountain skyline; preserves legacy worlds by default. */
+  alpineRelief?: boolean;
 }
 
 /** A distant ring of tower silhouettes (city skyline); follows the vehicle like the hills. */
@@ -183,6 +190,8 @@ export interface PropsPreset {
   shoulderProp?: PropKind;
   /** Distance of the shoulder row from the road edge (default -1.6, i.e. on the shoulder). */
   shoulderDistance?: number;
+  /** Place the shoulder row on both sides instead of alternating sides. */
+  shoulderBothSides?: boolean;
   items: PropSpec[];
 }
 
@@ -197,6 +206,9 @@ export type TrafficKind =
   | 'tractor'
   | 'cityBus'
   | 'camper'
+  | 'alpineSuv'
+  | 'canoeVan'
+  | 'parkShuttle'
   /** Low sports car; zooms past where the world lists it under `overtaking`. */
   | 'sportsCar'
   /** Light bar flashes red/blue (below 3 Hz). */
@@ -204,6 +216,9 @@ export type TrafficKind =
 
 export interface TrafficPreset {
   enabled: boolean;
+  contactShadows?: boolean;
+  /** Smooth painted toy finish for this world's traffic. */
+  polishedMaterials?: boolean;
   vehicles: TrafficKind[];
   /** Kinds that come from behind and zoom past the bus here; elsewhere they drive like normal traffic. */
   overtaking?: TrafficKind[];
@@ -271,6 +286,8 @@ export interface WorldPreset {
   /** A fixed pool of gently falling snowflakes around the player. */
   snowfall?: { count: number; speed: number };
   weather?: WeatherPreset;
+  /** Scenic alpine layers and glacial lakes, rendered with a bounded mesh pool. */
+  alpineScenery?: boolean;
   santaSleigh?: FlypastPreset;
   cropDuster?: FlypastPreset;
   audio: AudioPreset;

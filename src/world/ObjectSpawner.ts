@@ -1,5 +1,10 @@
 import * as THREE from 'three';
 import { CONFIG } from '../game/config';
+import { railwayPropClear } from './railClearance';
+import { snowmanFragments } from './winterProps';
+import { snowballPose, SNOWMAN_FALL_SECONDS } from './snowmanContact';
+import { conePose, touchesCone, CONE_FALL_SECONDS, type ConeState, type ConeBus } from './coneContact';
+import { contactShadowGeometry, contactShadowMaterial } from './contactShadow';
 import { circuitPose, type CircuitPose } from './circuitPath';
 import { buildPropModel, type PartAnim, type PropModel } from './props';
 import { nightPropGeometry } from './nightProps';
@@ -15,6 +20,7 @@ interface PartPool {
 
 interface PropPool {
   kind: PropKind;
+  shadow?: THREE.InstancedMesh;
   mesh: THREE.InstancedMesh;
   perSlot: number;
   parts: PartPool[];
@@ -22,6 +28,11 @@ interface PropPool {
   /** Placed instance matrices (needed to drive animated parts). */
   base: THREE.Matrix4[];
   active: boolean[];
+  cones?: ConeState[];
+  pumpkins?: ConeState[];
+  snowmen?: ConeState[];
+  fragments?: THREE.InstancedMesh[];
+  animals?: { s: number; d: number; homeD: number; scale: number; yaw: number; stride: number; moving: number }[];
   cutout?: { offset: number; footprint: NonNullable<PropModel['groundCutout']> };
   exclusion?: { offset: number; size: [number, number] };
 }
@@ -41,6 +52,7 @@ export class ObjectSpawner {
   private readonly exclusionAreas: { bounds: THREE.Vector4; rotation: THREE.Vector2 }[] = [];
   private readonly pools = new Map<PropKind, PropPool>();
   private readonly lit = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  private readonly wildlifeMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: false });
   private readonly unlit = new THREE.MeshBasicMaterial({ vertexColors: true });
   private readonly totalWeight: number;
   /** Randomly picked roadside items vs. landmarks placed every N chunks. */
@@ -49,7 +61,11 @@ export class ObjectSpawner {
   private readonly shoulderProp: PropKind;
   private readonly m = new THREE.Matrix4();
   private readonly m2 = new THREE.Matrix4();
+  private readonly m3 = new THREE.Matrix4();
   private readonly q = new THREE.Quaternion();
+  private readonly coneTilt = new THREE.Quaternion();
+  private readonly coneAxis = new THREE.Vector3(0, 0, 1);
+  private readonly pumpkinRollAxis = new THREE.Vector3(1,0,0);
   private readonly v = new THREE.Vector3();
   private readonly sc = new THREE.Vector3();
   private readonly up = new THREE.Vector3(0, 1, 0);
@@ -61,16 +77,22 @@ export class ObjectSpawner {
     private readonly preset: PropsPreset,
     slots: number,
     night?: NightPreset,
+    private readonly placementAllowed?: (s: number, d: number, scale: number) => boolean,
+    private readonly groundHeight?: (s: number, d: number) => number,
+    detailedFoliage = false,
+    farmShadows = false,
+    private readonly railwayOffset?: number,
   ) {
     this.shoulderProp = preset.shoulderProp ?? 'cone';
+    const shadowMaterial = this.placementAllowed || farmShadows ? contactShadowMaterial() : null;
     const kinds = new Map<PropKind, number>();
     for (const item of preset.items) kinds.set(item.kind, Math.max(kinds.get(item.kind) ?? 0, item.maxPerChunk));
     if (preset.shoulderCones > 0) {
-      kinds.set(this.shoulderProp, (kinds.get(this.shoulderProp) ?? 0) + preset.shoulderCones);
+      kinds.set(this.shoulderProp, (kinds.get(this.shoulderProp) ?? 0) + preset.shoulderCones * (preset.shoulderBothSides ? 2 : 1));
     }
 
     for (const [kind, perSlot] of kinds) {
-      const model = buildPropModel(kind);
+      const model = buildPropModel(kind, detailedFoliage && (kind !== 'flowers' || !!this.groundHeight));
       const glow = night ? nightPropGeometry(kind, night) : null;
       if (glow) (model.parts ??= []).push({ geometry: glow, pivot: [0, 0, 0], anim: { type: 'steady' }, unlit: true });
       const capacity = perSlot * slots;
@@ -85,22 +107,40 @@ export class ObjectSpawner {
           this.groundCutoutRotations.push(new THREE.Vector2(1, 0));
         }
       }
-      const mesh = this.instanced(model.body, this.lit, capacity);
+      const isWildlife = ['elk', 'moose', 'bear', 'bighorn', 'wolf'].includes(kind);
+      const litMaterial = (this.groundHeight && isWildlife) || (detailedFoliage && kind === 'autumnTree') ? this.wildlifeMaterial : this.lit;
+      const mesh = this.instanced(model.body, litMaterial, capacity);
+      const sunShadow = !!this.groundHeight && (kind === 'alpinePine' || kind === 'wildlifeBridge' || kind === 'roundTree');
+      mesh.castShadow = sunShadow;
+      mesh.receiveShadow = !!this.groundHeight;
+      const shadow = shadowMaterial && kind !== 'wildlifeBridge' && kind !== 'flowers'
+        && (!farmShadows || ['barn','autumnTree','cow','sheep','hayBale','tractor','silo'].includes(kind))
+        ? this.instanced(contactShadowGeometry(), shadowMaterial, capacity) : undefined;
       const parts = (model.parts ?? []).map((p) => ({
-        mesh: this.instanced(p.geometry, p.unlit ? this.unlit : this.lit, capacity),
+        mesh: this.instanced(p.geometry, p.unlit ? this.unlit : detailedFoliage && kind === 'wildlifeBridge' && p.anim.type === 'crossing' ? this.wildlifeMaterial : litMaterial, capacity),
         pivot: new THREE.Vector3(...p.pivot),
         anim: p.anim,
       }));
+      for (const part of parts) {
+        part.mesh.castShadow = sunShadow;
+        part.mesh.receiveShadow = !!this.groundHeight;
+      }
       const tints = model.tints?.map((c) => new THREE.Color(c)) ?? null;
       if (tints) for (let i = 0; i < capacity; i++) mesh.setColorAt(i, tints[0]);
       this.pools.set(kind, {
         kind,
+        shadow,
         mesh,
         perSlot,
         parts,
         tints,
         base: Array.from({ length: capacity }, () => new THREE.Matrix4()),
         active: new Array(capacity).fill(false),
+        fragments: kind === 'snowman' ? snowmanFragments().map(g => this.instanced(g, this.lit, capacity)) : undefined,
+        snowmen: kind === 'snowman' ? Array.from({ length: capacity }, () => ({ s: 0, d: 0, scale: 1, yaw: 0, elapsed: -1, side: 1, push: 0 })) : undefined,
+        pumpkins: kind === 'roadPumpkin' ? Array.from({ length: capacity }, () => ({ s: 0, d: 0, scale: 1, yaw: 0, elapsed: -1, side: 1, push: 0 })) : undefined,
+        cones: kind === 'cone' ? Array.from({ length: capacity }, () => ({ s: 0, d: 0, scale: 1, yaw: 0, elapsed: -1, side: 1, push: 0 })) : undefined,
+        animals: isWildlife ? Array.from({ length: capacity }, () => ({ s: 0, d: 0, homeD: 0, scale: 1, yaw: 0, stride: 0, moving: 0 })) : undefined,
         cutout,
         exclusion,
       });
@@ -112,7 +152,7 @@ export class ObjectSpawner {
 
   get drawCalls(): number {
     let n = 0;
-    for (const pool of this.pools.values()) n += 1 + pool.parts.length;
+    for (const pool of this.pools.values()) n += 1 + pool.parts.length + (pool.fragments?.length ?? 0) + (pool.shadow ? 1 : 0);
     return n;
   }
 
@@ -127,7 +167,9 @@ export class ObjectSpawner {
       for (let i = 0; i < pool.perSlot; i++) {
         const idx = slot * pool.perSlot + i;
         pool.mesh.setMatrixAt(idx, ZERO);
+        pool.shadow?.setMatrixAt(idx, ZERO);
         pool.active[idx] = false;
+        for (const fragment of pool.fragments ?? []) { fragment.setMatrixAt(idx, ZERO); fragment.instanceMatrix.needsUpdate = true; }
         if (pool.cutout) this.groundCutouts[pool.cutout.offset + idx].set(0, 0, 0, 0);
         if (pool.exclusion) this.exclusionAreas[pool.exclusion.offset + idx].bounds.set(0, 0, 0, 0);
         for (const part of pool.parts) part.mesh.setMatrixAt(idx, ZERO);
@@ -137,10 +179,25 @@ export class ObjectSpawner {
     // A tidy row along the shoulder (cones, fences, street lamps), alternating sides per chunk.
     const rowSide = chunkIndex % 2 === 0 ? 1 : -1;
     const rowDistance = this.preset.shoulderDistance ?? -1.6;
-    for (let i = 0; i < this.preset.shoulderCones; i++) {
-      const s = s0 + ((i + 0.5) / this.preset.shoulderCones) * L;
-      const yaw = this.shoulderProp === 'cone' ? rng() * Math.PI : this.yawFor('road', s, rowSide, rng);
-      this.place(slot, used, this.shoulderProp, s, rowSide * (EDGE + rowDistance), 1, yaw, rng);
+    for (const side of this.preset.shoulderBothSides ? [-1, 1] : [rowSide]) {
+      for (let i = 0; i < this.preset.shoulderCones; i++) {
+        const s = s0 + ((i + 0.5) / this.preset.shoulderCones) * L;
+        const yaw = this.shoulderProp === 'cone' ? rng() * Math.PI : this.yawFor('road', s, side, rng);
+        this.place(slot, used, this.shoulderProp, s, side * (EDGE + rowDistance), 1, yaw, rng);
+        if (this.shoulderProp === 'fence') {
+          const pool = this.pools.get('fence')!;
+          const idx = slot * pool.perSlot + used.get('fence')! - 1;
+          // Join the rails across curved road segments; keep post height and depth unchanged.
+          const a = this.road.point(s - L / this.preset.shoulderCones / 2, side * (EDGE + rowDistance));
+          const b = this.road.point(s + L / this.preset.shoulderCones / 2, side * (EDGE + rowDistance));
+          const length = Math.hypot(b.x - a.x, b.z - a.z);
+          this.v.set((a.x + b.x) / 2, 0, (a.z + b.z) / 2);
+          this.q.setFromAxisAngle(this.up, Math.atan2(a.z - b.z, b.x - a.x));
+          this.sc.set((length + 0.08) / 3.9, 1, 1);
+          pool.base[idx].compose(this.v, this.q, this.sc);
+          pool.mesh.setMatrixAt(idx, pool.base[idx]);
+        }
+      }
     }
 
     // Landmarks: exactly one in every N-th chunk, in the middle of it.
@@ -150,7 +207,9 @@ export class ObjectSpawner {
       const side = pickSide(spec, rng);
       const s = s0 + L * (0.4 + rng() * 0.2);
       const d = spec.roadCentered ? 0 : side * (EDGE + randRange(rng, spec.minDistance, spec.maxDistance));
+      const before = used.get(spec.kind) ?? 0;
       this.place(slot, used, spec.kind, s, d, randRange(rng, spec.scale[0], spec.scale[1]), this.yawFor(spec.facing, s, side, rng), rng);
+      if ((used.get(spec.kind) ?? 0) === before) continue;
       const pool = this.pools.get(spec.kind);
       if (pool?.exclusion) {
         const idx = slot * pool.perSlot + (used.get(spec.kind) ?? 1) - 1;
@@ -165,6 +224,7 @@ export class ObjectSpawner {
       const s = s0 + rng() * L;
       const d = side * (EDGE + randRange(rng, spec.minDistance, spec.maxDistance));
       const scale = randRange(rng, spec.scale[0], spec.scale[1]);
+      if (this.placementAllowed && !this.placementAllowed(s, d, scale)) continue;
       const point = this.road.point(s, d);
       if (this.exclusionAreas.some(({ bounds, rotation }) => {
         const dx = point.x - bounds.x;
@@ -186,24 +246,183 @@ export class ObjectSpawner {
 
     for (const pool of this.pools.values()) {
       pool.mesh.instanceMatrix.needsUpdate = true;
+      if (pool.shadow) pool.shadow.instanceMatrix.needsUpdate = true;
       if (pool.mesh.instanceColor) pool.mesh.instanceColor.needsUpdate = true;
       for (const part of pool.parts) part.mesh.instanceMatrix.needsUpdate = true;
     }
   }
 
   /** Drive animated parts (crane jibs, windmill blades, beacons…). Cheap: only placed instances. */
-  animate(timeSec: number): void {
+  animate(timeSec: number, dt = 0, bus?: { s: number; d: number }): void {
     for (const pool of this.pools.values()) {
       if (!pool.parts.length) continue;
       for (let idx = 0; idx < pool.active.length; idx++) {
         if (!pool.active[idx]) continue;
         const phase = (idx * 1.618) % 6.283;
+        const animal = pool.animals?.[idx];
+        if (animal && bus && dt > 0) this.retreatAnimal(pool, idx, animal, bus, dt);
         for (const part of pool.parts) {
-          this.partMatrix(part, pool.base[idx], timeSec, phase);
+          this.partMatrix(part, pool.base[idx], timeSec, phase, animal?.stride ?? 0, animal?.moving ?? 0);
           part.mesh.setMatrixAt(idx, this.m);
         }
       }
       for (const part of pool.parts) part.mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  /** Knock down individual cones using their existing instance matrices. Returns new hits only. */
+  updateCones(dt: number, bus?: ConeBus): number {
+    const pool = this.pools.get('cone');
+    if (!pool?.cones || dt <= 0) return 0;
+    let hits = 0;
+    let dirty = false;
+    for (let i = 0; i < pool.cones.length; i++) {
+      if (!pool.active[i]) continue;
+      const cone = pool.cones[i];
+      if (cone.elapsed < 0) {
+        if (!bus || !touchesCone(cone, bus)) continue;
+        cone.elapsed = 0;
+        cone.side = Math.sign(cone.d) || Math.sign(cone.d - bus.d) || 1;
+        cone.push = Math.min(2.3, 0.9 + bus.speed * 0.08);
+        hits++;
+      }
+      if (cone.elapsed >= CONE_FALL_SECONDS) continue;
+      cone.elapsed = Math.min(CONE_FALL_SECONDS, cone.elapsed + dt);
+      const pose = conePose(cone);
+      const p = this.road.point(pose.s, pose.d);
+      const heading = this.road.frame(pose.s).heading;
+      this.q.setFromAxisAngle(this.up, -heading + pose.spin);
+      this.coneTilt.setFromAxisAngle(this.coneAxis, pose.tilt);
+      this.q.multiply(this.coneTilt);
+      this.v.set(p.x, pose.y, p.z);
+      this.sc.setScalar(cone.scale);
+      pool.mesh.setMatrixAt(i, this.m.compose(this.v, this.q, this.sc));
+      dirty = true;
+    }
+    if (dirty) pool.mesh.instanceMatrix.needsUpdate = true;
+    return hits;
+  }
+
+  /** Roll pumpkins along the shoulder, never through the farm fence. */
+  updatePumpkins(dt: number, bus?: ConeBus): number {
+    const pool = this.pools.get('roadPumpkin');
+    if (!pool?.pumpkins || dt <= 0) return 0;
+    let hits = 0, dirty = false;
+    for (let i = 0; i < pool.pumpkins.length; i++) {
+      if (!pool.active[i]) continue;
+      const pumpkin = pool.pumpkins[i];
+      if (pumpkin.elapsed < 0) {
+        if (!bus || !touchesCone(pumpkin, bus, 0.62)) continue;
+        pumpkin.elapsed = 0;
+        pumpkin.side = Math.sign(pumpkin.d) || 1;
+        pumpkin.push = Math.min(3.8, 1.5 + bus.speed * 0.15);
+        hits++;
+      }
+      if (pumpkin.elapsed >= 1.5) continue;
+      pumpkin.elapsed = Math.min(1.5, pumpkin.elapsed + dt);
+      const t = pumpkin.elapsed / 1.5;
+      const slide = 1 - Math.pow(1-t,3);
+      const s = pumpkin.s + pumpkin.push * slide;
+      const d = pumpkin.d + pumpkin.side * Math.min(0.85, pumpkin.push * 0.35) * slide;
+      const p = this.road.point(s,d);
+      const heading = this.road.frame(s).heading;
+      const radius = 0.62 * pumpkin.scale;
+      const roll = -pumpkin.push * slide / radius;
+      this.q.setFromAxisAngle(this.up,-heading);
+      this.coneTilt.setFromAxisAngle(this.coneAxis, pumpkin.side * slide * 0.26);
+      this.q.multiply(this.coneTilt);
+      // Use local X to roll along the road, with a small outward wobble.
+      this.coneTilt.setFromAxisAngle(this.pumpkinRollAxis,roll);
+      this.q.multiply(this.coneTilt);
+      const height = radius * Math.sqrt(0.75*0.75*Math.cos(roll)**2+Math.sin(roll)**2);
+      const hop = radius*0.28*Math.sin(Math.PI*Math.min(1,t*2));
+      this.sc.setScalar(pumpkin.scale);
+      this.v.set(0,0.77*radius,0).applyQuaternion(this.q);
+      this.v.set(p.x-this.v.x,height+hop-this.v.y,p.z-this.v.z);
+      pool.mesh.setMatrixAt(i,this.m.compose(this.v,this.q,this.sc));
+      dirty = true;
+    }
+    if (dirty) pool.mesh.instanceMatrix.needsUpdate = true;
+    return hits;
+  }
+
+  updateSnowmen(dt: number, bus?: ConeBus): number {
+    const pool = this.pools.get('snowman');
+    if (!pool?.snowmen || !pool.fragments || dt <= 0) return 0;
+    let hits = 0;
+    let dirty = false;
+    for (let i = 0; i < pool.snowmen.length; i++) {
+      if (!pool.active[i]) continue;
+      const snowman = pool.snowmen[i];
+      if (snowman.elapsed < 0) {
+        if (!bus || !touchesCone(snowman, bus, 0.75)) continue;
+        snowman.elapsed = 0;
+        snowman.side = Math.sign(snowman.d) || 1;
+        snowman.push = Math.min(2.8, 1.2 + bus.speed * 0.1);
+        pool.mesh.setMatrixAt(i, ZERO);
+        pool.mesh.instanceMatrix.needsUpdate = true;
+        hits++;
+      }
+      if (snowman.elapsed >= SNOWMAN_FALL_SECONDS) continue;
+      snowman.elapsed = Math.min(SNOWMAN_FALL_SECONDS, snowman.elapsed + dt);
+      for (let j = 0; j < pool.fragments.length; j++) {
+        const pose = snowballPose(snowman, j);
+        const p = this.road.point(pose.s, pose.d);
+        this.q.setFromAxisAngle(this.up, pose.yaw);
+        this.coneTilt.setFromAxisAngle(this.coneAxis, pose.roll);
+        this.q.multiply(this.coneTilt);
+        this.v.set(p.x, pose.y, p.z);
+        this.sc.setScalar(snowman.scale);
+        pool.fragments[j].setMatrixAt(i, this.m.compose(this.v, this.q, this.sc));
+      }
+      dirty = true;
+    }
+    if (dirty) for (const fragment of pool.fragments) fragment.instanceMatrix.needsUpdate = true;
+    return hits;
+  }
+
+  /** Retreat on the same side of the road; never cross into the bus's path or lake. */
+  private retreatAnimal(pool: PropPool, idx: number, animal: NonNullable<PropPool['animals']>[number],
+    bus: { s: number; d: number }, dt: number): void {
+    const ds = animal.s - bus.s;
+    const side = Math.sign(animal.homeD) || 1;
+    const near = ds > -7 && ds < 38 && Math.abs(animal.d - bus.d) < 10;
+    const target = near ? side * Math.max(Math.abs(animal.homeD), Math.abs(bus.d) + 9, 14) : animal.d;
+    const step = Math.min(4.5 * dt, Math.abs(target - animal.d));
+    const nextD = animal.d + Math.sign(target - animal.d) * step;
+    let nextS = animal.s;
+    let acceptedD = animal.d;
+    if (near && step > 0 && (!this.placementAllowed || this.placementAllowed(animal.s, nextD, animal.scale))) {
+      acceptedD = nextD;
+    } else if (near && step > 0) {
+      // Where water blocks outward movement, move parallel to the shore instead.
+      const candidate = animal.s + (ds >= 0 ? 1 : -1) * 3.2 * dt;
+      if (!this.placementAllowed || this.placementAllowed(candidate, animal.d, animal.scale)) nextS = candidate;
+    }
+    const moved = Math.hypot(nextS - animal.s, acceptedD - animal.d);
+    animal.moving += ((moved > 0.0001 ? 1 : 0) - animal.moving) * (1 - Math.exp(-8 * dt));
+    if (moved <= 0.0001) return;
+    const old = this.road.point(animal.s, animal.d);
+    const p = this.road.point(nextS, acceptedD);
+    const heading = Math.atan2(old.x - p.x, old.z - p.z);
+    const delta = Math.atan2(Math.sin(heading - animal.yaw), Math.cos(heading - animal.yaw));
+    animal.yaw += delta * (1 - Math.exp(-8 * dt));
+    animal.s = nextS;
+    animal.d = acceptedD;
+    animal.stride += moved * 7.5;
+    const y = this.groundHeight?.(animal.s, animal.d) ?? 0;
+    this.q.setFromAxisAngle(this.up, animal.yaw);
+    this.v.set(p.x, y, p.z);
+    this.sc.setScalar(animal.scale);
+    pool.base[idx].compose(this.v, this.q, this.sc);
+    pool.mesh.setMatrixAt(idx, pool.base[idx]);
+    pool.mesh.instanceMatrix.needsUpdate = true;
+    if (pool.shadow) {
+      this.v.set(p.x, y + 0.055, p.z);
+      this.sc.set(1.8 * animal.scale, 1, 3 * animal.scale);
+      this.m.compose(this.v, this.q, this.sc);
+      pool.shadow.setMatrixAt(idx, this.m);
+      pool.shadow.instanceMatrix.needsUpdate = true;
     }
   }
 
@@ -220,6 +439,10 @@ export class ObjectSpawner {
         pool.active[idx] = false;
         pool.mesh.setMatrixAt(idx, ZERO);
         pool.mesh.instanceMatrix.needsUpdate = true;
+        if (pool.shadow) {
+          pool.shadow.setMatrixAt(idx, ZERO);
+          pool.shadow.instanceMatrix.needsUpdate = true;
+        }
         for (const part of pool.parts) {
           part.mesh.setMatrixAt(idx, ZERO);
           part.mesh.instanceMatrix.needsUpdate = true;
@@ -230,11 +453,14 @@ export class ObjectSpawner {
     }
   }
 
-  private partMatrix(part: PartPool, base: THREE.Matrix4, t: number, phase: number): void {
+  private partMatrix(part: PartPool, base: THREE.Matrix4, t: number, phase: number, stride = 0, moving = 0): void {
     const a = part.anim;
     let angle = 0;
     let visible = true;
     switch (a.type) {
+      case 'wildlifeStride':
+        angle = 0.43 * moving * Math.sin(stride + a.phase);
+        break;
       case 'spin':
         angle = a.speed * t + phase;
         break;
@@ -276,7 +502,16 @@ export class ObjectSpawner {
         const k = 0.5 - 0.5 * Math.cos(cycle);
         // Turn gradually while slowing at the ends instead of flipping instantly.
         this.m2.makeRotationY(-Math.PI / 2 * Math.tanh(Math.sin(cycle) * 6));
-        this.m2.setPosition(part.pivot.x + a.span * k, part.pivot.y, part.pivot.z);
+        // All parts share the same path and heading. The legs swing in animal-local space.
+        const moving = Math.abs(Math.sin(cycle));
+        const stride = a.span * k / 0.65 * Math.PI * 2;
+        const bob = 0.025 * moving * (1 - Math.cos(stride * 2));
+        this.m2.setPosition(part.pivot.x + a.span * k, part.pivot.y + bob, part.pivot.z);
+        if (a.legPivot) {
+          this.m3.makeRotationX(0.29 * moving * Math.sin(stride + (a.stridePhase ?? 0)));
+          this.m3.setPosition(...a.legPivot);
+          this.m2.multiply(this.m3);
+        }
         this.m.multiplyMatrices(base, this.m2);
         return;
       }
@@ -324,7 +559,9 @@ export class ObjectSpawner {
       this.m.copy(ZERO);
       return;
     }
-    if (a.type === 'spin' || a.type === 'swing') {
+    if (a.type === 'wildlifeStride') {
+      this.m2.makeRotationX(angle);
+    } else if (a.type === 'spin' || a.type === 'swing') {
       if (a.axis === 'x') this.m2.makeRotationX(angle);
       else if (a.axis === 'y') this.m2.makeRotationY(angle);
       else this.m2.makeRotationZ(angle);
@@ -384,15 +621,45 @@ export class ObjectSpawner {
     if (!pool) return;
     const n = used.get(kind) ?? 0;
     if (n >= pool.perSlot) return;
+    if (this.railwayOffset !== undefined) {
+      if (!pool.mesh.geometry.boundingBox) pool.mesh.geometry.computeBoundingBox();
+      const bounds = pool.mesh.geometry.boundingBox;
+      if (bounds && !railwayPropClear(this.road, this.railwayOffset, s, d, scale, yaw, bounds)) return;
+    }
     used.set(kind, n + 1);
     const idx = slot * pool.perSlot + n;
     const p = this.road.point(s, d);
     this.q.setFromAxisAngle(this.up, yaw);
-    this.v.set(p.x, 0, p.z);
+    const groundY = this.groundHeight?.(s, d) ?? 0;
+    this.v.set(p.x, groundY, p.z);
     this.sc.setScalar(scale);
     pool.base[idx].compose(this.v, this.q, this.sc);
     pool.mesh.setMatrixAt(idx, pool.base[idx]);
     pool.active[idx] = true;
+    const snowman = pool.snowmen?.[idx];
+    if (snowman) Object.assign(snowman, { s, d, scale, yaw, elapsed: -1, side: 1, push: 0 });
+    const pumpkin = pool.pumpkins?.[idx];
+    if (pumpkin) Object.assign(pumpkin, { s, d, scale, yaw, elapsed: -1, side: 1, push: 0 });
+    const cone = pool.cones?.[idx];
+    if (cone) Object.assign(cone, { s, d, scale, yaw: 0, elapsed: -1, side: 1, push: 0 });
+    const animal = pool.animals?.[idx];
+    if (animal) Object.assign(animal, { s, d, homeD: d, scale, yaw, stride: 0, moving: 0 });
+    if (pool.shadow) {
+      const tree = kind === 'alpinePine' || kind === 'roundTree' || kind === 'autumnTree';
+      const w = kind === 'barn' ? 16 : tree ? 4.8 : kind === 'rock' || kind === 'bush' ? 3.1 : 1.8;
+      const l = kind === 'barn' ? 11 : tree ? 5.5 : kind === 'rock' || kind === 'bush' ? 2.5 : 3.0;
+      this.v.set(p.x - (tree ? 0.55 * scale : 0), groundY + 0.055, p.z + (tree ? 0.6 * scale : 0));
+      if (groundY > 0.1 && this.groundHeight) {
+        const f = this.road.frame(s);
+        const ds = (this.groundHeight(s + 0.5, d) - this.groundHeight(s - 0.5, d));
+        const dd = (this.groundHeight(s, d + 0.5) - this.groundHeight(s, d - 0.5));
+        this.sc.set(-f.fx * ds - f.rx * dd, 1, -f.fz * ds - f.rz * dd).normalize();
+        this.q.setFromUnitVectors(this.up, this.sc);
+      }
+      this.sc.set(w * scale, 1, l * scale);
+      this.m.compose(this.v, this.q, this.sc);
+      pool.shadow.setMatrixAt(idx, this.m);
+    }
     if (pool.exclusion) {
       const area = this.exclusionAreas[pool.exclusion.offset + idx];
       area.bounds.set(p.x, p.z, pool.exclusion.size[0] * scale / 2, pool.exclusion.size[1] * scale / 2);

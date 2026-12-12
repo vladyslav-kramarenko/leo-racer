@@ -69,7 +69,9 @@ describe('Banff-inspired Nature', () => {
       bridge.parts[0].mesh.getMatrixAt(0, matrix);
       expect(matrix.equals(start)).toBe(false);
       position.setFromMatrixPosition(matrix).applyMatrix4(inverse);
-      expect(position.y).toBeCloseTo(8.5, 4);
+      // The walking gait adds at most 5 cm of vertical body motion above the bridge deck.
+      expect(position.y).toBeGreaterThanOrEqual(8.4999);
+      expect(position.y).toBeLessThanOrEqual(8.5501);
       expect(Math.abs(position.x)).toBeLessThanOrEqual(8.01);
     }
   });

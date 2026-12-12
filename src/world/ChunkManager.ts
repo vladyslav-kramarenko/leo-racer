@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../game/config';
 import { makeCanvas } from './geometry';
+import { advanceWetness } from './alpineSurfaces';
 import type { GroundBand, RoadPreset } from './presets/types';
 import type { RoadGenerator } from './RoadGenerator';
 
@@ -32,7 +33,8 @@ export type ChunkListener = (slot: number, index: number) => void;
 export class ChunkManager {
   readonly group = new THREE.Group();
   private readonly chunks: RoadChunk[] = [];
-  private readonly material: THREE.MeshLambertMaterial;
+  private readonly material: THREE.MeshLambertMaterial | THREE.MeshPhongMaterial;
+  private wetness = 0;
   private readonly listeners: ChunkListener[] = [];
   private readonly segs = CONFIG.world.segmentsPerChunk;
   private readonly length = CONFIG.world.chunkLength;
@@ -51,9 +53,12 @@ export class ChunkManager {
     private readonly road: RoadGenerator,
     preset: RoadPreset,
     bands: readonly GroundBand[] = [],
+    wetRoad = false,
   ) {
     const texture = createRoadTexture(preset);
-    this.material = new THREE.MeshLambertMaterial({ map: texture });
+    this.material = wetRoad
+      ? new THREE.MeshPhongMaterial({ map: texture, specularMap: createRoadSpecularMask(), specular: '#000000', shininess: 34 })
+      : new THREE.MeshLambertMaterial({ map: texture });
     this.strips = expandBands(bands);
 
     const poolSize = CONFIG.world.chunksAhead + CONFIG.world.chunksBehind + 1;
@@ -63,6 +68,15 @@ export class ChunkManager {
       this.group.add(chunk.mesh);
       if (chunk.bands) this.group.add(chunk.bands.mesh);
     }
+  }
+
+  /** The original road mesh is reused. No extra overlay, no reflection render pass. */
+  updateWetness(rain: number, dt: number): void {
+    if (!(this.material instanceof THREE.MeshPhongMaterial)) return;
+    this.wetness = advanceWetness(this.wetness, rain, dt);
+    this.material.color.setRGB(1 - 0.30 * this.wetness, 1 - 0.25 * this.wetness, 1 - 0.18 * this.wetness);
+    this.material.specular.setScalar(0.34 * this.wetness);
+    this.material.shininess = 34 + 54 * this.wetness;
   }
 
   get poolSize(): number {
@@ -263,4 +277,25 @@ function expandBands(bands: readonly GroundBand[]): BandStrip[] {
     if (band.side !== 'right') strips.push({ inner: -band.to, outer: -band.from, y, color });
   }
   return strips;
+}
+
+/** Only paved lanes acquire strong wet highlights; the gravel shoulder stays matte. */
+function createRoadSpecularMask(): THREE.DataTexture {
+  const size = 128;
+  const data = new Uint8Array(size * size * 4);
+  const half = CONFIG.road.halfWidth / (2 * (CONFIG.road.halfWidth + CONFIG.road.shoulderWidth));
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const u = (x + 0.5) / size;
+    const paved = Math.abs(u - 0.5) < half;
+    const streak = 0.73 + 0.17 * Math.sin(x * Math.PI * 12 / size) + 0.10 * Math.cos(y * Math.PI * 4 / size);
+    const value = paved ? Math.round(220 * streak) : 8;
+    data.set([value, value, value, 255], (y * size + x) * 4);
+  }
+  const texture = new THREE.DataTexture(data, size, size);
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.needsUpdate = true;
+  return texture;
 }

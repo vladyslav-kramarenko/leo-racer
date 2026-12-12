@@ -64,6 +64,14 @@ export const CONFIG = {
     maxYaw: 0.28,
   },
 
+  /** One higher gear after each uninterrupted driving interval. */
+  automaticGearbox: { shiftIntervalSec: 7, asphaltLimit: 3.3 },
+
+  /** Bus centre can reach the shoulder; its outer wheels approach the gravel edge before pushback. */
+  shoulderBoundary: { softLimit: 5.4, hardLimit: 6.3 },
+  /** Nature allows shoulder driving and a short excursion onto grass. */
+  natureBoundary: { softLimit: 5.8, hardLimit: 7.0 },
+
   session: {
     /** Gentle ending: drive on, pull over, slow down, stop. */
     endingDurationMs: 25_000,
@@ -163,6 +171,7 @@ export const CONFIG = {
   traffic: {
     /** Pool size; also the hard cap for the busiest setting. */
     maxVehicles: 8,
+    stopArm: { bumperGap: 5, queueGap: 3, deceleration: 3.5 },
     sameDirectionSpeed: 0.65,
     oppositeDirectionSpeed: 0.75,
     /** Overtakers (e.g. the sports car in Nature) drive this many times the bus speed. */

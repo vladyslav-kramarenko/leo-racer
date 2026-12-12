@@ -31,7 +31,8 @@ export class VehicleController {
   /** Runtime multiplier on cruise speed (session ending slows to 0). Never mutates config. */
   private cruiseScale = 1;
 
-  constructor(private readonly cfg: DrivingConfig = CONFIG.driving) {
+  constructor(private readonly cfg: DrivingConfig = CONFIG.driving,
+    private readonly boundary: { softLimit: number; hardLimit: number; fenceOffset?: number } = cfg) {
     this.state = {
       progress: 0,
       lateralOffset: 0,
@@ -47,6 +48,11 @@ export class VehicleController {
     this.cruiseScale = clamp(Number.isFinite(scale) ? scale : 1, 0, 1);
   }
 
+  /** A toy-like bump: bounded slowdown, never a crash or reversal. */
+  softBump(): void {
+    this.state.speed = Math.max(0, this.state.speed - Math.min(this.state.speed * 0.25, 4));
+  }
+
   getCruisingSpeed(): number {
     return this.cfg.speed * this.gearbox.getRatios().speed;
   }
@@ -59,7 +65,8 @@ export class VehicleController {
 
     // Gentle braking and gentle pick-up; never reverses. Slowing to a lower target uses the brakes.
     const boost = clamp(Number.isFinite(speedMultiplier) ? speedMultiplier : 1, 1, 3);
-    const target = s.braking ? 0 : this.getCruisingSpeed() * this.cruiseScale * boost;
+    const surface = this.boundary.hardLimit > CONFIG.road.halfWidth ? shoulderSpeedScale(s.lateralOffset) : 1;
+    const target = s.braking ? 0 : this.getCruisingSpeed() * this.cruiseScale * boost * surface;
     const rate = target < s.speed ? this.cfg.brakeDecel : this.cfg.acceleration;
     s.speed = approach(s.speed, target, rate * dt);
     s.progress += s.speed * dt;
@@ -71,7 +78,11 @@ export class VehicleController {
     let targetVel = s.steering * this.cfg.maxLateralSpeed;
 
     // Soft boundary: outward motion fades out and a spring pulls back.
-    const { softLimit, hardLimit } = this.cfg;
+    const { fenceOffset } = this.boundary;
+    // Account for the swinging front/rear corners near a solid fence.
+    const yawExtent = 1.35 * Math.abs(Math.cos(s.yaw)) + 4.3 * Math.abs(Math.sin(s.yaw));
+    const hardLimit = fenceOffset === undefined ? this.boundary.hardLimit : Math.min(this.boundary.hardLimit, fenceOffset - 0.15 - yawExtent);
+    const softLimit = Math.min(this.boundary.softLimit, hardLimit - 0.45);
     const abs = Math.abs(s.lateralOffset);
     if (abs > softLimit) {
       const side = Math.sign(s.lateralOffset);
@@ -93,6 +104,23 @@ export class VehicleController {
 
     const yawTarget = clamp(Math.atan2(s.lateralVelocity, Math.max(s.speed, 1)) * 1.6, -this.cfg.maxYaw, this.cfg.maxYaw);
     s.yaw += (yawTarget - s.yaw) * (1 - Math.exp(-8 * dt));
+    if (fenceOffset !== undefined) {
+      const extent = 1.35 * Math.abs(Math.cos(s.yaw)) + 4.3 * Math.abs(Math.sin(s.yaw));
+      const safe = Math.min(this.boundary.hardLimit, fenceOffset - 0.15 - extent);
+      if (Math.abs(s.lateralOffset) > safe) {
+        const side = Math.sign(s.lateralOffset);
+        s.lateralOffset = side * safe;
+        if (side * s.lateralVelocity > 0) s.lateralVelocity = 0;
+        s.yaw *= Math.exp(-8 * dt);
+      }
+    }
     return s;
   }
+}
+
+/** Smooth surface transitions: the bus starts losing speed as its outer wheels leave asphalt. */
+export function shoulderSpeedScale(offset: number): number {
+  const d = Math.abs(offset);
+  const smooth = (a: number, b: number) => { const t = clamp((d - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  return 1 - 0.30 * smooth(3.3, 5.1) - 0.20 * smooth(5.9, 7);
 }
