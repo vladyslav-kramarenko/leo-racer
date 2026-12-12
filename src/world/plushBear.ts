@@ -1,67 +1,65 @@
 import * as THREE from 'three';
-import { rbox, type ColoredPart } from './geometry';
+import type { ColoredPart } from './geometry';
+import { ellipsoid, union, sculpt, faceDetail } from './plushDeer';
 
 type V3 = [number, number, number];
-const fur = '#a9612c', golden = '#bd7539', cream = '#f3d5a2';
+const fur = new THREE.Color('#b66a2c'), golden = new THREE.Color('#d68b43'), cream = new THREE.Color('#ffe0ab');
+const { smoothstep } = THREE.MathUtils;
 function soft(color: string, position: V3, scale: V3, detailed: boolean, rotation?: V3): ColoredPart {
   return { geometry: new THREE.SphereGeometry(1, detailed ? 18 : 12, detailed ? 12 : 8), color, position, scale, rotation };
 }
+function warm(y: number): THREE.Color {
+  return fur.clone().lerp(golden, smoothstep(y, 0.4, 2.1) * 0.65);
+}
 
-/** A broad, continuous back, no separate shoulder hump. Four independent
- * legs preserve the existing wildlife retreat/stride animation. Faces -Z. */
+/** Reference bear: sculpted continuous torso/neck, raised head, compact muzzle,
+ * visible legs and rounded ears. Same silhouette in both quality modes. */
 export function plushBear(articulate: boolean, detailed: boolean) {
-  const torso = new THREE.SphereGeometry(1, detailed ? 32 : 20, detailed ? 20 : 12);
-  const p = torso.getAttribute('position');
-  const colors = new Float32Array(p.count * 3);
-  const brown = new THREE.Color(fur), warm = new THREE.Color(golden), belly = new THREE.Color(cream);
-  const c = new THREE.Color();
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-    // Slightly square the ellipsoid along its length; shoulder and rump
-    // have essentially the same height instead of a protruding hump.
-    const px = x * (1 + 0.09 * Math.exp(-((z + 0.43) ** 2) / 0.15));
-    const py = Math.sign(y) * Math.pow(Math.abs(y), 0.83);
-    p.setXYZ(i, px * 0.66, 0.94 + py * 0.61, z * 1.18);
-    const patch = (1 - THREE.MathUtils.smoothstep(y, -0.7, -0.38)) *
-      (1 - THREE.MathUtils.smoothstep(Math.abs(x), 0.56, 0.82));
-    c.copy(brown).lerp(warm, THREE.MathUtils.smoothstep(y, -0.4, 1) * 0.56).lerp(belly, patch);
-    colors.set([c.r, c.g, c.b], i * 3);
-  }
-  torso.computeVertexNormals();
-  torso.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  const step = detailed ? 0.125 : 0.19;
+  const torso = union(ellipsoid(0,1.22,0.12,0.64,0.57,1.04),
+    ellipsoid(0,1.23,0.62,0.57,0.56,0.57),0.16);
+  const chest = ellipsoid(0,1.26,-0.57,0.56,0.56,0.60);
+  const neck = ellipsoid(0,1.40,-0.91,0.43,0.48,0.43);
+  const field = union(union(torso,chest,0.20),neck,0.18);
   const body: ColoredPart[] = [
-    { geometry: torso, color: '#ffffff', preserveColor: true },
-    soft(fur, [0, 1.03, 1.11], [0.17, 0.19, 0.19], detailed),
-    // A short neck embedded in the torso and head, not a raised shoulder.
-    soft(fur, [0, 1.12, -0.77], [0.49, 0.49, 0.48], detailed),
-    soft(cream, [0, 0.92, -1.01], [0.30, 0.39, 0.18], detailed),
+    sculpt(field,(x,y,z)=>{
+      const patch = (1-smoothstep(y,0.79,1.07))*(1-smoothstep(Math.abs(x),0.35,0.52));
+      const bib = (1-smoothstep(z,-1.06,-0.78))*(1-smoothstep(Math.abs(x),0.28,0.43))*(1-smoothstep(y,1.30,1.48));
+      return warm(y).lerp(cream,Math.max(patch,bib));
+    },[-0.85,0.50,-1.53],[0.85,2.02,1.40],step),
+    soft('#bd7436',[0,1.33,1.16],[0.18,0.20,0.19],detailed),
   ];
-  const pivot: V3 = [0, 1.20, -0.88];
-  const head: ColoredPart[] = [
-    soft(golden, [0, 1.35, -1.16], [0.53, 0.49, 0.51], detailed),
-    soft(cream, [0, 1.20, -1.55], [0.32, 0.26, 0.25], detailed),
-    soft('#573322', [0, 1.31, -1.76], [0.155, 0.095, 0.075], detailed),
-    soft('#422a22', [0, 1.11, -1.746], [0.12, 0.045, 0.018], detailed),
+  const pivot: V3=[0,1.47,-0.91];
+  const headField=union(ellipsoid(0,1.75,-1.21,0.58,0.55,0.53),
+    ellipsoid(0,1.57,-1.60,0.36,0.29,0.28),0.13);
+  const head: ColoredPart[]=[
+    sculpt(headField,(_x,y,z)=>warm(y).lerp(cream,1-smoothstep(z,-1.65,-1.47)),
+      [-0.72,1.12,-1.99],[0.72,2.40,-0.55],detailed?0.085:0.14),
+    soft('#51301f',[0,1.68,-1.86],[0.16,0.10,0.08],detailed),
+    soft('#8a5835',[-0.045,1.72,-1.923],[0.045,0.020,0.012],false),
   ];
-  for (const side of [-1, 1]) {
+  // A short friendly smile, mapped to the muzzle rather than a long snout.
+  const smile=new THREE.CatmullRomCurve3([[-0.18,1.53,-1.823],[-0.11,1.46,-1.865],[0,1.44,-1.877],[0.11,1.46,-1.865],[0.18,1.53,-1.823]].map(p=>new THREE.Vector3(...p)));
+  head.push({geometry:new THREE.TubeGeometry(smile,12,0.018,6,false),color:'#573323'});
+  for(const side of [-1,1]){
     head.push(
-      soft(fur, [side * 0.36, 1.73, -1.09], [0.20, 0.22, 0.13], detailed),
-      soft(cream, [side * 0.36, 1.75, -1.19], [0.125, 0.14, 0.045], detailed),
-      soft('#30251e', [side * 0.30, 1.47, -1.54], [0.077, 0.10, 0.037], detailed, [0, -side * 0.43, 0]),
-      soft('#fff5db', [side * 0.29, 1.50, -1.573], [0.022, 0.025, 0.012], false),
+      soft('#bb7133',[side*0.40,2.18,-1.13],[0.23,0.24,0.145],detailed),
+      soft('#eec28a',[side*0.41,2.20,-1.25],[0.15,0.16,0.045],detailed),
+      faceDetail(headField,[0,1.75,-1.21],[side*0.76,0.13,-0.65],0.088,0.115,0.032,'#30241c',0.006),
+      faceDetail(headField,[0,1.75,-1.21],[side*0.74,0.22,-0.65],0.027,0.028,0.014,'#fff5e2',0.035),
     );
   }
-  const legs: { parts: ColoredPart[]; pivot: V3; phase: number }[] = [];
-  for (const x of [-0.39, 0.39]) for (const z of [-0.69, 0.71]) {
-    const parts: ColoredPart[] = [
-      soft(fur, [x, 0.55, z], [0.235, 0.51, z > 0 ? 0.32 : 0.25], detailed),
-      { geometry: rbox(0.43, 0.23, 0.48, 0.105, detailed ? 2 : 1), color: golden, position: [x, 0.115, z - 0.07] },
-    ];
-    if (detailed) for (const dx of [-0.12, 0, 0.12]) {
-      parts.push(soft('#ad682f', [x + dx, 0.12, z - 0.265], [0.078, 0.09, 0.075], false));
+  const legs: {parts:ColoredPart[];pivot:V3;phase:number}[]=[];
+  for(const x of [-0.39,0.39])for(const z of [-0.64,0.72]){
+    const upper=ellipsoid(x,0.77,z,0.25,0.57,z>0?0.34:0.27);
+    const paw=ellipsoid(x,0.19,z-0.075,0.25,0.19,0.30);
+    const lower=ellipsoid(x,0.39,z-0.02,0.215,0.38,0.23);
+    const f=union(union(upper,lower,0.16),paw,0.13);
+    const parts:ColoredPart[]=[sculpt(f,(_x,y)=>warm(y),[x-0.38,-0.06,z-0.46],[x+0.38,1.43,z+0.46],detailed?0.105:0.16)];
+    if(detailed)for(const dx of [-0.12,0,0.12]){
+      parts.push(soft('#b76b2d',[x+dx,0.16,z-0.29],[0.080,0.09,0.075],false));
     }
-    if (articulate) legs.push({ parts, pivot: [x, 0.88, z], phase: x * z > 0 ? 0 : Math.PI });
-    else body.push(...parts);
+    if(articulate)legs.push({parts,pivot:[x,1.10,z],phase:x*z>0?0:Math.PI});else body.push(...parts);
   }
-  return { body, head, pivot, legs };
+  return {body,head,pivot,legs};
 }
