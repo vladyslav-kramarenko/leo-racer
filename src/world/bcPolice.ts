@@ -70,11 +70,17 @@ export function bcPoliceParts(lit: 'red' | 'blue'): ColoredPart[] {
     const rear=-side*1.21;
     parts.push(decal([[rear-0.50,1.09],[rear-0.19,1.35],[rear-0.03,1.20],[rear+0.17,1.36],[rear+0.50,1.08]],blue,(u,v)=>[side*1.004,v,-side*u]));
     parts.push(decal([[rear-0.28,1.27],[rear-0.19,1.35],[rear-0.10,1.27],[rear-0.19,1.30]],white,(u,v)=>[side*1.006,v,-side*u]));
+    for (const dx of [-0.09,0.11]) {
+      const u = -side * 1.83 + dx;
+      parts.push(decal([[u-0.095,1.08],[u,1.33],[u+0.095,1.08]],'#285f52',(u,v)=>[side*1.008,v,-side*u]));
+    }
     parts.push(...textMark(side*0.49,1.13,0.041,(u,v)=>[side*1.006,v,-side*u]));
   }
   const rear: Project=(u,v)=>[u,v,2.381];
   parts.push(decal([[-0.66,0.70],[0.66,0.70],[0.66,0.93],[0.25,0.94],[-0.15,0.86],[-0.66,0.92]],blue,rear));
   parts.push(decal([[-0.66,0.92],[-0.15,0.86],[0.25,0.94],[0.66,0.93],[0.66,1.00],[0.25,1.01],[-0.15,0.93],[-0.66,0.99]],gold,(u,v)=>[u,v,2.384]));
+  parts.push(decal([[-0.56,0.94],[-0.26,1.07],[-0.10,0.99],[0.04,1.06],[0.32,0.94]],blue,(u,v)=>[u,v,2.388]));
+  for (const u of [0.38,0.53]) parts.push(decal([[u-0.075,0.96],[u,1.08],[u+0.075,0.96]],'#285f52',(u,v)=>[u,v,2.389]));
   parts.push(...textMark(0,1.08,0.041,(u,v)=>[u,v,2.387]));
   return parts;
 }
