@@ -59,6 +59,8 @@ export const seaToSky: WorldPreset = {
       { kind: 'sailboat', weight: 1.2, minDistance: 25, maxDistance: 70, scale: [1, 1.4], maxPerChunk: 1, side: 'left' },
       // Now and then: a mountain with a gondola, set back behind the forest.
       { kind: 'gondola', weight: 1, minDistance: 30, maxDistance: 34, scale: [1, 1], maxPerChunk: 1, facing: 'road', side: 'right', every: { chunks: 13, offset: 4 } },
+      // One chunk farther along the highway, on the forest side of the railway.
+      { kind: 'gondolaParking', weight: 1, minDistance: 19, maxDistance: 20, scale: [1, 1], maxPerChunk: 1, facing: 'road', side: 'right', every: { chunks: 13, offset: 5 } },
     ],
   },
   // Sea to Sky highway: campers, sports cars and a BC-inspired patrol SUV.
