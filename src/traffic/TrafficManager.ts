@@ -20,6 +20,8 @@ const FLASH_HZ = 1.5;
 export type TrafficDensity = keyof typeof CONFIG.traffic.density;
 export const TRAFFIC_DENSITIES: readonly TrafficDensity[] = ['off', 'low', 'normal', 'busy'];
 
+type MovingVehicle = TrafficVehicle & { previousS: number; previousD: number; previousYaw: number };
+
 export type BusState = Pick<ContactBus, 's' | 'd'> & Partial<Pick<ContactBus, 'speed' | 'previousS' | 'previousD' | 'yaw' | 'previousYaw'>> & { stopArmActive?: boolean };
 
 /**
@@ -30,7 +32,11 @@ export type BusState = Pick<ContactBus, 's' | 'd'> & Partial<Pick<ContactBus, 's
  */
 export class TrafficManager {
   readonly group = new THREE.Group();
-  private readonly pool: TrafficVehicle[] = [];
+  private readonly pool: MovingVehicle[] = [];
+
+  get vehicleMotions(): readonly Readonly<MovingVehicle>[] {
+    return this.pool;
+  }
   private readonly headlights = new Map<TrafficVehicle, VehicleHeadlights>();
   private readonly shadows = new Map<TrafficVehicle, THREE.Mesh>();
   private readonly geometries: Map<TrafficKind, THREE.BufferGeometry[]>;
@@ -65,6 +71,7 @@ export class TrafficManager {
       this.pool.push({
         mesh,
         active: false,
+        previousS: 0, previousD: 0, previousYaw: 0,
         kind: 'car',
         s: 0,
         d: 0,
@@ -180,6 +187,9 @@ export class TrafficManager {
         }
       }
       speedLimit = Math.min(speedLimit, followingLimit(v, this.pool, targetD ?? v.laneD));
+      v.previousS = v.s;
+      v.previousD = v.d;
+      v.previousYaw = v.yaw;
       const old = { s: v.s, d: v.d, yaw: v.yaw };
       const result = stepTraffic(v, { ...contactBus, targetD, speedLimit }, dt);
       guardNpcMotion(v, old, this.pool, dt);
