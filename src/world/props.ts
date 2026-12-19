@@ -6,6 +6,7 @@ import { quarry } from './quarry';
 import { pipeTrench } from './pipeTrench';
 import { wildlife, wildlifeBridge } from './wildlife';
 import { firTier } from './firGeometry';
+import { gondolaParkingParts } from './gondolaParking';
 import { alpineWaterfall } from './alpineWaterfall';
 import { autumnTree, cornRows, harvestStand, leafPile, pumpkinPatch, pumpkinPile, roadPumpkin, scarecrow } from './autumnProps';
 import { harvestRide } from './harvestRide';
@@ -678,6 +679,7 @@ function gondola(detailed = false): PropModel {
     }).flat();
   const period = 9; // ~1.3 m/s along the cable
   return model(parts, {
+    placementExclusion: [58, 42],
     parts: [
       part(cabins(-1.4, 0, 1), [0, 0, 0], { type: 'slide', vector: step, period }),
       part(cabins(1.4, 1, -1), [0, 0, 0], { type: 'slide', vector: [0, -step[1], -step[2]], period }),
@@ -1162,6 +1164,7 @@ const BUILDERS: Record<PropKind, () => PropModel> = {
   viewpoint,
   sailboat,
   gondola,
+  gondolaParking: () => model(gondolaParkingParts(false), { placementExclusion: [24, 20] }),
   elk: () => wildlife('elk'),
   moose: () => wildlife('moose'),
   bear: () => wildlife('bear'),
@@ -1219,7 +1222,9 @@ export function buildPropModel(kind: PropKind, detailedFoliage = false): PropMod
   if (kind === 'iceRink') return iceRink(detailedFoliage);
   if (kind === 'sledHill') return sledHill(detailedFoliage);
   if (kind === 'gondola') return gondola(detailedFoliage);
+  if (kind === 'gondolaParking') return model(gondolaParkingParts(detailedFoliage), { placementExclusion: [24, 20] });
   if (kind === 'wildlifeBridge') return wildlifeBridge(detailedFoliage);
+  if (kind === 'bear' && detailedFoliage) return wildlife('bear', true);
   if (kind === 'elk' && detailedFoliage) return wildlife('elk', true);
   if (kind === 'flowers' && detailedFoliage) return alpineFlowers();
   return BUILDERS[kind]();
