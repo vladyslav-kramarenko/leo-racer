@@ -65,6 +65,7 @@ export class InputManager implements SteeringInput {
     this.keyboard.update(dtMs);
     this.gamepad.update();
     this.tilt.update(dtMs);
+    this.touchBrake.update(dtMs);
 
     const pad = this.gamepad.getSteering();
     const padMoved = Math.abs(pad - this.lastGamepad) > CONFIG.mixer.INPUT_ACTIVITY_THRESHOLD;
@@ -84,7 +85,8 @@ export class InputManager implements SteeringInput {
     // Whichever device was touched most recently owns steering.
     if (this.keyboard.consumeKeyEvent() || this.keyboard.isHeld()) this.setSource('keyboard');
     else if (padMoved) this.setSource('gamepad');
-    else if (this.tilt.hasSignal() && tiltMoved) this.setSource('tilt');
+    else if (this.touchBrake.isSteeringHeld()) this.setSource('touch');
+    else if (!this.touchBrake.isSteeringEnabled() && this.tilt.hasSignal() && tiltMoved) this.setSource('tilt');
     else if (this.source === 'none' && this.gamepad.getConnected()) this.source = 'gamepad';
   }
 
@@ -108,7 +110,9 @@ export class InputManager implements SteeringInput {
       case 'gamepad':
         return this.gamepad.getSteering();
       case 'tilt':
-        return this.tilt.getSteering();
+        return this.touchBrake.isSteeringEnabled() ? 0 : this.tilt.getSteering();
+      case 'touch':
+        return this.touchBrake.getSteering();
       default:
         return 0;
     }
@@ -120,7 +124,8 @@ export class InputManager implements SteeringInput {
    */
   isHeldActive(): boolean {
     return (this.source === 'keyboard' && this.keyboard.isHeld()) ||
-      (this.source === 'tilt' && this.tilt.hasSignal() && Math.abs(this.tilt.getSteering()) > CONFIG.tilt.activityThreshold) || this.isBraking();
+      (this.source === 'touch' && this.touchBrake.isSteeringHeld()) ||
+      (this.source === 'tilt' && !this.touchBrake.isSteeringEnabled() && this.tilt.hasSignal() && Math.abs(this.tilt.getSteering()) > CONFIG.tilt.activityThreshold) || this.isBraking();
   }
 
   getSource(): InputSource {

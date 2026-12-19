@@ -6,6 +6,7 @@ import { clear, h } from './dom';
 import type { TransmissionMode } from '../driving/AutomaticGearbox';
 
 export type TiltStatus = 'on' | 'off' | 'unavailable';
+export type MobileSteeringMode = 'auto' | 'tilt' | 'touch' | 'off';
 
 export interface ParentMenuHost {
   pause(): void;
@@ -33,7 +34,8 @@ export interface ParentMenuHost {
   setTrafficDensity(density: TrafficDensity): void;
   tiltStatus(): TiltStatus;
   tiltSignal(): string;
-  setTiltEnabled(enabled: boolean): Promise<TiltStatus>;
+  mobileSteering(): MobileSteeringMode;
+  setMobileSteering(mode: MobileSteeringMode): Promise<TiltStatus>;
   recenterTilt(): void;
   isTiltInverted(): boolean;
   setTiltInverted(inverted: boolean): void;
@@ -158,18 +160,37 @@ export class ParentMenu {
     HORNS.forEach((sound, index) => horn.append(h('option', { value: String(index), selected: index === host.defaultHorn() }, sound.name)));
     horn.addEventListener('change', () => host.setDefaultHorn(Number(horn.value)));
 
-    // --- Tilt
+    // --- Phone/tablet steering. Keep the accelerometer default and offer an explicit backup.
+    const mobileSteering = h('select', { class: 'select', 'data-testid': 'mobile-steering-select', 'aria-label': 'Phone / tablet steering' });
+    const options: [MobileSteeringMode, string][] = [
+      ['auto', 'Device default'], ['tilt', 'Tilt'], ['touch', 'Touch'], ['off', 'Off'],
+    ];
+    for (const [value, label] of options) mobileSteering.append(h('option', { value, selected: host.mobileSteering() === value }, label));
     const tiltStatus = h('span', { class: 'hint', 'data-testid': 'tilt-signal' });
-    const tiltButton = h('button', { type: 'button', class: 'toggle', 'data-testid': 'tilt-toggle' });
-    const renderTilt = (status: TiltStatus) => {
-      tiltButton.textContent = status === 'on' ? 'On' : 'Off';
-      tiltButton.setAttribute('aria-pressed', String(status === 'on'));
-      tiltStatus.textContent = status === 'unavailable' ? 'Tilt is not available on this device or was not allowed.' : host.tiltSignal();
+    const recenter = button('Recenter Tilt Steering', () => host.recenterTilt(), 'recenter-tilt');
+    const invert = toggle(() => host.isTiltInverted(), (v) => host.setTiltInverted(v), ['Yes', 'No']);
+    const tiltControls = h('div', {}, h('div', { class: 'button-row' }, recenter), row('Invert tilt', invert));
+    const renderTilt = () => {
+      const mode = host.mobileSteering();
+      const status = host.tiltStatus();
+      mobileSteering.value = mode;
+      tiltControls.classList.toggle('hidden', mode === 'touch' || mode === 'off');
+      tiltStatus.textContent = mode === 'touch'
+        ? 'Hold the left or right third to turn. Bottom strip brakes; center honks.'
+        : mode === 'off' ? 'Phone / tablet steering disabled.'
+        : status === 'unavailable' ? 'Tilt unavailable or permission denied. Choose Touch as a backup.'
+        : host.tiltSignal() || (status === 'on' ? 'Tilt enabled.' : 'Tilt is off.');
     };
-    renderTilt(host.tiltStatus());
-    const tiltTimer = setInterval(() => renderTilt(host.tiltStatus()), 250);
+    renderTilt();
+    const tiltTimer = setInterval(renderTilt, 250);
     this.cleanup = () => clearInterval(tiltTimer);
-    tiltButton.addEventListener('click', async () => renderTilt(await host.setTiltEnabled(host.tiltStatus() !== 'on')));
+    mobileSteering.addEventListener('change', async () => {
+      const mode = mobileSteering.value as MobileSteeringMode;
+      const pending = host.setMobileSteering(mode);
+      renderTilt();
+      await pending;
+      renderTilt();
+    });
 
     const transmission = h('select', { class: 'select', 'data-testid': 'transmission-select', 'aria-label': 'Transmission' });
     transmission.append(
@@ -204,14 +225,9 @@ export class ParentMenu {
         {},
         h('h3', {}, 'Steering'),
         button('Calibrate Wheel', () => this.show(this.screens.calibrateWheel), 'calibrate-button'),
-        row('Tilt steering (phone / tablet)', tiltButton),
+        row('Phone / tablet steering', mobileSteering),
         tiltStatus,
-        h(
-          'div',
-          { class: 'button-row' },
-          button('Recenter Tilt Steering', () => host.recenterTilt(), 'recenter-tilt'),
-        ),
-        row('Invert tilt', toggle(() => host.isTiltInverted(), (v) => host.setTiltInverted(v), ['Yes', 'No'])),
+        tiltControls,
       ),
       h(
         'section',

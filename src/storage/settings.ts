@@ -20,6 +20,8 @@ export interface Settings {
   /** null = automatic (on for touch-first devices). */
   tiltEnabled: boolean | null;
   tiltInvert: boolean;
+  /** Explicit backup steering mode; disabled by default. */
+  touchSteering: boolean;
 }
 
 const SETTINGS_KEY = 'leo.settings';
@@ -38,6 +40,7 @@ const DEFAULTS: Settings = {
   transmission: null,
   tiltEnabled: null,
   tiltInvert: false,
+  touchSteering: false,
 };
 
 function storage(): Storage | null {
@@ -63,6 +66,7 @@ export function loadSettings(): Settings {
     const parsed = JSON.parse(raw) as Partial<Settings>;
     return { ...DEFAULTS, ...parsed, worldCatalogVersion: 2,
       defaultHorn: normalizeHorn(parsed.defaultHorn),
+      touchSteering: parsed.touchSteering === true,
       transmission: parsed.transmission === 'automatic' || parsed.transmission === 'manual' ? parsed.transmission : null,
       worldId: parsed.worldId === 'nature' && (parsed.worldCatalogVersion ?? 1) < 2 ? 'sea-to-sky' : parsed.worldId ?? DEFAULTS.worldId,
       calibration: mergeCalibration(parsed.calibration ?? defaultCalibration, defaultCalibration) };
