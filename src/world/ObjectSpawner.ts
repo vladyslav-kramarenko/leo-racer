@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CONFIG } from '../game/config';
 import { railwayPropClear } from './railClearance';
 import { snowmanFragments } from './winterProps';
-import { snowballPose, SNOWMAN_FALL_SECONDS } from './snowmanContact';
+import { trafficImpact, type TrafficMotion, type SnowmanState, snowballPose, SNOWMAN_FALL_SECONDS } from './snowmanContact';
 import { conePose, touchesCone, CONE_FALL_SECONDS, type ConeState, type ConeBus } from './coneContact';
 import { contactShadowGeometry, contactShadowMaterial } from './contactShadow';
 import { circuitPose, type CircuitPose } from './circuitPath';
@@ -30,7 +30,7 @@ interface PropPool {
   active: boolean[];
   cones?: ConeState[];
   pumpkins?: ConeState[];
-  snowmen?: ConeState[];
+  snowmen?: SnowmanState[];
   fragments?: THREE.InstancedMesh[];
   animals?: { s: number; d: number; homeD: number; scale: number; yaw: number; stride: number; moving: number }[];
   cutout?: { offset: number; footprint: NonNullable<PropModel['groundCutout']> };
@@ -346,7 +346,7 @@ export class ObjectSpawner {
     return hits;
   }
 
-  updateSnowmen(dt: number, bus?: ConeBus): number {
+  updateSnowmen(dt: number, bus?: ConeBus, traffic: readonly TrafficMotion[] = []): number {
     const pool = this.pools.get('snowman');
     if (!pool?.snowmen || !pool.fragments || dt <= 0) return 0;
     let hits = 0;
@@ -355,13 +355,17 @@ export class ObjectSpawner {
       if (!pool.active[i]) continue;
       const snowman = pool.snowmen[i];
       if (snowman.elapsed < 0) {
-        if (!bus || !touchesCone(snowman, bus, 0.75)) continue;
+        // Count only player contacts for local bump audio.
+        const playerHit = bus && touchesCone(snowman, bus, 0.75);
+        const impact = playerHit ? bus.speed : trafficImpact(snowman, traffic, dt);
+        if (!impact) continue;
+        if (playerHit) hits++;
+        snowman.direction = Math.sign(impact);
         snowman.elapsed = 0;
         snowman.side = Math.sign(snowman.d) || 1;
-        snowman.push = Math.min(2.8, 1.2 + bus.speed * 0.1);
+        snowman.push = Math.min(2.8, 1.2 + Math.abs(impact) * 0.1);
         pool.mesh.setMatrixAt(i, ZERO);
         pool.mesh.instanceMatrix.needsUpdate = true;
-        hits++;
       }
       if (snowman.elapsed >= SNOWMAN_FALL_SECONDS) continue;
       snowman.elapsed = Math.min(SNOWMAN_FALL_SECONDS, snowman.elapsed + dt);

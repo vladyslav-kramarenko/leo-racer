@@ -331,7 +331,7 @@ export class Game {
       s: state.progress, d: state.lateralOffset, yaw: state.yaw, previousS, previousD, previousYaw, speed: state.speed,
     } : undefined;
     const coneHits = this.world.props.updateCones(dt, propBus);
-    const snowmanHits = this.world.props.updateSnowmen(dt, propBus);
+    const snowmanHits = this.world.props.updateSnowmen(dt, propBus, this.traffic.vehicleMotions);
     const pumpkinHits = this.world.props.updatePumpkins(dt, propBus);
     if (pumpkinHits > 0) this.audio.softBump(0.33);
     if (snowmanHits > 0) this.audio.softBump(0.28);
