@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadCoastPanorama } from './coastPanorama';
 import { CONFIG } from '../game/config';
 import { farmHills, farmSkyDecor } from './FarmScenery';
 import { ChunkManager } from './ChunkManager';
@@ -95,6 +96,7 @@ export class WorldManager {
 
     this.sky = createSkyDome(sky, this.scenicHigh || farmHigh);
     this.hills = farmHigh ? farmHills() : createHills(sky.hills, !!highRenderer);
+    if (preset.id === 'sea-to-sky' && typeof window !== 'undefined') loadCoastPanorama(this.hills, !!highRenderer);
     this.farmDecor = preset.id === 'farm' ? farmSkyDecor(farmHigh) : null;
     if (this.farmDecor) this.group.add(this.farmDecor);
     this.skyline = preset.sky.skyline ? createSkyline(preset.sky.skyline, preset.sky.night?.windowColors) : null;
