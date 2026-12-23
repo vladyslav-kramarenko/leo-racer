@@ -1,3 +1,4 @@
+import { StartLights } from '../ui/StartLights';
 import * as THREE from 'three';
 import type { AudioManager } from '../audio/AudioManager';
 import type { LiveDiagnostics } from '../diagnostics/Diagnostics';
@@ -71,6 +72,7 @@ export class Game {
   private wasBraking = false;
   private trafficContacts = 0;
   private lastPhase: SessionPhase = 'idle';
+  private lights?: StartLights;
   private engineLevel = 1;
 
   constructor(
@@ -124,7 +126,7 @@ export class Game {
     this.loop = new GameLoop((dt, now) => this.frame(dt, now));
 
     this.input.onHorn((variant) => {
-      if (!this.driving || this.paused) return;
+      if (!this.driving || this.paused || this.lights?.waiting) return;
       this.metrics.markHorn();
       if (this.bus instanceof Bus) this.bus.flashHorn(this.timeSec);
       this.audio.horn(variant);
@@ -141,7 +143,7 @@ export class Game {
   }
 
   /** START DRIVING: enable input and sound; the play-time countdown starts now. */
-  startDriving(): void {
+  startDriving(countdown = false): void {
     if (this.driving) return;
     this.driving = true;
     this.automaticGearbox.reset();
@@ -150,7 +152,8 @@ export class Game {
     this.session.start();
     this.vehicle.gearbox.setGear(0);
     this.vehicle.state.speed = 0;
-    this.changeGear(1);
+    if (countdown) this.lights = new StartLights(this.scenes.renderer.domElement.parentElement!);
+    else this.changeGear(1);
   }
 
   setPaused(paused: boolean): void {
@@ -249,6 +252,12 @@ export class Game {
 
   private simulate(dt: number, now: number): void {
     const dtMs = dt * 1000;
+    if (this.lights) {
+      const phase = this.isEnding() ? 'done' : this.lights.update(dt, () =>
+        this.audio.ignite(this.preset.audio, Boolean(this.preset.santaSleigh)));
+      if (phase === 'wait') { this.input.update(dtMs); return; }
+      if (phase === 'done') { this.lights.remove(); this.lights = undefined; }
+    }
     this.timeSec += dt;
     const state = this.vehicle.state;
 

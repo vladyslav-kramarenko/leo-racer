@@ -14,6 +14,34 @@ const ENGINE_GAIN = 0.055;
  * Air brake: a short hiss of filtered white noise.
  */
 export class AudioManager {
+  prepareStart(): void {
+    this.unlock();
+  }
+
+  ignite(preset: AudioPreset, santa: boolean): void {
+    this.start(preset, santa);
+    const ctx = this.ctx;
+    if (!ctx || !this.master || !this.engineGain) return;
+    const t = ctx.currentTime;
+    const volume = this.engineGain.gain;
+    volume.cancelScheduledValues(t);
+    volume.setValueAtTime(0, t);
+    volume.linearRampToValueAtTime(ENGINE_GAIN, t + 0.62);
+    const starter = ctx.createOscillator();
+    const gain = ctx.createGain();
+    starter.type = 'triangle';
+    starter.frequency.setValueAtTime(82, t);
+    starter.frequency.exponentialRampToValueAtTime(175, t + 0.45);
+    for (const offset of [0, 0.15, 0.28]) {
+      gain.gain.setValueAtTime(0, t + offset);
+      gain.gain.linearRampToValueAtTime(0.12, t + offset + 0.025);
+      gain.gain.linearRampToValueAtTime(0, t + offset + 0.13);
+    }
+    starter.connect(gain).connect(this.master);
+    starter.start(t);
+    starter.stop(t + 0.46);
+  }
+
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private engineOsc: OscillatorNode[] = [];

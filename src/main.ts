@@ -291,10 +291,11 @@ async function main(): Promise<void> {
   const startDriving = (fullscreen: boolean) => {
     // Request sensor access before fullscreen can consume the user activation.
     if (wantsTilt()) void enableTilt();
-    audio.start(preset.audio, Boolean(preset.santaSleigh));
+    if (resumedSession) audio.start(preset.audio, Boolean(preset.santaSleigh));
+    else audio.prepareStart();
     if (fullscreen) void toggleFullscreen();
     if (resumedSession) game.session.restoreAfterWorldChange(resumedSession);
-    game.startDriving();
+    game.startDriving(!resumedSession);
     syncTouchSteering();
     syncScreenAwake();
     childWorldMenu.setAvailable(game.session.phase === 'running');
