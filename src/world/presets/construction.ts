@@ -54,7 +54,7 @@ export const construction: WorldPreset = {
       { kind: 'unfinishedBuilding', weight: 0.75, minDistance: 13, maxDistance: 22, scale: [0.95, 1.1], maxPerChunk: 1, facing: 'road' },
     ],
   },
-  traffic: { enabled: true, vehicles: ['car', 'pickup', 'dumpTruck', 'mixer', 'van'] },
+  traffic: { enabled: true, vehicles: ['car', 'pickup', 'dumpTruck', 'mixer', 'van', 'fireEngine'], overtaking: ['fireEngine'] },
   audio: {
     engineBaseHz: 52,
     ambience: { noiseLevel: 0.05, noiseCutoff: 700, events: ['clink'], eventInterval: [2.5, 7.5] },

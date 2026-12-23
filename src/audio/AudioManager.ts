@@ -1,3 +1,5 @@
+import { VehicleVoices } from './vehicleVoices';
+import type { TrafficVehicle } from '../traffic/TrafficVehicle';
 import type { AmbientEvent, AudioPreset } from '../world/presets/types';
 import { DEFAULT_HORN, HORNS, normalizeHorn } from './horns';
 import { createCubRoar, createTrainChuff, createTrainWhistle, createSantaGreeting, distanceGain, santaGreetingGain, shouldGreetSanta } from './characterSounds';
@@ -14,6 +16,16 @@ const ENGINE_GAIN = 0.055;
  * Air brake: a short hiss of filtered white noise.
  */
 export class AudioManager {
+  private readonly voices = new VehicleVoices();
+
+  stopVehicleSounds(): void { this.voices.stop(); }
+
+  updateVehicleSounds(dt: number, vehicles: readonly Readonly<TrafficVehicle>[], s: number, d: number,
+    plane?: { distance: number; side: number }): void {
+    if (!this.ctx || !this.master || !this.enabled || this.backgrounded) return this.voices.stop();
+    this.voices.update(this.ctx, this.master, dt, vehicles, s, d, plane);
+  }
+
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private engineOsc: OscillatorNode[] = [];

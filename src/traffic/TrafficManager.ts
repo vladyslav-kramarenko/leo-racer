@@ -43,6 +43,8 @@ export class TrafficManager {
   private readonly material: THREE.Material;
   private readonly bcPoliceMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: false });
   private density: TrafficDensity;
+  private fireCooldown = 0;
+  private policeCount = 0;
   private nextSpawnIn = 2;
   private passListener: ((kind: TrafficKind) => void) | null = null;
   private contactListener: ((side: number) => void) | null = null;
@@ -130,6 +132,7 @@ export class TrafficManager {
   }
 
   update(dt: number, timeSec: number, bus: BusState): void {
+    this.fireCooldown = Math.max(0, this.fireCooldown - dt);
     const density = CONFIG.traffic.density[this.density];
     this.nextSpawnIn -= dt;
     if (this.nextSpawnIn <= 0) {
@@ -217,6 +220,7 @@ export class TrafficManager {
     const v = this.pool.find((p) => !p.active);
     if (!v || !this.preset.vehicles.length) return;
     const kind = this.preset.vehicles[Math.floor(this.rng() * this.preset.vehicles.length)];
+    if (kind === 'fireEngine' && (this.fireCooldown > 0 || this.pool.some(o => o.active && o.kind === kind))) return;
     const variants = this.geometries.get(kind);
     if (!variants?.length) return;
 
@@ -231,6 +235,8 @@ export class TrafficManager {
 
     v.active = true;
     v.kind = kind;
+    if (kind === 'fireEngine') this.fireCooldown = 45;
+    v.responding = kind === 'fireEngine' || (kind === 'police' && this.policeCount++ % 3 === 0);
     v.s = s;
     v.laneD = laneD;
     v.d = laneD;
@@ -268,7 +274,7 @@ export class TrafficManager {
   private pose(v: TrafficVehicle, timeSec: number): void {
     if (FLASHING.has(v.kind)) {
       const frames = this.geometries.get(v.kind)!;
-      v.mesh.geometry = frames[Math.floor(timeSec * FLASH_HZ * 2) % frames.length];
+      v.mesh.geometry = frames[v.responding ? Math.floor(timeSec * FLASH_HZ * 2) % 2 : 2];
     }
     const f = this.road.frame(v.s);
     v.mesh.position.set(f.x + f.rx * v.d, Math.abs(Math.sin(timeSec * 7 + v.s)) * 0.02 * v.speedScale, f.z + f.rz * v.d);

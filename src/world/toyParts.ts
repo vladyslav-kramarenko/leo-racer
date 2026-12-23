@@ -344,7 +344,7 @@ export function sportsCarParts(color: string): ColoredPart[] {
  * (simplified, no lettering): white body, dark-blue door band, yellow pinstripe, push bar,
  * and a roof light bar. `lit` picks which half of the light bar is bright (flashing frames).
  */
-export function policeParts(lit: 'red' | 'blue'): ColoredPart[] {
+export function policeParts(lit: 'red' | 'blue' | 'off'): ColoredPart[] {
   const NAVY = '#1d2f6b';
   const red = lit === 'red' ? '#ff2a1a' : '#5a1a16';
   const blue = lit === 'blue' ? '#2a6bff' : '#16244f';

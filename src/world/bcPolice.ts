@@ -41,7 +41,7 @@ function textMark(center: number, bottom: number, size: number, project: Project
 
 /** Fictional BC-inspired patrol SUV, not an official police-agency replica.
  * Livery is baked into the existing two flashing geometry variants. */
-export function bcPoliceParts(lit: 'red' | 'blue'): ColoredPart[] {
+export function bcPoliceParts(lit: 'red' | 'blue' | 'off'): ColoredPart[] {
   const parts: ColoredPart[] = [
     {geometry:rbox(1.98,0.94,4.75,0.23,2),color:white,position:[0,0.98,0]},
     {geometry:rbox(1.80,0.70,2.74,0.18,2),color:TOY.GLASS_DARK,position:[0,1.71,0.36]},

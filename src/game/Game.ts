@@ -98,9 +98,6 @@ export class Game {
     const trafficPreset = this.scenes.graphicsMode === 'low' ? { ...preset.traffic, polishedMaterials: false } : preset.traffic;
     this.traffic = new TrafficManager(this.world.road, trafficPreset, options.trafficDensity, Math.random, !!preset.sky.night);
     this.scenes.scene.add(this.traffic.group);
-    this.traffic.onPass(() => {
-      if (this.driving && !this.paused) this.audio.zoom();
-    });
     this.sprites = new DrawingSpriteLayer(this.world.road);
     const contact = () => {
       if (this.driving && !this.paused && !this.isEnding()) {
@@ -158,6 +155,7 @@ export class Game {
     if (paused) {
       this.input.gamepad.haptics.stop();
       this.audio.setRainLevel(0);
+      this.audio.stopVehicleSounds();
       this.audio.setTrainSound(this.world.freightRailway?.soundDistance(this.busPosition) ?? Infinity, false);
       this.audio.setSantaSound(this.world.santaSleigh?.isFlying() ? this.world.santaSleigh.group.position.distanceTo(this.busPosition) : Infinity, false);
     }
@@ -338,6 +336,12 @@ export class Game {
     if (coneHits > 0) this.audio.softBump(0.45);
     if (this.world.weather) this.audio.setRainLevel(this.world.weather.rainAmount);
     const soundActive = this.driving && phase === 'running';
+    if (soundActive) {
+      const plane = this.world.cropDuster;
+      const pos = plane?.isFlying() ? plane.group.position : null;
+      this.audio.updateVehicleSounds(dt, this.traffic.vehicleMotions, state.progress, state.lateralOffset,
+        pos ? { distance: pos.distanceTo(this.busPosition), side: ((pos.x - this.busPosition.x) * frame.rx + (pos.z - this.busPosition.z) * frame.rz) / 90 } : undefined);
+    } else this.audio.stopVehicleSounds();
     if (this.world.freightRailway) this.audio.setTrainSound(this.world.freightRailway.soundDistance(this.busPosition), soundActive);
     const santa = this.world.santaSleigh;
     if (santa) this.audio.setSantaSound(santa.isFlying() ? santa.group.position.distanceTo(this.busPosition) : Infinity, soundActive, santa.getFlightProgress());

@@ -213,6 +213,7 @@ export type TrafficKind =
   /** Low sports car; zooms past where the world lists it under `overtaking`. */
   | 'sportsCar'
   /** Light bar flashes red/blue (below 3 Hz). */
+  | 'fireEngine'
   | 'police';
 
 export interface TrafficPreset {

@@ -1,3 +1,4 @@
+import { fireEngineParts } from '../world/fireEngine';
 import type * as THREE from 'three';
 import { buildColoredGeometry } from '../world/geometry';
 import { bcPoliceParts } from '../world/bcPolice';
@@ -41,6 +42,7 @@ export interface TrafficVehicle {
   overtaking: boolean;
   /** Already went past the bus (for the "zoom" sound). */
   passed: boolean;
+  responding?: boolean;
 }
 
 /** Geometry variants per kind (cars come in several colours). Built once, shared by the pool. */
@@ -94,9 +96,12 @@ export function buildTrafficGeometries(kinds: readonly TrafficKind[], preserveNo
         // Classic 80s supercar colours.
         out.set(kind, ['#e8302a', '#f2f2f2', '#ffc21a'].map((c) => buildColoredGeometry(sportsCarParts(c))));
         break;
+      case 'fireEngine':
+        out.set(kind, [true, false].map(left => buildColoredGeometry(fireEngineParts(left))));
+        break;
       case 'police':
         // Two frames of the flashing light bar; the manager alternates them.
-        out.set(kind, (['red', 'blue'] as const).map(lit => buildColoredGeometry(bcPolice ? bcPoliceParts(lit) : policeParts(lit), bcPolice || preserveNormals)));
+        out.set(kind, (['red', 'blue', 'off'] as const).map(lit => buildColoredGeometry(bcPolice ? bcPoliceParts(lit) : policeParts(lit), bcPolice || preserveNormals)));
         break;
     }
   }
@@ -118,11 +123,12 @@ export const HALF_WIDTH: Record<TrafficKind, number> = {
   canoeVan: 1.05,
   parkShuttle: 1.06,
   sportsCar: 1.0,
+  fireEngine: 1.35,
   police: 1.05,
 };
 
 /** Kinds whose geometry variants are animation frames (flashing lights), not colour choices. */
-export const FLASHING: ReadonlySet<TrafficKind> = new Set(['police']);
+export const FLASHING: ReadonlySet<TrafficKind> = new Set(['police', 'fireEngine']);
 
 /** Slow vehicles (tractors) travel slower than the rest. */
 export const SPEED_FACTOR: Partial<Record<TrafficKind, number>> = {
