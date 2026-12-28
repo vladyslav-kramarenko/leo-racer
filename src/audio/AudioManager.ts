@@ -14,8 +14,13 @@ const ENGINE_GAIN = 0.055;
  * Air brake: a short hiss of filtered white noise.
  */
 export class AudioManager {
-  prepareStart(): void {
-    this.unlock();
+  prepareStart(resetEngine = false): void {
+    const ctx = this.unlock();
+    if (resetEngine && ctx && this.engineGain) {
+      // A restarted session can reuse its existing audio graph; keep red silent.
+      this.engineGain.gain.cancelScheduledValues(ctx.currentTime);
+      this.engineGain.gain.setValueAtTime(0, ctx.currentTime);
+    }
   }
 
   ignite(preset: AudioPreset, santa: boolean): void {
