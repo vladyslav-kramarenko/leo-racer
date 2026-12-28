@@ -37,6 +37,7 @@ export interface ParentMenuHost {
   mobileSteering(): MobileSteeringMode;
   setMobileSteering(mode: MobileSteeringMode): Promise<TiltStatus>;
   recenterTilt(): void;
+  resetTilt(): void;
   isTiltInverted(): boolean;
   setTiltInverted(inverted: boolean): void;
 }
@@ -65,6 +66,8 @@ export const PRIVACY_NOTE = !__LEO_AI_ENABLED__
 export class ParentMenu {
   readonly el: HTMLElement;
   private readonly panel: HTMLElement;
+  private readonly confirmation: HTMLElement;
+  private readonly declineButton: HTMLButtonElement;
   private cleanup: (() => void) | void = undefined;
   private openState = false;
   private inSubScreen = false;
@@ -75,10 +78,48 @@ export class ParentMenu {
   ) {
     this.panel = h('div', { class: 'panel', role: 'dialog', 'aria-label': 'Parent menu' });
     this.el = h('div', { class: 'parent-overlay hidden', 'data-testid': 'parent-menu' }, this.panel);
+    this.declineButton = h('button', {
+      type: 'button', class: 'menu-button primary parent-confirm-no', 'data-testid': 'parent-confirm-no',
+      onclick: () => this.close(),
+    }, "No, I’m good");
+    const yes = h('button', {
+      type: 'button', class: 'menu-button parent-confirm-yes', 'data-testid': 'parent-confirm-yes',
+      onclick: () => {
+        if (!this.openState || this.confirmation.classList.contains('hidden')) return;
+        this.confirmation.classList.add('hidden');
+        this.el.classList.remove('hidden');
+        this.showMain();
+      },
+    }, 'Yes');
+    const confirmPanel = h('div', {
+      class: 'panel parent-confirm-panel', role: 'dialog', 'aria-modal': 'true',
+      'aria-labelledby': 'parent-confirm-title',
+    }, h('h2', { id: 'parent-confirm-title' }, 'Are you sure?'),
+    h('p', {}, 'Do you want to open the parent menu?'), this.declineButton, yes);
+    this.confirmation = h('div', {
+      class: 'parent-overlay hidden', 'data-testid': 'parent-confirmation',
+    }, confirmPanel);
+    // Only a new backdrop press dismisses the confirmation, not the release
+    // of the original long-press gesture that opened it.
+    let backdropPress = false;
+    this.confirmation.addEventListener('pointerdown', e => {
+      backdropPress = e.target === this.confirmation;
+      e.stopPropagation();
+    });
+    this.confirmation.addEventListener('pointercancel', () => { backdropPress = false; });
+    this.confirmation.addEventListener('click', e => {
+      if (backdropPress && e.target === this.confirmation) this.close();
+      backdropPress = false;
+    });
+    this.confirmation.addEventListener('keydown', e => {
+      if (e.key !== 'Tab') return;
+      e.preventDefault();
+      (document.activeElement === this.declineButton ? yes : this.declineButton).focus();
+    });
   }
 
   mount(parent: HTMLElement): void {
-    parent.append(this.el);
+    parent.append(this.el, this.confirmation);
   }
 
   isOpen(): boolean {
@@ -89,8 +130,9 @@ export class ParentMenu {
     if (this.openState) return;
     this.openState = true;
     this.host.pause();
-    this.el.classList.remove('hidden');
-    this.showMain();
+    this.inSubScreen = false;
+    this.confirmation.classList.remove('hidden');
+    this.declineButton.focus();
   }
 
   close(): void {
@@ -98,7 +140,10 @@ export class ParentMenu {
     this.runCleanup();
     this.openState = false;
     this.el.classList.add('hidden');
+    this.confirmation.classList.add('hidden');
+    this.inSubScreen = false;
     this.host.resume();
+    this.el.parentElement?.querySelector<HTMLButtonElement>('.parent-trigger')?.focus();
   }
 
   /** ESC while open: back out of a sub-screen, or close the menu. */
@@ -168,8 +213,18 @@ export class ParentMenu {
     for (const [value, label] of options) mobileSteering.append(h('option', { value, selected: host.mobileSteering() === value }, label));
     const tiltStatus = h('span', { class: 'hint', 'data-testid': 'tilt-signal' });
     const recenter = button('Recenter Tilt Steering', () => host.recenterTilt(), 'recenter-tilt');
-    const invert = toggle(() => host.isTiltInverted(), (v) => host.setTiltInverted(v), ['Yes', 'No']);
-    const tiltControls = h('div', {}, h('div', { class: 'button-row' }, recenter), row('Invert tilt', invert));
+    const invert = toggle(() => host.isTiltInverted(), (v) => host.setTiltInverted(v), ['Yes', 'No'], 'invert-tilt');
+    const resetStatus = h('span', { class: 'hint hidden', role: 'status' });
+    const reset = button('Reset', () => {
+      host.resetTilt();
+      invert.textContent = 'No';
+      invert.setAttribute('aria-pressed', 'false');
+      resetStatus.textContent = 'Tilt reset to neutral.';
+      resetStatus.classList.remove('hidden');
+    }, 'reset-tilt', 'tilt-reset-button');
+    recenter.addEventListener('click', () => resetStatus.classList.add('hidden'));
+    const tiltControls = h('div', {}, h('div', { class: 'button-row tilt-calibration-row' }, recenter, reset),
+      row('Invert tilt', invert), resetStatus);
     const renderTilt = () => {
       const mode = host.mobileSteering();
       const status = host.tiltStatus();
