@@ -143,7 +143,7 @@ export class Game {
   }
 
   /** START DRIVING: enable input and sound; the play-time countdown starts now. */
-  startDriving(countdown = false): void {
+  startDriving(): void {
     if (this.driving) return;
     this.driving = true;
     this.automaticGearbox.reset();
@@ -152,8 +152,17 @@ export class Game {
     this.session.start();
     this.vehicle.gearbox.setGear(0);
     this.vehicle.state.speed = 0;
-    if (countdown) this.lights = new StartLights(this.scenes.renderer.domElement.parentElement!);
+    if (!this.isEnding()) this.beginStartLights();
     else this.changeGear(1);
+  }
+
+  private beginStartLights(): void {
+    this.lights?.remove();
+    this.lights = new StartLights(this.scenes.renderer.domElement.parentElement!);
+  }
+
+  isWaitingForStart(): boolean {
+    return this.lights?.waiting ?? false;
   }
 
   setPaused(paused: boolean): void {
@@ -193,11 +202,14 @@ export class Game {
     this.world.weather?.reset();
     this.vehicle.gearbox.setGear(0);
     this.vehicle.state.speed = 0;
-    this.changeGear(1);
+    this.beginStartLights();
     this.vehicle.setCruiseScale(1);
     this.mixer.setForcedAutopilot(false);
     this.input.touchBrake.setEnabled(!this.paused);
-    this.setEngineLevel(1);
+    this.audio.prepareStart(true);
+    this.engineLevel = 0;
+    // Hide the finished screen immediately, not only when the light turns green.
+    this.onPhaseChange('running');
   }
 
   onSessionPhase(listener: (phase: SessionPhase) => void): void {
@@ -253,8 +265,10 @@ export class Game {
   private simulate(dt: number, now: number): void {
     const dtMs = dt * 1000;
     if (this.lights) {
-      const phase = this.isEnding() ? 'done' : this.lights.update(dt, () =>
-        this.audio.ignite(this.preset.audio, Boolean(this.preset.santaSleigh)));
+      const phase = this.isEnding() ? 'done' : this.lights.update(dt, () => {
+        this.audio.ignite(this.preset.audio, Boolean(this.preset.santaSleigh));
+        this.engineLevel = 1;
+      });
       if (phase === 'wait') { this.input.update(dtMs); return; }
       if (phase === 'done') { this.lights.remove(); this.lights = undefined; }
     }
@@ -429,6 +443,7 @@ export class Game {
       world: this.preset.id,
       weather: this.world.weather?.phase ?? 'clear',
       phase: this.session.phase,
+      elapsedActiveMs: this.session.snapshot().elapsedActiveMs,
       progress: s.progress,
       lateralOffset: s.lateralOffset,
       speed: s.speed,
