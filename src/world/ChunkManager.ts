@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../game/config';
 import { makeCanvas } from './geometry';
+import { winterPixels } from './winterSurface';
 import { advanceWetness } from './alpineSurfaces';
 import type { GroundBand, RoadPreset } from './presets/types';
 import type { RoadGenerator } from './RoadGenerator';
@@ -54,8 +55,9 @@ export class ChunkManager {
     preset: RoadPreset,
     bands: readonly GroundBand[] = [],
     wetRoad = false,
+    winterVisual = false,
   ) {
-    const texture = createRoadTexture(preset);
+    const texture = createRoadTexture(preset, winterVisual);
     this.material = wetRoad
       ? new THREE.MeshPhongMaterial({ map: texture, specularMap: createRoadSpecularMask(), specular: '#000000', shininess: 34 })
       : new THREE.MeshLambertMaterial({ map: texture });
@@ -223,7 +225,7 @@ export class ChunkManager {
   }
 }
 
-function createRoadTexture(preset: RoadPreset): THREE.Texture {
+function createRoadTexture(preset: RoadPreset, winterVisual = false): THREE.Texture {
   const W = 256;
   const H = 512;
   const { canvas, ctx } = makeCanvas(W, H);
@@ -231,18 +233,25 @@ function createRoadTexture(preset: RoadPreset): THREE.Texture {
   const px = (m: number) => (m / total) * W;
   const shoulder = px(CONFIG.road.shoulderWidth);
 
-  ctx.fillStyle = preset.shoulder;
-  ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = preset.asphalt;
-  ctx.fillRect(shoulder, 0, W - shoulder * 2, H);
+  if (winterVisual) {
+    const image = ctx.createImageData(W, H);
+    image.data.set(winterPixels(W, H, shoulder / W));
+    ctx.putImageData(image, 0, 0);
+  } else {
+    ctx.fillStyle = preset.shoulder;
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = preset.asphalt;
+    ctx.fillRect(shoulder, 0, W - shoulder * 2, H);
 
-  // Speckles for a bit of texture.
-  for (let i = 0; i < 1400; i++) {
-    const x = Math.random() * W;
-    const y = Math.random() * H;
-    const onAsphalt = x > shoulder && x < W - shoulder;
-    ctx.fillStyle = onAsphalt ? preset.asphaltSpeckle : 'rgba(120,100,80,0.35)';
-    ctx.fillRect(x, y, 2, 2);
+    // Speckles for a bit of texture.
+    for (let i = 0; i < 1400; i++) {
+      const x = Math.random() * W;
+      const y = Math.random() * H;
+      const onAsphalt = x > shoulder && x < W - shoulder;
+      ctx.fillStyle = onAsphalt ? preset.asphaltSpeckle : 'rgba(120,100,80,0.35)';
+      ctx.fillRect(x, y, 2, 2);
+    }
+
   }
 
   const line = Math.max(3, px(0.18));

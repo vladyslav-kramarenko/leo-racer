@@ -19,6 +19,7 @@ import { VehicleHeadlights } from '../world/VehicleHeadlights';
 import type { VehicleModel } from '../vehicle/VehicleModel';
 import type { WorldPreset } from '../world/presets/types';
 import { WorldManager } from '../world/WorldManager';
+import { winterVisualEnabled } from '../world/winterSurface';
 import { CameraRig } from './CameraRig';
 import { CONFIG } from './config';
 import { GameLoop } from './GameLoop';
@@ -84,8 +85,10 @@ export class Game {
       : CONFIG.shoulderBoundary;
     this.vehicle = new VehicleController(CONFIG.driving, this.boundary);
     this.scenes = new SceneManager(container, preset.alpineScenery === true);
+    const winterVisual = winterVisualEnabled(preset.id, window.location.search);
+    this.scenes.renderer.domElement.dataset.visual = winterVisual ? 'winter-polish' : 'classic';
     this.world = new WorldManager(preset, this.scenes.scene, this.scenes.renderer.shadowMap.enabled,
-      this.scenes.graphicsMode === 'high' ? this.scenes.renderer : undefined);
+      this.scenes.graphicsMode === 'high' ? this.scenes.renderer : undefined, winterVisual);
     this.bus = new Bus();
     if (preset.sky.night) this.bus.object.add(new VehicleHeadlights().group);
     this.scenes.scene.add(this.bus.object);
