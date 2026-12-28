@@ -17,6 +17,7 @@ import type { HillsPreset, SkylinePreset, SkyPreset, TerrainPreset, WorldPreset 
 import { createRng } from './random';
 import { createMountainRange } from './mountains';
 import { RoadGenerator } from './RoadGenerator';
+import { winterPixels } from './winterSurface';
 
 /**
  * Builds a world from a preset: sky, lights, terrain, endless road and props.
@@ -56,6 +57,7 @@ export class WorldManager {
     scene: THREE.Scene,
     dynamicShadows = preset.alpineScenery === true,
     highRenderer?: THREE.WebGLRenderer,
+    winterVisual = false,
   ) {
     this.road = new RoadGenerator(preset.road.curve);
 
@@ -67,7 +69,8 @@ export class WorldManager {
       top: '#268ee5', horizon: '#acd9f5', fogColor: '#9dc9ed', fogNear: 170, fogFar: 430,
       sunColor: '#fff3da', sunIntensity: 2.15, hemiSky: '#d6ecff', hemiGround: '#68844a', hemiIntensity: 1.20,
       hills: { ...preset.sky.hills, colors: ['#567699', '#6d859f', '#496987', '#8293a6'], height: [35, 61], width: [26, 45] },
-    } : preset.sky;
+    } : winterVisual ? { ...preset.sky, top: '#76acdf', horizon: '#e8edf7', fogColor: '#d6e5f5',
+      sunColor: '#fff0d6', sunIntensity: 1.85, hemiSky: '#dcecff', hemiGround: '#83a0be', hemiIntensity: 1.25 } : preset.sky;
     const sky = this.skyStyle;
     this.fog = new THREE.Fog(sky.fogColor, sky.fogNear, sky.fogFar);
     scene.fog = this.fog;
@@ -99,7 +102,7 @@ export class WorldManager {
     if (this.farmDecor) this.group.add(this.farmDecor);
     this.skyline = preset.sky.skyline ? createSkyline(preset.sky.skyline, preset.sky.night?.windowColors) : null;
     if (this.skyline) this.group.add(this.skyline);
-    this.terrainTexture = createTerrainTexture(farmHigh ? { ...preset.terrain, base:'#8caf43', speckles:['#83a341','#a6bd55','#71983c'], patches:['#a9be55','#7b9f43','#9eb94e'] } : this.scenicHigh ? { ...preset.terrain, base: '#79a84a', speckles: ['#5b9039', '#a6c85c', '#497f35'], patches: ['#b2ce70', '#568b40', '#90b552'] } : preset.terrain);
+    this.terrainTexture = createTerrainTexture(farmHigh ? { ...preset.terrain, base:'#8caf43', speckles:['#83a341','#a6bd55','#71983c'], patches:['#a9be55','#7b9f43','#9eb94e'] } : this.scenicHigh ? { ...preset.terrain, base: '#79a84a', speckles: ['#5b9039', '#a6c85c', '#497f35'], patches: ['#b2ce70', '#568b40', '#90b552'] } : preset.terrain, winterVisual);
     const size = CONFIG.world.terrainSize;
     this.terrainTexture.repeat.set(size / this.terrainTile, size / this.terrainTile);
     this.terrain = new THREE.Mesh(
@@ -111,7 +114,7 @@ export class WorldManager {
     this.group.add(this.sky, this.hills, this.terrain);
 
     const farmBands = farmHigh ? preset.terrain.bands?.flatMap(b => Array.from({length:Math.ceil((b.to-b.from)/3.5)},(_,i)=>({...b,from:b.from+i*3.5,to:Math.min(b.to,b.from+(i+1)*3.5),color:(b.color==='#b58c5c'||b.color==='#a47a56') ? ['#b8a25c','#c4b270'][i%2] : ['#a3b64b','#bac459','#c6bc57'][i%3]}))) : preset.terrain.bands;
-    this.chunks = new ChunkManager(this.road, farmHigh ? {...preset.road,asphalt:'#a97249',asphaltSpeckle:'#c18c5e',shoulder:'#c5a76b'} : preset.road, farmBands, !!highRenderer && !!preset.alpineScenery);
+    this.chunks = new ChunkManager(this.road, farmHigh ? {...preset.road,asphalt:'#a97249',asphaltSpeckle:'#c18c5e',shoulder:'#c5a76b'} : preset.road, farmBands, !!highRenderer && !!preset.alpineScenery, winterVisual);
     if (preset.alpineScenery) this.chunks.group.traverse(object => {
       if (object instanceof THREE.Mesh) object.receiveShadow = true;
     });
@@ -309,36 +312,42 @@ function createHills(hills: HillsPreset, detailed = false): THREE.Mesh {
   return mesh;
 }
 
-function createTerrainTexture(terrain: TerrainPreset): THREE.Texture {
+function createTerrainTexture(terrain: TerrainPreset, winterVisual = false): THREE.Texture {
   const S = 256;
   const { canvas, ctx } = makeCanvas(S, S);
-  const rng = createRng(7);
-  ctx.fillStyle = terrain.base;
-  ctx.fillRect(0, 0, S, S);
-  for (let i = 0; i < 18; i++) {
-    ctx.fillStyle = terrain.patches[i % terrain.patches.length];
-    ctx.globalAlpha = 0.45;
-    ctx.beginPath();
-    const x = rng() * S;
-    const y = rng() * S;
-    const r = 10 + rng() * 30;
-    // Draw wrapped copies so the texture tiles seamlessly.
-    for (const [dx, dy] of [
-      [0, 0],
-      [S, 0],
-      [-S, 0],
-      [0, S],
-      [0, -S],
-    ]) {
-      ctx.moveTo(x + dx + r, y + dy);
-      ctx.ellipse(x + dx, y + dy, r, r * 0.7, rng() * Math.PI, 0, Math.PI * 2);
+  if (winterVisual) {
+    const image = ctx.createImageData(S, S);
+    image.data.set(winterPixels(S, S));
+    ctx.putImageData(image, 0, 0);
+  } else {
+    const rng = createRng(7);
+    ctx.fillStyle = terrain.base;
+    ctx.fillRect(0, 0, S, S);
+    for (let i = 0; i < 18; i++) {
+      ctx.fillStyle = terrain.patches[i % terrain.patches.length];
+      ctx.globalAlpha = 0.45;
+      ctx.beginPath();
+      const x = rng() * S;
+      const y = rng() * S;
+      const r = 10 + rng() * 30;
+      // Draw wrapped copies so the texture tiles seamlessly.
+      for (const [dx, dy] of [
+        [0, 0],
+        [S, 0],
+        [-S, 0],
+        [0, S],
+        [0, -S],
+      ]) {
+        ctx.moveTo(x + dx + r, y + dy);
+        ctx.ellipse(x + dx, y + dy, r, r * 0.7, rng() * Math.PI, 0, Math.PI * 2);
+      }
+      ctx.fill();
     }
-    ctx.fill();
-  }
-  ctx.globalAlpha = 1;
-  for (let i = 0; i < 2200; i++) {
-    ctx.fillStyle = terrain.speckles[i % terrain.speckles.length];
-    ctx.fillRect(rng() * S, rng() * S, 2, 2);
+    ctx.globalAlpha = 1;
+    for (let i = 0; i < 2200; i++) {
+      ctx.fillStyle = terrain.speckles[i % terrain.speckles.length];
+      ctx.fillRect(rng() * S, rng() * S, 2, 2);
+    }
   }
   const texture = new THREE.CanvasTexture(canvas);
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
