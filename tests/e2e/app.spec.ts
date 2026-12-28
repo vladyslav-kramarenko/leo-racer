@@ -703,24 +703,42 @@ test('startup signal is horizontal, fixed in the top row and clear of controls',
   for (const viewport of [{ width: 320, height: 740 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
     await page.setViewportSize(viewport);
     await page.goto('/?graphics=low');
-    await page.getByTestId('start-button').click();
-    const signal = page.locator('.start-lights');
-    let initialX: number | undefined;
-    for (const color of ['red', 'yellow', 'green']) {
-      await expect(signal).toHaveAttribute('data-light', color, { timeout: 30_000 });
-      const layout = await signal.evaluate(el => {
+    // Capture each phase when it changes rather than polling a short-lived visual state.
+    await page.evaluate(() => {
+      const records: Array<{
+      color: string; center: number; left: number; right: number; top: number; bottom: number;
+      parentRight: number; worldsLeft: number; gearReserved: boolean; horizontal: boolean;
+    }> = [];
+      Object.assign(window, { __signalRecords: records });
+      const observer = new MutationObserver(() => {
+        const el = document.querySelector<HTMLElement>('.start-lights');
+        const color = el?.dataset.light;
+        if (!el || !color || records.some(record => record.color === color)) return;
         const r = el.getBoundingClientRect();
         const parent = document.querySelector('.parent-trigger')!.getBoundingClientRect();
         const worlds = document.querySelector('.child-world-trigger')!.getBoundingClientRect();
         const lamps = Array.from(el.children, child => child.getBoundingClientRect());
         const gear = document.querySelector<HTMLElement>('.gear-indicator')!;
-        return {
-          center: (r.left + r.right) / 2, left: r.left, right: r.right, top: r.top, bottom: r.bottom,
+        records.push({
+          color, center: (r.left + r.right) / 2, left: r.left, right: r.right, top: r.top, bottom: r.bottom,
           parentRight: parent.right, worldsLeft: worlds.left,
           gearReserved: parseFloat(getComputedStyle(gear).top) >= r.bottom,
           horizontal: lamps.every((lamp, i) => Math.abs(lamp.top - lamps[0].top) < 1 && (i === 0 || lamp.left > lamps[i - 1].right)),
-        };
+        });
+        if (records.length === 3) observer.disconnect();
       });
+      observer.observe(document.getElementById('app')!, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-light'] });
+    });
+    await page.getByTestId('start-button').click();
+    const signal = page.locator('.start-lights');
+    const readRecords = () => page.evaluate(() => (window as unknown as { __signalRecords: Array<{
+      color: string; center: number; left: number; right: number; top: number; bottom: number;
+      parentRight: number; worldsLeft: number; gearReserved: boolean; horizontal: boolean;
+    }> }).__signalRecords);
+    await expect.poll(async () => (await readRecords()).length, { timeout: 30_000 }).toBe(3);
+    const records = await readRecords();
+    expect(records.map(record => record.color)).toEqual(['red', 'yellow', 'green']);
+    for (const layout of records) {
       expect(layout.horizontal).toBe(true);
       expect(layout.gearReserved).toBe(true);
       expect(layout.center).toBeCloseTo(viewport.width / 2, 0);
@@ -728,8 +746,7 @@ test('startup signal is horizontal, fixed in the top row and clear of controls',
       expect(layout.right).toBeLessThan(layout.worldsLeft);
       expect(layout.top).toBeLessThanOrEqual(16);
       expect(layout.bottom).toBeLessThan(60);
-      if (initialX !== undefined) expect(layout.left).toBeCloseTo(initialX, 1);
-      initialX = layout.left;
+      expect(layout.left).toBeCloseTo(records[0].left, 1);
     }
     await expect(signal).toHaveCount(0, { timeout: 30_000 });
     await expect(page.locator('#app')).not.toHaveClass(/start-lights-active/);
