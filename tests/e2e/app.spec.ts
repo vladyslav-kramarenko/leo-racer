@@ -60,10 +60,16 @@ async function startDriving(page: Page, path = '/'): Promise<void> {
   await expect(page.getByTestId('start-screen')).toBeHidden();
 }
 
-async function openParentMenu(page: Page): Promise<void> {
+async function openParentConfirmation(page: Page): Promise<void> {
   await page.keyboard.down('Escape');
   await page.waitForTimeout(2300);
   await page.keyboard.up('Escape');
+  await expect(page.getByTestId('parent-confirmation')).toBeVisible();
+  await expect(page.getByTestId('parent-menu')).toBeHidden();
+}
+async function openParentMenu(page: Page): Promise<void> {
+  await openParentConfirmation(page);
+  await page.getByTestId('parent-confirm-yes').click();
   await expect(page.getByTestId('parent-menu')).toBeVisible();
 }
 
@@ -394,10 +400,14 @@ test('parent menu opens after holding ESC for ~2 seconds', async ({ page }) => {
   await page.keyboard.down('Escape');
   await page.waitForTimeout(800);
   await expect(page.getByTestId('parent-menu')).toBeHidden();
+  await expect(page.getByTestId('parent-confirmation')).toBeHidden();
   await page.waitForTimeout(1500);
   await page.keyboard.up('Escape');
-  await expect(page.getByTestId('parent-menu')).toBeVisible();
+  await expect(page.getByTestId('parent-confirmation')).toBeVisible();
+  await expect(page.getByTestId('parent-menu')).toBeHidden();
   expect((await state(page)).paused).toBe(true);
+  await page.getByTestId('parent-confirm-yes').click();
+  await expect(page.getByTestId('parent-menu')).toBeVisible();
 
   await page.getByTestId('resume-button').click();
   await expect(page.getByTestId('parent-menu')).toBeHidden();
@@ -411,6 +421,7 @@ test('visible parent control requires a continuous hold', async ({ page }) => {
   await expect(trigger).toContainText('Hold 2s');
   await trigger.click();
   await expect(page.getByTestId('parent-menu')).toBeHidden();
+  await expect(page.getByTestId('parent-confirmation')).toBeHidden();
   const box = (await trigger.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
@@ -421,8 +432,10 @@ test('visible parent control requires a continuous hold', async ({ page }) => {
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
   await expect(trigger).toHaveClass(/holding/);
-  await expect(page.getByTestId('parent-menu')).toBeVisible({ timeout: 6000 });
+  await expect(page.getByTestId('parent-confirmation')).toBeVisible({ timeout: 6000 });
   await page.mouse.up();
+  await expect(page.getByTestId('parent-confirmation')).toBeVisible();
+  await page.getByTestId('parent-confirm-yes').click();
   await page.getByTestId('resume-button').click();
   await expect(page.getByTestId('parent-menu')).toBeHidden();
 });
@@ -432,13 +445,12 @@ test('a short ESC tap does not open the menu', async ({ page }) => {
   await page.keyboard.press('Escape');
   await page.waitForTimeout(2500);
   await expect(page.getByTestId('parent-menu')).toBeHidden();
+  await expect(page.getByTestId('parent-confirmation')).toBeHidden();
 });
 
 test('drawing dialog opens from the parent menu', async ({ page }) => {
   await startDriving(page);
-  await page.keyboard.down('Escape');
-  await page.waitForTimeout(2300);
-  await page.keyboard.up('Escape');
+  await openParentMenu(page);
   await page.getByTestId('add-drawing-button').click();
   await expect(page.getByRole('heading', { name: 'Add Drawing' })).toBeVisible();
   await expect(page.getByTestId('drawing-file-input')).toBeAttached();
@@ -694,4 +706,42 @@ test('gear numerals have a visible SVG viewport on narrow and landscape screens'
     expect(dimensions.drawn).toBe(true);
     if (gear === '1') await page.setViewportSize({ width: 780, height: 360 });
   }
+});
+
+test('parent confirmation defaults to No and dismisses without changing settings', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 360, height: 780 });
+  await startDriving(page);
+  const before = await page.evaluate(() => localStorage.getItem('leo.settings'));
+  for (const action of ['no', 'outside', 'escape']) {
+    await openParentConfirmation(page);
+    const no = page.getByTestId('parent-confirm-no');
+    const yes = page.getByTestId('parent-confirm-yes');
+    await expect(no).toBeFocused();
+    expect((await no.boundingBox())!.width).toBeGreaterThan((await yes.boundingBox())!.width);
+    expect((await state(page)).paused).toBe(true);
+    if (action === 'no') await no.click();
+    else if (action === 'outside') await page.mouse.click(8, 8);
+    else await page.keyboard.press('Escape');
+    await expect(page.getByTestId('parent-confirmation')).toBeHidden();
+    await expect(page.getByTestId('parent-menu')).toBeHidden();
+    expect((await state(page)).paused).toBe(false);
+    expect(await page.evaluate(() => localStorage.getItem('leo.settings'))).toBe(before);
+  }
+});
+
+test('reset tilt restores inversion without changing other settings', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('leo.settings', JSON.stringify({ tiltInvert: true, soundOn: false, playTimeMinutes: 15 }));
+  });
+  await startDriving(page);
+  await openParentMenu(page);
+  await expect(page.getByTestId('invert-tilt')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('reset-tilt').click();
+  await expect(page.getByTestId('invert-tilt')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByText('Tilt reset to neutral.')).toBeVisible();
+  const settings = await page.evaluate(() => JSON.parse(localStorage.getItem('leo.settings')!));
+  expect(settings.tiltInvert).toBe(false);
+  expect(settings.soundOn).toBe(false);
+  expect(settings.playTimeMinutes).toBe(15);
 });
