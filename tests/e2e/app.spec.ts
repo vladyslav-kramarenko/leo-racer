@@ -7,6 +7,7 @@ interface LeoState {
   paused: boolean;
   world: string;
   phase: 'idle' | 'running' | 'ending' | 'finished';
+  elapsedActiveMs: number;
   traffic: number;
   progress: number;
   lateralOffset: number;
@@ -628,8 +629,19 @@ test('finished session: gentle stop, ALL DONE, child cannot restart, parent can'
 
   // Parent: hold Esc → Start another session.
   await openParentMenu(page);
+  await page.evaluate(() => {
+    const recorded: string[] = [];
+    Object.assign(window, { __restartLights: recorded });
+    const observer = new MutationObserver(() => {
+      const color = document.querySelector<HTMLElement>('.start-lights')?.dataset.light;
+      if (color && !recorded.includes(color)) recorded.push(color);
+      if (recorded.length === 3) observer.disconnect();
+    });
+    observer.observe(document.getElementById('app')!, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-light'] });
+  });
   await page.getByTestId('restart-session-button').click();
   await expect(page.getByTestId('end-screen')).toBeHidden();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __restartLights: string[] }).__restartLights), { timeout: 30_000 }).toEqual(['red', 'yellow', 'green']);
   await expect.poll(async () => (await state(page)).speed, { timeout: 20_000 }).toBeGreaterThan(0);
   const again = await state(page);
   expect(again.phase).toBe('running');
@@ -751,4 +763,36 @@ test('startup signal is horizontal, fixed in the top row and clear of controls',
     await expect(signal).toHaveCount(0, { timeout: 30_000 });
     await expect(page.locator('#app')).not.toHaveClass(/start-lights-active/);
   }
+});
+
+
+test('world change begins with red, amber and green and preserves played time', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.addInitScript(() => {
+    const records: Array<{ color: string; speed: number; elapsedActiveMs: number }> = [];
+    Object.assign(window, { __worldLights: records });
+    const observer = new MutationObserver(() => {
+      const color = document.querySelector<HTMLElement>('.start-lights')?.dataset.light;
+      const game = (window as unknown as { __leo?: { state: () => { speed: number; elapsedActiveMs: number } } }).__leo;
+      if (!color || !game || records.some(record => record.color === color)) return;
+      records.push({ color, ...game.state() });
+      if (records.length === 3) observer.disconnect();
+    });
+    observer.observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-light'] });
+  });
+  await startDriving(page, '/?graphics=low');
+  await expect.poll(async () => (await state(page)).elapsedActiveMs).toBeGreaterThan(500);
+  await page.getByTestId('child-world-trigger').click();
+  const before = (await state(page)).elapsedActiveMs;
+  await Promise.all([page.waitForEvent('load'), page.getByTestId('child-world-nature').click({ noWaitAfter: true })]);
+  const read = () => page.evaluate(() => (window as unknown as { __worldLights: Array<{ color: string; speed: number; elapsedActiveMs: number }> }).__worldLights);
+  await expect.poll(async () => (await read()).length, { timeout: 30_000 }).toBe(3);
+  const records = await read();
+  expect(records.map(record => record.color)).toEqual(['red', 'yellow', 'green']);
+  expect(records[0].speed).toBe(0);
+  expect(records[1].speed).toBe(0);
+  expect(records[0].elapsedActiveMs).toBeGreaterThanOrEqual(before);
+  expect(records[1].elapsedActiveMs).toBe(records[0].elapsedActiveMs);
+  expect((await state(page)).world).toBe('nature');
+  await expect.poll(async () => (await state(page)).speed).toBeGreaterThan(0);
 });
