@@ -264,6 +264,11 @@ async function main(): Promise<void> {
         return enableTilt();
       },
       recenterTilt: () => game.input.tilt.recenter(),
+      resetTilt: () => {
+        game.input.tilt.resetCalibration();
+        settings = saveSettings({ tiltInvert: false });
+        game.input.tilt.setInverted(false);
+      },
       isTiltInverted: () => settings.tiltInvert,
       setTiltInverted: (inverted) => {
         settings = saveSettings({ tiltInvert: inverted });
