@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { loadCoastPanorama } from './coastPanorama';
+import { coastPolishEnabled, coastSky, loadCoastPanorama } from './coastPanorama';
+import { CoastForest } from './coastForest';
 import { CONFIG } from '../game/config';
 import { farmHills, farmSkyDecor } from './FarmScenery';
 import { ChunkManager } from './ChunkManager';
@@ -61,6 +62,7 @@ export class WorldManager {
     this.road = new RoadGenerator(preset.road.curve);
 
     this.scenicHigh = !!highRenderer && !!preset.alpineScenery;
+    const coastPolish = typeof window !== 'undefined' && coastPolishEnabled(preset.id, window.location.search);
     const farmHigh = !!highRenderer && preset.id === 'farm';
     this.skyStyle = farmHigh ? { ...preset.sky, top:'#3199e6', horizon:'#bde4f5', fogColor:'#c8e3d9', fogNear:125, fogFar:260,
       sunColor:'#fff0ce', sunIntensity:2.15, hemiSky:'#deefff', hemiGround:'#8ea34d', hemiIntensity:1.25 } : this.scenicHigh ? {
@@ -68,7 +70,7 @@ export class WorldManager {
       top: '#268ee5', horizon: '#acd9f5', fogColor: '#9dc9ed', fogNear: 170, fogFar: 430,
       sunColor: '#fff3da', sunIntensity: 2.15, hemiSky: '#d6ecff', hemiGround: '#68844a', hemiIntensity: 1.20,
       hills: { ...preset.sky.hills, colors: ['#567699', '#6d859f', '#496987', '#8293a6'], height: [35, 61], width: [26, 45] },
-    } : preset.sky;
+    } : coastPolish ? coastSky(preset.sky) : preset.sky;
     const sky = this.skyStyle;
     this.fog = new THREE.Fog(sky.fogColor, sky.fogNear, sky.fogFar);
     scene.fog = this.fog;
@@ -96,7 +98,7 @@ export class WorldManager {
 
     this.sky = createSkyDome(sky, this.scenicHigh || farmHigh);
     this.hills = farmHigh ? farmHills() : createHills(sky.hills, !!highRenderer);
-    if (preset.id === 'sea-to-sky' && typeof window !== 'undefined') loadCoastPanorama(this.hills, !!highRenderer);
+    if (preset.id === 'sea-to-sky' && typeof window !== 'undefined') loadCoastPanorama(this.hills, !!highRenderer, sky.fogColor, coastPolish);
     this.farmDecor = preset.id === 'farm' ? farmSkyDecor(farmHigh) : null;
     if (this.farmDecor) this.group.add(this.farmDecor);
     this.skyline = preset.sky.skyline ? createSkyline(preset.sky.skyline, preset.sky.night?.windowColors) : null;
@@ -145,6 +147,11 @@ export class WorldManager {
       const railway = this.freightRailway;
       this.chunks.onChunkAssigned((slot, index) => railway.assign(slot, index));
       this.group.add(railway.group);
+    }
+    if (coastPolish) {
+      const forest = new CoastForest(this.road, this.chunks.poolSize);
+      this.chunks.onChunkAssigned((slot, index) => forest.assign(slot, index));
+      this.group.add(forest.mesh);
     }
     this.chunks.reset(0);
     this.snowfall = preset.snowfall ? new Snowfall(preset.snowfall.count, preset.snowfall.speed) : null;
