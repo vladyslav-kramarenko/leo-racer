@@ -79,11 +79,11 @@ export class ParentMenu {
     this.panel = h('div', { class: 'panel', role: 'dialog', 'aria-label': 'Parent menu' });
     this.el = h('div', { class: 'parent-overlay hidden', 'data-testid': 'parent-menu' }, this.panel);
     this.declineButton = h('button', {
-      type: 'button', class: 'menu-button primary parent-confirm-no', 'data-testid': 'parent-confirm-no',
+      type: 'button', class: 'parent-confirm-no', 'data-testid': 'parent-confirm-no',
       onclick: () => this.close(),
     }, "No, I’m good");
     const yes = h('button', {
-      type: 'button', class: 'menu-button parent-confirm-yes', 'data-testid': 'parent-confirm-yes',
+      type: 'button', class: 'parent-confirm-yes', 'data-testid': 'parent-confirm-yes',
       onclick: () => {
         if (!this.openState || this.confirmation.classList.contains('hidden')) return;
         this.confirmation.classList.add('hidden');
@@ -91,13 +91,21 @@ export class ParentMenu {
         this.showMain();
       },
     }, 'Yes');
+    const mascot = h('img', {
+      class: 'parent-confirm-leo', src: '/images/leo-mascot.webp',
+      alt: '', width: 320, height: 213, draggable: 'false',
+    });
+    mascot.addEventListener('error', () => mascot.classList.add('hidden'));
     const confirmPanel = h('div', {
-      class: 'panel parent-confirm-panel', role: 'dialog', 'aria-modal': 'true',
-      'aria-labelledby': 'parent-confirm-title',
-    }, h('h2', { id: 'parent-confirm-title' }, 'Are you sure?'),
-    h('p', {}, 'Do you want to open the parent menu?'), this.declineButton, yes);
+      class: 'parent-confirm-panel', role: 'dialog', 'aria-modal': 'true',
+      'aria-labelledby': 'parent-confirm-title', 'aria-describedby': 'parent-confirm-description',
+    }, mascot,
+    h('div', { class: 'parent-confirm-copy' },
+      h('h2', { id: 'parent-confirm-title' }, 'Are you sure?'),
+      h('p', { id: 'parent-confirm-description' }, 'Open the parent menu?')),
+    this.declineButton, yes);
     this.confirmation = h('div', {
-      class: 'parent-overlay hidden', 'data-testid': 'parent-confirmation',
+      class: 'parent-overlay parent-confirm-overlay hidden', 'data-testid': 'parent-confirmation',
     }, confirmPanel);
     // Only a new backdrop press dismisses the confirmation, not the release
     // of the original long-press gesture that opened it.

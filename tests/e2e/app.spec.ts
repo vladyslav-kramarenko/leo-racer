@@ -730,6 +730,36 @@ test('parent confirmation defaults to No and dismisses without changing settings
   }
 });
 
+test('parent confirmation fits small phones and landscape with the Leo mascot', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 740 });
+  await startDriving(page);
+  await openParentConfirmation(page);
+  const panel = page.getByTestId('parent-confirmation').getByRole('dialog');
+  const mascot = panel.locator('.parent-confirm-leo');
+  const no = page.getByTestId('parent-confirm-no');
+  const yes = page.getByTestId('parent-confirm-yes');
+  await expect.poll(() => mascot.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 740 }, { width: 568, height: 320 }, { width: 844, height: 390 }]) {
+    await page.setViewportSize(viewport);
+    const bounds = (await panel.boundingBox())!;
+    const decline = (await no.boundingBox())!;
+    const confirm = (await yes.boundingBox())!;
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.y).toBeGreaterThanOrEqual(0);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(viewport.width + 1);
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(viewport.height + 1);
+    expect(await panel.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+    expect(decline.width).toBeGreaterThan(confirm.width);
+    expect(decline.height).toBeGreaterThanOrEqual(44);
+    expect(confirm.height).toBeGreaterThanOrEqual(44);
+    expect(confirm.y + confirm.height).toBeLessThanOrEqual(bounds.y + bounds.height + 1);
+  }
+  await yes.click();
+  await expect(page.getByTestId('parent-menu')).toBeVisible();
+  await page.getByTestId('resume-button').click();
+  await expect(page.getByTestId('parent-menu')).toBeHidden();
+});
+
 test('reset tilt restores inversion without changing other settings', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('leo.settings', JSON.stringify({ tiltInvert: true, soundOn: false, playTimeMinutes: 15 }));
