@@ -291,7 +291,7 @@ async function main(): Promise<void> {
   const startDriving = (fullscreen: boolean) => {
     // Request sensor access before fullscreen can consume the user activation.
     if (wantsTilt()) void enableTilt();
-    audio.start(preset.audio, Boolean(preset.santaSleigh));
+    audio.prepareStart();
     if (fullscreen) void toggleFullscreen();
     if (resumedSession) game.session.restoreAfterWorldChange(resumedSession);
     game.startDriving();
@@ -305,7 +305,9 @@ async function main(): Promise<void> {
     startDriving(false);
     // Reload can suspend Web Audio; the next normal input unlocks it without a menu.
     const unlockAudio = () => {
-      audio.start(preset.audio, Boolean(preset.santaSleigh));
+      // Unlock during red/amber without starting the engine before ignition.
+      audio.prepareStart();
+      if (!game.isWaitingForStart()) audio.start(preset.audio, Boolean(preset.santaSleigh));
       if (wantsTilt()) void enableTilt();
       window.removeEventListener('pointerdown', unlockAudio);
       window.removeEventListener('keydown', unlockAudio);
