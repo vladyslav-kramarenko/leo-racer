@@ -51,3 +51,6 @@ persists across worlds and relaunches, and defaults to Off. For deeper analysis,
 the separate Overlay shows resolution, draw calls and triangle count.
 Compare each world at the same traffic setting after several minutes of play;
 30 FPS is a useful initial target on older devices. No readings are uploaded.
+
+## DEV sync — 2026-12-30
+The Android alpha now includes DEV 82e37ed (including the horizontal red/yellow/green startup signal on first drive, world changes and parent restart). The optional FPS badge sits below Parents so the signal and gear badge remain unobstructed. Android remains offline, uses the existing app ID, and does not include unmerged DEV experiments.
