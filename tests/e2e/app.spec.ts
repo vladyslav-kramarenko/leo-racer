@@ -55,12 +55,16 @@ function trackErrors(page: Page): string[] {
   return errors;
 }
 
-async function startDriving(page: Page, path = '/'): Promise<void> {
-  await page.goto(path);
+async function startCurrentDrive(page: Page): Promise<void> {
   await page.getByTestId('start-button').click();
   await expect(page.getByTestId('start-screen')).toBeHidden();
-  // Driving assertions begin after the experiment's startup countdown.
+  // Driving assertions begin after every startup countdown, including reloads.
   await expect(page.locator('.start-lights')).toHaveCount(0, { timeout: 30_000 });
+}
+
+async function startDriving(page: Page, path = '/'): Promise<void> {
+  await page.goto(path);
+  await startCurrentDrive(page);
 }
 
 async function openParentMenu(page: Page): Promise<void> {
@@ -117,7 +121,7 @@ test('Leo reacts to taps without starting the game', async ({ page }) => {
   await expect(mascot).not.toHaveClass(/reacting/);
   await mascot.click();
   await expect(mascot).toHaveAttribute('data-reactions', '2');
-  await page.getByTestId('start-button').click();
+  await startCurrentDrive(page);
   await expect(page.getByTestId('start-screen')).toBeHidden();
   expect((await state(page)).driving).toBe(true);
   expect(errors).toEqual([]);
@@ -154,7 +158,7 @@ test('child world selection resumes driving while entrance selection keeps the s
   await page.goto('/');
   await Promise.all([page.waitForEvent('load'), page.getByTestId('world-farm').click({ noWaitAfter: true })]);
   await expect(page.getByTestId('start-button')).toBeVisible();
-  await page.getByTestId('start-button').click();
+  await startCurrentDrive(page);
   await page.getByTestId('child-world-trigger').click();
   await Promise.all([page.waitForEvent('load'), page.getByTestId('child-world-nature').click({ noWaitAfter: true })]);
   await expect.poll(async () => (await state(page)).driving).toBe(true);
@@ -229,7 +233,7 @@ test('saved wheel can calibrate its brake pedal and brake after reload', async (
   // The init script deliberately does not reseed calibration when the backup exists.
   await page.evaluate(() => localStorage.removeItem('leo.settings'));
   await page.reload();
-  await page.getByTestId('start-button').click();
+  await startCurrentDrive(page);
   const pedals = () => page.evaluate(() => {
     const { pedalBrake, pedalThrottle } =
       (window as unknown as { __leo: { live(): { pedalBrake: string; pedalThrottle: string } } }).__leo.live();
@@ -287,7 +291,7 @@ test('wheel gear bindings persist and shift once per press', async ({ page }) =>
   await expect.poll(gear).toMatch(/^2 \/ 5/);
   await expect.poll(async () => (await state(page)).speed).toBeGreaterThan(cruise);
   await page.reload();
-  await page.getByTestId('start-button').click();
+  await startCurrentDrive(page);
   await expect.poll(gear).toMatch(/^1 \/ 5/);
   await expect.poll(() => page.evaluate(() =>
     (window as unknown as { __leo: { live(): { gamepadId: string } } }).__leo.live().gamepadId,
@@ -452,7 +456,7 @@ test('reload does not crash', async ({ page }) => {
   await startDriving(page);
   await page.reload();
   await expect(page.getByTestId('start-button')).toBeVisible();
-  await page.getByTestId('start-button').click();
+  await startCurrentDrive(page);
   await page.waitForTimeout(500);
   expect((await state(page)).driving).toBe(true);
   expect(errors).toEqual([]);
@@ -521,7 +525,7 @@ test.describe('mobile touch controls', () => {
     await expect.poll(async () => (await state(page)).hornPresses).toBe(1);
     await cdp.detach();
     await page.reload();
-    await page.getByTestId('start-button').click();
+    await startCurrentDrive(page);
     await expect(guide).toBeVisible();
     await openParentMenu(page);
     await expect(steering).toHaveValue('touch');
@@ -566,7 +570,7 @@ test('parent can select and preview a default horn and the choice persists', asy
   await page.getByTestId('preview-horn-button').click();
   expect((await state(page)).hornPresses).toBe(0);
   await page.reload();
-  await page.getByTestId('start-button').click();
+  await startCurrentDrive(page);
   await openParentMenu(page);
   await expect(horn.locator('option:checked')).toHaveText('Truck');
 });
@@ -581,7 +585,7 @@ test('world selection persists after reload', async ({ page }) => {
   await expect.poll(async () => (await state(page)).driving).toBe(true);
   expect((await state(page)).world).toBe('nature');
   await page.reload();
-  await page.getByTestId('start-button').click();
+  await startCurrentDrive(page);
   expect((await state(page)).world).toBe('nature');
 });
 
@@ -593,7 +597,7 @@ test('play-time and traffic settings persist after reload', async ({ page }) => 
   await page.getByTestId('transmission-select').selectOption('automatic');
   await expect(page.getByTestId('parent-menu').getByTestId('world-nature')).toHaveCount(0);
   await page.reload();
-  await page.getByTestId('start-button').click();
+  await startCurrentDrive(page);
   await openParentMenu(page);
   await expect(page.getByTestId('play-time-select')).toHaveValue('10');
   await expect(page.getByTestId('traffic-select')).toHaveValue('busy');
@@ -666,7 +670,7 @@ test('local drawings stay on device and MOVES/STAYS and frequency persist', asyn
   await page.waitForTimeout(300);
 
   await page.reload();
-  await page.getByTestId('start-button').click();
+  await startCurrentDrive(page);
   await openParentMenu(page);
   await page.getByTestId('manage-drawings-button').click();
   await expect(page.getByTestId('stays-button')).toHaveClass(/active/);
