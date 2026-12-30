@@ -45,9 +45,11 @@ export const city: WorldPreset = {
     patches: ['#53695c', '#3c514e', '#5e7162'],
     bands: [
       // Sidewalks on both sides.
-      { side: 'both', from: 6.5, to: 10.5, color: '#7d899b', y: 0.05 },
+      { side: 'right', from: 6.5, to: 10.5, color: '#7d899b', y: 0.05 },
+      { side: 'left', from: 6.5, to: 8.2, color: '#7d899b', y: 0.05 },
+      { side: 'left', from: 8.2, to: 11.3, color: '#535966', y: 0.055 },
       // Seawall promenade and False Creek on the left.
-      { side: 'left', from: 10.5, to: 14, color: '#8993a3', y: 0.05 },
+      { side: 'left', from: 11.3, to: 14, color: '#8993a3', y: 0.05 },
       { side: 'left', from: 14, to: 330, color: '#183956', y: 0.04 },
       { side: 'left', from: 14, to: 14.6, color: '#52657a', y: 0.09 },
     ],
@@ -67,23 +69,23 @@ export const city: WorldPreset = {
     perChunk: [4, 7],
     shoulderCones: 3,
     shoulderProp: 'streetLamp',
-    shoulderDistance: 0.6,
+    shoulderDistance: 1.9,
     items: [
       // Downtown side (right).
       { kind: 'glassTower', weight: 3, minDistance: 10, maxDistance: 18, scale: [0.85, 1.15], maxPerChunk: 2, facing: 'road', side: 'right' },
       { kind: 'building', weight: 2, minDistance: 8, maxDistance: 16, scale: [0.9, 1.1], maxPerChunk: 2, facing: 'road', side: 'right' },
       // Kept clear of the SkyTrain columns above the right sidewalk.
       { kind: 'shop', weight: 2, minDistance: 6.8, maxDistance: 9, scale: [1, 1.1], maxPerChunk: 2, facing: 'road', side: 'right' },
-      { kind: 'blossomTree', weight: 3, minDistance: 2.5, maxDistance: 4.5, scale: [0.85, 1.15], maxPerChunk: 3 },
-      { kind: 'parkedCar', weight: 2.5, minDistance: -1.0, maxDistance: -0.9, scale: [1, 1], maxPerChunk: 2, facing: 'traffic' },
-      { kind: 'trafficLight', weight: 1, minDistance: 0.4, maxDistance: 0.8, scale: [1, 1], maxPerChunk: 1, facing: 'traffic' },
+      { kind: 'blossomTree', weight: 3, minDistance: 4.7, maxDistance: 5.5, scale: [0.85, 1.15], maxPerChunk: 3 },
+      { kind: 'parkedCar', weight: 2.5, minDistance: 3.2, maxDistance: 3.3, scale: [1, 1], maxPerChunk: 2, facing: 'traffic', side: 'left' },
+      { kind: 'trafficLight', weight: 1, minDistance: 2.5, maxDistance: 2.9, scale: [1, 1], maxPerChunk: 1, facing: 'traffic' },
       // Boats on False Creek (left).
       { kind: 'sailboat', weight: 1.2, minDistance: 20, maxDistance: 60, scale: [1, 1.4], maxPerChunk: 1, side: 'left' },
       // Landmarks, one at a time.
       { kind: 'scienceWorld', weight: 1, minDistance: 17, maxDistance: 20, scale: [1, 1], maxPerChunk: 1, side: 'left', every: { chunks: 12, offset: 2 } },
       { kind: 'canadaPlace', weight: 1, minDistance: 13, maxDistance: 15, scale: [1, 1], maxPerChunk: 1, facing: 'road', side: 'left', every: { chunks: 12, offset: 8 } },
       { kind: 'harbourCentre', weight: 1, minDistance: 22, maxDistance: 28, scale: [1, 1], maxPerChunk: 1, facing: 'road', side: 'right', every: { chunks: 9, offset: 5 } },
-      { kind: 'steamClock', weight: 1, minDistance: 1.2, maxDistance: 1.6, scale: [1, 1], maxPerChunk: 1, facing: 'traffic', side: 'right', every: { chunks: 7, offset: 1 } },
+      { kind: 'steamClock', weight: 1, minDistance: 3.0, maxDistance: 3.4, scale: [1, 1], maxPerChunk: 1, facing: 'traffic', side: 'right', every: { chunks: 7, offset: 1 } },
     ],
   },
   // In town the sports car behaves: it just drives along with everyone else.

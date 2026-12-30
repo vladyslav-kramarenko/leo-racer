@@ -14,6 +14,39 @@ const ENGINE_GAIN = 0.055;
  * Air brake: a short hiss of filtered white noise.
  */
 export class AudioManager {
+  prepareStart(resetEngine = false): void {
+    const ctx = this.unlock();
+    if (resetEngine && ctx && this.engineGain) {
+      // A restarted session can reuse its existing audio graph; keep red silent.
+      this.engineGain.gain.cancelScheduledValues(ctx.currentTime);
+      this.engineGain.gain.setValueAtTime(0, ctx.currentTime);
+    }
+  }
+
+  ignite(preset: AudioPreset, santa: boolean): void {
+    this.start(preset, santa);
+    const ctx = this.ctx;
+    if (!ctx || !this.master || !this.engineGain) return;
+    const t = ctx.currentTime;
+    const volume = this.engineGain.gain;
+    volume.cancelScheduledValues(t);
+    volume.setValueAtTime(0, t);
+    volume.linearRampToValueAtTime(ENGINE_GAIN, t + 0.62);
+    const starter = ctx.createOscillator();
+    const gain = ctx.createGain();
+    starter.type = 'triangle';
+    starter.frequency.setValueAtTime(82, t);
+    starter.frequency.exponentialRampToValueAtTime(175, t + 0.45);
+    for (const offset of [0, 0.15, 0.28]) {
+      gain.gain.setValueAtTime(0, t + offset);
+      gain.gain.linearRampToValueAtTime(0.12, t + offset + 0.025);
+      gain.gain.linearRampToValueAtTime(0, t + offset + 0.13);
+    }
+    starter.connect(gain).connect(this.master);
+    starter.start(t);
+    starter.stop(t + 0.46);
+  }
+
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private engineOsc: OscillatorNode[] = [];
@@ -27,6 +60,7 @@ export class AudioManager {
   private rainLevel = 0;
   private enabled = true;
   private ducked = false;
+  private backgrounded = false;
   private nextEvent = 3;
   private events: AmbientEvent[] = [];
   private eventInterval: [number, number] = [3, 8];
@@ -49,6 +83,7 @@ export class AudioManager {
 
   /** Unlock only the audio output on a user gesture; no engine or ambience yet. */
   private unlock(): AudioContext | null {
+    if (this.backgrounded) return null;
     if (!this.ctx) {
       try {
         const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -270,6 +305,17 @@ export class AudioManager {
     this.applyVolume();
   }
 
+  /** Mute immediately and suspend audio processing when the document is hidden. */
+  setBackgrounded(backgrounded: boolean): void {
+    if (backgrounded === this.backgrounded) return;
+    this.backgrounded = backgrounded;
+    this.applyVolume();
+    const ctx = this.ctx;
+    if (!ctx || ctx.state === 'closed') return;
+    if (backgrounded) void ctx.suspend().catch(() => { /* Master gain is already zero. */ });
+    else void ctx.resume().catch(() => { /* A subsequent user gesture can unlock audio. */ });
+  }
+
   isEnabled(): boolean {
     return this.enabled;
   }
@@ -403,6 +449,30 @@ export class AudioManager {
     noise.stop(now + 1.5);
   }
 
+  /** Quiet, rounded toy-car contact; no crash, breaking glass or alarm sound. */
+  softBump(volume = 1): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.master || !this.enabled || this.backgrounded) return;
+    const now = ctx.currentTime;
+    // Short hollow toy-plastic knock with midrange content audible on phone speakers.
+    tone(ctx, this.master, now, 'triangle', [220, 330], 0.12 * volume, 0.012, 0.14, 1100);
+    this.whiteNoise ??= createWhiteNoise(ctx, 1);
+    const source = ctx.createBufferSource();
+    source.buffer = this.whiteNoise;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = 780;
+    filter.Q.value = 0.85;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.16 * volume, now + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+    source.connect(filter).connect(gain).connect(this.master);
+    source.onended = () => { source.disconnect(); filter.disconnect(); gain.disconnect(); };
+    source.start(now);
+    source.stop(now + 0.20);
+  }
+
   /** "Pssht!" — school-bus air brake. */
   airBrake(): void {
     const ctx = this.ctx;
@@ -529,8 +599,15 @@ export class AudioManager {
 
   private applyVolume(): void {
     if (!this.ctx || !this.master) return;
+    const now = this.ctx.currentTime;
+    const gain = this.master.gain;
+    gain.cancelScheduledValues(now);
+    if (this.backgrounded) {
+      gain.setValueAtTime(0, now);
+      return;
+    }
     const target = this.enabled ? (this.ducked ? 0.25 : 1) : 0;
-    this.master.gain.setTargetAtTime(target, this.ctx.currentTime, 0.08);
+    gain.setTargetAtTime(target, now, 0.08);
   }
 }
 

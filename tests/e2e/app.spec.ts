@@ -1,10 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
+import { CONFIG } from '../../src/game/config';
+import { GEARS } from '../../src/driving/Gearbox';
 
 interface LeoState {
   driving: boolean;
   paused: boolean;
   world: string;
   phase: 'idle' | 'running' | 'ending' | 'finished';
+  elapsedActiveMs: number;
   traffic: number;
   progress: number;
   lateralOffset: number;
@@ -20,16 +23,48 @@ interface LeoState {
 const state = (page: Page) =>
   page.evaluate(() => (window as unknown as { __leo: { state(): LeoState } }).__leo.state());
 
+// START now shifts P -> 1 and accelerates from rest. A single frame after
+// clicking START is not a cruising-speed reference.
+const FIRST_GEAR_CRUISE = CONFIG.driving.speed * GEARS[0].speed;
+const liveGear = (page: Page) => page.evaluate(() =>
+  (window as unknown as { __leo: { live(): { gear: string } } }).__leo.live().gear);
+
+async function expectFirstGearCruise(page: Page): Promise<void> {
+  await expect.poll(() => liveGear(page)).toMatch(/^1 \/ 5/);
+  await expect.poll(async () => (await state(page)).speed, { timeout: 30_000 }).toBeCloseTo(FIRST_GEAR_CRUISE, 2);
+  expect((await state(page)).braking).toBe(false);
+}
+
+async function expectBoost(page: Page): Promise<void> {
+  await expect.poll(async () => (await state(page)).speed, { timeout: 30_000 }).toBeGreaterThan(FIRST_GEAR_CRUISE * 1.5);
+  expect((await state(page)).braking).toBe(false);
+  await expect.poll(() => liveGear(page)).toMatch(/^1 \/ 5/);
+}
+
+async function expectParked(page: Page): Promise<void> {
+  await expect.poll(async () => {
+    const { speed, braking } = await state(page);
+    return { speed, braking };
+  }, { timeout: 30_000 }).toEqual({ speed: 0, braking: true });
+  await expect.poll(() => liveGear(page)).toMatch(/^P \/ 5/);
+}
+
 function trackErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(err.message));
   return errors;
 }
 
-async function startDriving(page: Page, path = '/'): Promise<void> {
-  await page.goto(path);
+async function startCurrentDrive(page: Page): Promise<void> {
   await page.getByTestId('start-button').click();
   await expect(page.getByTestId('start-screen')).toBeHidden();
+  // Driving assertions begin after every startup countdown, including reloads.
+  await expect(page.locator('.start-lights')).toHaveCount(0, { timeout: 30_000 });
+}
+
+async function startDriving(page: Page, path = '/'): Promise<void> {
+  await page.goto(path);
+  await startCurrentDrive(page);
 }
 
 async function openParentMenu(page: Page): Promise<void> {
@@ -86,7 +121,7 @@ test('Leo reacts to taps without starting the game', async ({ page }) => {
   await expect(mascot).not.toHaveClass(/reacting/);
   await mascot.click();
   await expect(mascot).toHaveAttribute('data-reactions', '2');
-  await page.getByTestId('start-button').click();
+  await startCurrentDrive(page);
   await expect(page.getByTestId('start-screen')).toBeHidden();
   expect((await state(page)).driving).toBe(true);
   expect(errors).toEqual([]);
@@ -117,15 +152,15 @@ test('Leo peeks behind the wordmark in portrait and landscape', async ({ page })
   }
 });
 
-test('parent world selection resumes driving while entrance selection keeps the start screen', async ({ page }) => {
+test('child world selection resumes driving while entrance selection keeps the start screen', async ({ page }) => {
   test.setTimeout(120_000);
   const errors = trackErrors(page);
   await page.goto('/');
   await Promise.all([page.waitForEvent('load'), page.getByTestId('world-farm').click({ noWaitAfter: true })]);
   await expect(page.getByTestId('start-button')).toBeVisible();
-  await page.getByTestId('start-button').click();
-  await openParentMenu(page);
-  await Promise.all([page.waitForEvent('load'), page.getByTestId('world-nature').click({ noWaitAfter: true })]);
+  await startCurrentDrive(page);
+  await page.getByTestId('child-world-trigger').click();
+  await Promise.all([page.waitForEvent('load'), page.getByTestId('child-world-nature').click({ noWaitAfter: true })]);
   await expect.poll(async () => (await state(page)).driving).toBe(true);
   expect((await state(page)).world).toBe('nature');
   await expect(page.getByTestId('start-screen')).toBeHidden();
@@ -136,7 +171,7 @@ test('parent world selection resumes driving while entrance selection keeps the 
 });
 
 test('saved wheel can calibrate its brake pedal and brake after reload', async ({ page }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(240_000);
   await page.setViewportSize({ width: 640, height: 360 });
   await page.addInitScript(() => {
     const axes = [0, 1, 1];
@@ -144,8 +179,9 @@ test('saved wheel can calibrate its brake pedal and brake after reload', async (
     Object.defineProperty(navigator, 'getGamepads', { value: () => [{
       id: 'Test Wheel', index: 0, connected: true, axes, buttons: [],
     }] });
-    if (!localStorage.getItem('leo.settings')) {
+    if (!localStorage.getItem('leo.settings') && !localStorage.getItem('leo.defaultWheelCalibration')) {
       localStorage.setItem('leo.settings', JSON.stringify({
+        transmission: 'manual', trafficDensity: 'off',
         calibration: { gamepadId: 'Test Wheel', steeringAxis: 0, invertAxis: false,
           min: -1, center: 0, max: 1, deadzone: 0.04 },
       }));
@@ -158,7 +194,7 @@ test('saved wheel can calibrate its brake pedal and brake after reload', async (
     (window as unknown as { __testWheelAxes: number[] }).__testWheelAxes[2] = pressed;
   }, value);
   await startDriving(page);
-  const cruise = (await state(page)).speed;
+  await expectFirstGearCruise(page);
   await openParentMenu(page);
   await page.getByTestId('calibrate-button').click();
   await page.getByRole('button', { name: 'Calibrate brake pedal', exact: true }).click();
@@ -177,23 +213,41 @@ test('saved wheel can calibrate its brake pedal and brake after reload', async (
   await saveAccelerator.click();
   await expect(page.getByText('Accelerator axis 2: 100%')).toBeVisible();
   await page.getByRole('button', { name: 'Done', exact: true }).click();
-  await page.getByTestId('resume-button').click();
-  await expect.poll(async () => (await state(page)).speed, { timeout: 15_000 }).toBeGreaterThan(cruise);
+  // Release the accelerator used for calibration before resuming.
   await accelerator(1);
-  await expect.poll(async () => (await state(page)).speed, { timeout: 15_000 }).toBe(cruise);
+  await page.getByTestId('resume-button').click();
+  await expectFirstGearCruise(page);
+  await accelerator(-1);
+  await expectBoost(page);
+  await accelerator(1);
+  await expectFirstGearCruise(page);
+  // Brake must win even with the accelerator held.
+  await accelerator(-1);
+  await expectBoost(page);
   await pedal(-1);
-  await expect.poll(async () => (await state(page)).braking).toBe(true);
+  await expectParked(page);
+  await accelerator(1);
   await pedal(1);
-  await expect.poll(async () => (await state(page)).braking).toBe(false);
-  await expect.poll(async () => (await state(page)).speed).toBeGreaterThan(0);
+  await expectFirstGearCruise(page);
   // The separately saved default must survive a reset of general settings.
+  // The init script deliberately does not reseed calibration when the backup exists.
   await page.evaluate(() => localStorage.removeItem('leo.settings'));
   await page.reload();
-  await page.getByTestId('start-button').click();
+  await startCurrentDrive(page);
+  const pedals = () => page.evaluate(() => {
+    const { pedalBrake, pedalThrottle } =
+      (window as unknown as { __leo: { live(): { pedalBrake: string; pedalThrottle: string } } }).__leo.live();
+    return { pedalBrake, pedalThrottle };
+  });
+  await expect.poll(pedals).toEqual({ pedalBrake: 'axis 1: 0%', pedalThrottle: 'axis 2: 0%' });
+  await expectFirstGearCruise(page);
   await accelerator(-1);
-  await expect.poll(async () => (await state(page)).speed, { timeout: 15_000 }).toBeGreaterThan(cruise);
+  await expectBoost(page);
   await pedal(-1);
-  await expect.poll(async () => (await state(page)).braking).toBe(true);
+  await expectParked(page);
+  await accelerator(1);
+  await pedal(1);
+  await expectFirstGearCruise(page);
 });
 
 test('wheel gear bindings persist and shift once per press', async ({ page }) => {
@@ -228,45 +282,58 @@ test('wheel gear bindings persist and shift once per press', async ({ page }) =>
   await expect(page.getByRole('button', { name: 'Done', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Done', exact: true }).click();
   await page.getByTestId('resume-button').click();
-  await expect.poll(gear).toMatch(/^3 \/ 5/);
+  await expect.poll(gear).toMatch(/^1 \/ 5/);
   await press(-1);
   await page.waitForTimeout(200);
   await press(2);
-  await expect.poll(gear).toMatch(/^4 \/ 5/);
+  await expect.poll(gear).toMatch(/^2 \/ 5/);
   await page.waitForTimeout(300);
-  await expect.poll(gear).toMatch(/^4 \/ 5/);
+  await expect.poll(gear).toMatch(/^2 \/ 5/);
   await expect.poll(async () => (await state(page)).speed).toBeGreaterThan(cruise);
   await page.reload();
-  await page.getByTestId('start-button').click();
-  await expect.poll(gear).toMatch(/^3 \/ 5/);
+  await startCurrentDrive(page);
+  await expect.poll(gear).toMatch(/^1 \/ 5/);
   await expect.poll(() => page.evaluate(() =>
     (window as unknown as { __leo: { live(): { gamepadId: string } } }).__leo.live().gamepadId,
   )).toBe('Gear Wheel');
   await press(2);
-  await expect.poll(gear).toMatch(/^4 \/ 5/);
+  await expect.poll(gear).toMatch(/^2 \/ 5/);
   await page.evaluate(() => (window as unknown as { __leo: { endSession(): void } }).__leo.endSession());
   await press(-1);
   await page.waitForTimeout(200);
   await press(3);
-  await expect.poll(gear).toMatch(/^4 \/ 5/);
+  await expect.poll(gear).toMatch(/^2 \/ 5/);
 });
 
 test('holding forward boosts speed, releasing restores cruise and brake overrides gas', async ({ page }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(120_000);
   await page.setViewportSize({ width: 640, height: 360 });
+  // Isolate input and speed from automatic shifts and random traffic bumps.
+  await page.addInitScript(() => {
+    localStorage.setItem('leo.settings', JSON.stringify({ transmission: 'manual', trafficDensity: 'off' }));
+  });
   await startDriving(page);
-  const cruise = (await state(page)).speed;
+  await expectFirstGearCruise(page);
   await page.keyboard.down('ArrowUp');
-  await expect.poll(async () => (await state(page)).speed, { timeout: 15_000 }).toBeGreaterThan(cruise);
-  await page.keyboard.down('ArrowDown');
-  await expect.poll(async () => (await state(page)).braking).toBe(true);
-  await page.keyboard.up('ArrowDown');
+  await expectBoost(page);
   await page.keyboard.up('ArrowUp');
-  await expect.poll(async () => (await state(page)).speed, { timeout: 15_000 }).toBe(cruise);
+  await expectFirstGearCruise(page);
   await page.keyboard.down('KeyW');
-  await expect.poll(async () => (await state(page)).speed, { timeout: 15_000 }).toBeGreaterThan(cruise);
+  await expectBoost(page);
   await page.keyboard.up('KeyW');
-  await expect.poll(async () => (await state(page)).speed, { timeout: 15_000 }).toBe(cruise);
+  await expectFirstGearCruise(page);
+  await page.keyboard.down('ArrowUp');
+  await expectBoost(page);
+  await page.keyboard.down('ArrowDown');
+  await expectParked(page);
+  const stopped = await state(page);
+  await page.waitForTimeout(500);
+  expect((await state(page)).progress).toBe(stopped.progress);
+  // Releasing only the brake must resume movement even with gas still held.
+  await page.keyboard.up('ArrowDown');
+  await expectBoost(page);
+  await page.keyboard.up('ArrowUp');
+  await expectFirstGearCruise(page);
 });
 
 test('START works: bus drives on autopilot with no child-facing UI', async ({ page }) => {
@@ -389,7 +456,7 @@ test('reload does not crash', async ({ page }) => {
   await startDriving(page);
   await page.reload();
   await expect(page.getByTestId('start-button')).toBeVisible();
-  await page.getByTestId('start-button').click();
+  await startCurrentDrive(page);
   await page.waitForTimeout(500);
   expect((await state(page)).driving).toBe(true);
   expect(errors).toEqual([]);
@@ -418,6 +485,57 @@ test('touch brake: pressing the bottom of the screen brakes', async ({ page }) =
 
 test.describe('mobile touch controls', () => {
   test.use({ hasTouch: true, viewport: { width: 640, height: 360 } });
+
+  test('parent can enable backup touch steering, steer and brake, and switch back after reload', async ({ page }) => {
+    test.setTimeout(150_000);
+    await page.addInitScript(() => {
+      if (!localStorage.getItem('leo.settings')) localStorage.setItem('leo.settings', JSON.stringify({ trafficDensity: 'off' }));
+    });
+    await startDriving(page);
+    const guide = page.getByTestId('touch-steering-guide');
+    await expect(guide).toBeHidden();
+    await openParentMenu(page);
+    const steering = page.getByTestId('mobile-steering-select');
+    await expect(steering).toHaveValue('auto');
+    await steering.selectOption('touch');
+    await expect(page.getByTestId('recenter-tilt')).toBeHidden();
+    await page.getByTestId('resume-button').click();
+    await expect(guide).toBeVisible();
+    const box = (await page.locator('#game-canvas').boundingBox())!;
+    const cdp = await page.context().newCDPSession(page);
+    const left = { x: Math.round(box.x + box.width * 0.18), y: Math.round(box.y + box.height * 0.4), id: 1 };
+    const right = { x: Math.round(box.x + box.width * 0.82), y: left.y, id: 2 };
+    const brake = { x: Math.round(box.x + box.width * 0.82), y: Math.round(box.y + box.height * 0.9), id: 3 };
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [left] });
+    await expect(guide).toHaveAttribute('data-direction', '-1');
+    await expect.poll(async () => (await state(page)).manualSteering, { timeout: 20_000 }).toBeLessThan(-0.8);
+    expect((await state(page)).braking).toBe(false);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect.poll(async () => (await state(page)).manualSteering).toBe(0);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [right] });
+    await expect.poll(async () => (await state(page)).manualSteering, { timeout: 20_000 }).toBeGreaterThan(0.8);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [right, brake] });
+    await expect.poll(async () => (await state(page)).braking).toBe(true);
+    expect((await state(page)).manualSteering).toBeGreaterThan(0.8);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect.poll(async () => (await state(page)).braking).toBe(false);
+    await expect.poll(async () => (await state(page)).manualSteering).toBe(0);
+    expect((await state(page)).hornPresses).toBe(0);
+    await page.touchscreen.tap(box.x + box.width * 0.5, left.y);
+    await expect.poll(async () => (await state(page)).hornPresses).toBe(1);
+    await cdp.detach();
+    await page.reload();
+    await startCurrentDrive(page);
+    await expect(guide).toBeVisible();
+    await openParentMenu(page);
+    await expect(steering).toHaveValue('touch');
+    await steering.selectOption('off');
+    await page.getByTestId('resume-button').click();
+    await expect(guide).toBeHidden();
+    await page.touchscreen.tap(left.x, left.y);
+    await expect.poll(async () => (await state(page)).hornPresses).toBe(1);
+    expect((await state(page)).manualSteering).toBe(0);
+  });
 
   test('tap the road to honk, bottom to brake, reserve parent corner', async ({ page }) => {
     test.setTimeout(90_000);
@@ -452,7 +570,7 @@ test('parent can select and preview a default horn and the choice persists', asy
   await page.getByTestId('preview-horn-button').click();
   expect((await state(page)).hornPresses).toBe(0);
   await page.reload();
-  await page.getByTestId('start-button').click();
+  await startCurrentDrive(page);
   await openParentMenu(page);
   await expect(horn.locator('option:checked')).toHaveText('Truck');
 });
@@ -460,14 +578,14 @@ test('parent can select and preview a default horn and the choice persists', asy
 test('world selection persists after reload', async ({ page }) => {
   await startDriving(page);
   expect((await state(page)).world).toBe('construction');
-  await openParentMenu(page);
+  await page.getByTestId('child-world-trigger').click();
   // Selecting a world reloads the page.
-  await Promise.all([page.waitForEvent('load'), page.getByTestId('world-nature').click({ noWaitAfter: true })]);
-  // A world change from the parent menu resumes driving automatically.
+  await Promise.all([page.waitForEvent('load'), page.getByTestId('child-world-nature').click({ noWaitAfter: true })]);
+  // A world change from the child menu resumes driving automatically.
   await expect.poll(async () => (await state(page)).driving).toBe(true);
   expect((await state(page)).world).toBe('nature');
   await page.reload();
-  await page.getByTestId('start-button').click();
+  await startCurrentDrive(page);
   expect((await state(page)).world).toBe('nature');
 });
 
@@ -476,11 +594,14 @@ test('play-time and traffic settings persist after reload', async ({ page }) => 
   await openParentMenu(page);
   await page.getByTestId('play-time-select').selectOption('10');
   await page.getByTestId('traffic-select').selectOption('busy');
+  await page.getByTestId('transmission-select').selectOption('automatic');
+  await expect(page.getByTestId('parent-menu').getByTestId('world-nature')).toHaveCount(0);
   await page.reload();
-  await page.getByTestId('start-button').click();
+  await startCurrentDrive(page);
   await openParentMenu(page);
   await expect(page.getByTestId('play-time-select')).toHaveValue('10');
   await expect(page.getByTestId('traffic-select')).toHaveValue('busy');
+  await expect(page.getByTestId('transmission-select')).toHaveValue('automatic');
 });
 
 test('finished session: gentle stop, ALL DONE, child cannot restart, parent can', async ({ page }) => {
@@ -512,8 +633,19 @@ test('finished session: gentle stop, ALL DONE, child cannot restart, parent can'
 
   // Parent: hold Esc → Start another session.
   await openParentMenu(page);
+  await page.evaluate(() => {
+    const recorded: string[] = [];
+    Object.assign(window, { __restartLights: recorded });
+    const observer = new MutationObserver(() => {
+      const color = document.querySelector<HTMLElement>('.start-lights')?.dataset.light;
+      if (color && !recorded.includes(color)) recorded.push(color);
+      if (recorded.length === 3) observer.disconnect();
+    });
+    observer.observe(document.getElementById('app')!, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-light'] });
+  });
   await page.getByTestId('restart-session-button').click();
   await expect(page.getByTestId('end-screen')).toBeHidden();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __restartLights: string[] }).__restartLights), { timeout: 30_000 }).toEqual(['red', 'yellow', 'green']);
   await expect.poll(async () => (await state(page)).speed, { timeout: 20_000 }).toBeGreaterThan(0);
   const again = await state(page);
   expect(again.phase).toBe('running');
@@ -538,7 +670,7 @@ test('local drawings stay on device and MOVES/STAYS and frequency persist', asyn
   await page.waitForTimeout(300);
 
   await page.reload();
-  await page.getByTestId('start-button').click();
+  await startCurrentDrive(page);
   await openParentMenu(page);
   await page.getByTestId('manage-drawings-button').click();
   await expect(page.getByTestId('stays-button')).toHaveClass(/active/);
@@ -554,4 +686,117 @@ test('traffic appears with the default setting', async ({ page }) => {
 test('public worker rejects drawing upload and usage endpoints', async ({ request }) => {
   expect((await request.post('/api/v1/drawings/process')).status()).toBe(404);
   expect((await request.get('/api/v1/usage')).status()).toBe(404);
+});
+
+
+test('gear numerals have a visible SVG viewport on narrow and landscape screens', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('leo.settings', JSON.stringify({ transmission: 'manual' }));
+  });
+  await page.setViewportSize({ width: 360, height: 780 });
+  await startDriving(page);
+  const badge = page.getByTestId('gear-indicator');
+  await expect(badge).toHaveAttribute('aria-label', 'Gear 1');
+  await expect(badge).toHaveAttribute('data-direction', 'up');
+  for (const [key, gear] of [['ShiftRight', '2'], ['ShiftLeft', '1'], ['ShiftRight', '2'], ['ShiftRight', '3'], ['ShiftRight', '4'], ['ShiftRight', '5']]) {
+    await page.keyboard.press(key);
+    await expect(badge).toHaveAttribute('aria-label', 'Gear ' + gear);
+    await expect(badge.locator('.gear-indicator-number')).toHaveAttribute('data-gear', gear);
+    const dimensions = await badge.locator('svg').evaluate((svg: SVGSVGElement) => {
+      const rect = svg.getBoundingClientRect();
+      const paths = Array.from(svg.querySelectorAll('path'));
+      return { width: rect.width, height: rect.height, drawn: paths.length === 2 && paths.every(p => p.getTotalLength() > 0) };
+    });
+    expect(dimensions.width).toBeGreaterThan(10);
+    expect(dimensions.height).toBeGreaterThan(10);
+    expect(dimensions.drawn).toBe(true);
+    if (gear === '1') await page.setViewportSize({ width: 780, height: 360 });
+  }
+});
+
+test('startup signal is horizontal, fixed in the top row and clear of controls', async ({ page }) => {
+  test.setTimeout(120_000);
+  for (const viewport of [{ width: 320, height: 740 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto('/?graphics=low');
+    // Capture each phase when it changes rather than polling a short-lived visual state.
+    await page.evaluate(() => {
+      const records: Array<{
+      color: string; center: number; left: number; right: number; top: number; bottom: number;
+      parentRight: number; worldsLeft: number; gearReserved: boolean; horizontal: boolean;
+    }> = [];
+      Object.assign(window, { __signalRecords: records });
+      const observer = new MutationObserver(() => {
+        const el = document.querySelector<HTMLElement>('.start-lights');
+        const color = el?.dataset.light;
+        if (!el || !color || records.some(record => record.color === color)) return;
+        const r = el.getBoundingClientRect();
+        const parent = document.querySelector('.parent-trigger')!.getBoundingClientRect();
+        const worlds = document.querySelector('.child-world-trigger')!.getBoundingClientRect();
+        const lamps = Array.from(el.children, child => child.getBoundingClientRect());
+        const gear = document.querySelector<HTMLElement>('.gear-indicator')!;
+        records.push({
+          color, center: (r.left + r.right) / 2, left: r.left, right: r.right, top: r.top, bottom: r.bottom,
+          parentRight: parent.right, worldsLeft: worlds.left,
+          gearReserved: parseFloat(getComputedStyle(gear).top) >= r.bottom,
+          horizontal: lamps.every((lamp, i) => Math.abs(lamp.top - lamps[0].top) < 1 && (i === 0 || lamp.left > lamps[i - 1].right)),
+        });
+        if (records.length === 3) observer.disconnect();
+      });
+      observer.observe(document.getElementById('app')!, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-light'] });
+    });
+    await page.getByTestId('start-button').click();
+    const signal = page.locator('.start-lights');
+    const readRecords = () => page.evaluate(() => (window as unknown as { __signalRecords: Array<{
+      color: string; center: number; left: number; right: number; top: number; bottom: number;
+      parentRight: number; worldsLeft: number; gearReserved: boolean; horizontal: boolean;
+    }> }).__signalRecords);
+    await expect.poll(async () => (await readRecords()).length, { timeout: 30_000 }).toBe(3);
+    const records = await readRecords();
+    expect(records.map(record => record.color)).toEqual(['red', 'yellow', 'green']);
+    for (const layout of records) {
+      expect(layout.horizontal).toBe(true);
+      expect(layout.gearReserved).toBe(true);
+      expect(layout.center).toBeCloseTo(viewport.width / 2, 0);
+      expect(layout.left).toBeGreaterThan(layout.parentRight);
+      expect(layout.right).toBeLessThan(layout.worldsLeft);
+      expect(layout.top).toBeLessThanOrEqual(16);
+      expect(layout.bottom).toBeLessThan(60);
+      expect(layout.left).toBeCloseTo(records[0].left, 1);
+    }
+    await expect(signal).toHaveCount(0, { timeout: 30_000 });
+    await expect(page.locator('#app')).not.toHaveClass(/start-lights-active/);
+  }
+});
+
+
+test('world change begins with red, amber and green and preserves played time', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.addInitScript(() => {
+    const records: Array<{ color: string; speed: number; elapsedActiveMs: number }> = [];
+    Object.assign(window, { __worldLights: records });
+    const observer = new MutationObserver(() => {
+      const color = document.querySelector<HTMLElement>('.start-lights')?.dataset.light;
+      const game = (window as unknown as { __leo?: { state: () => { speed: number; elapsedActiveMs: number } } }).__leo;
+      if (!color || !game || records.some(record => record.color === color)) return;
+      records.push({ color, ...game.state() });
+      if (records.length === 3) observer.disconnect();
+    });
+    observer.observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-light'] });
+  });
+  await startDriving(page, '/?graphics=low');
+  await expect.poll(async () => (await state(page)).elapsedActiveMs).toBeGreaterThan(500);
+  await page.getByTestId('child-world-trigger').click();
+  const before = (await state(page)).elapsedActiveMs;
+  await Promise.all([page.waitForEvent('load'), page.getByTestId('child-world-nature').click({ noWaitAfter: true })]);
+  const read = () => page.evaluate(() => (window as unknown as { __worldLights: Array<{ color: string; speed: number; elapsedActiveMs: number }> }).__worldLights);
+  await expect.poll(async () => (await read()).length, { timeout: 30_000 }).toBe(3);
+  const records = await read();
+  expect(records.map(record => record.color)).toEqual(['red', 'yellow', 'green']);
+  expect(records[0].speed).toBe(0);
+  expect(records[1].speed).toBe(0);
+  expect(records[0].elapsedActiveMs).toBeGreaterThanOrEqual(before);
+  expect(records[1].elapsedActiveMs).toBe(records[0].elapsedActiveMs);
+  expect((await state(page)).world).toBe('nature');
+  await expect.poll(async () => (await state(page)).speed).toBeGreaterThan(0);
 });

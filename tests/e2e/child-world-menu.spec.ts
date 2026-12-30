@@ -19,7 +19,8 @@ test('child can choose a world without opening parents or resetting play time', 
   await expect(trigger).toBeHidden();
   await page.getByTestId('start-button').click();
   await expect(trigger).toBeVisible();
-  await expect.poll(secondsLeft, { timeout: 15000 }).toBeLessThan(299);
+  await expect(page.locator('.start-lights')).toHaveCount(0, { timeout: 30000 });
+  await expect.poll(secondsLeft, { timeout: 30000 }).toBeLessThan(299);
   await trigger.click();
   await expect(picker).toBeVisible();
   await expect(picker.locator('.world-card')).toHaveCount(6);
@@ -61,7 +62,8 @@ test('FPS counter is optional and stays enabled after a world reload', async ({ 
   await page.getByTestId('fps-toggle').click();
   await page.getByTestId('resume-button').click();
   await expect(fps).toBeVisible();
-  await expect(fps).toHaveText(/^[1-9][0-9]* FPS$/, { timeout: 15000 });
+  await expect(page.locator('.start-lights')).toHaveCount(0, { timeout: 30000 });
+  await expect(fps).toHaveText(/^[1-9][0-9]* FPS$/, { timeout: 30000 });
   await page.getByTestId('child-world-trigger').click();
   await Promise.all([
     page.waitForEvent('framenavigated', frame => frame === page.mainFrame()),
