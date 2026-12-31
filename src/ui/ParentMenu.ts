@@ -76,8 +76,8 @@ export class ParentMenu {
     private readonly host: ParentMenuHost,
     private readonly screens: ParentMenuScreens,
   ) {
-    this.panel = h('div', { class: 'panel', role: 'dialog', 'aria-label': 'Parent menu' });
-    this.el = h('div', { class: 'parent-overlay hidden', 'data-testid': 'parent-menu' }, this.panel);
+    this.panel = h('div', { class: 'panel parent-settings-panel', role: 'dialog', 'aria-label': 'Parent menu', 'aria-modal': 'true' });
+    this.el = h('div', { class: 'parent-overlay parent-settings-overlay hidden', 'data-testid': 'parent-menu' }, this.panel);
     this.declineButton = h('button', {
       type: 'button', class: 'parent-confirm-no', 'data-testid': 'parent-confirm-no',
       onclick: () => this.close(),
@@ -169,6 +169,8 @@ export class ParentMenu {
     this.runCleanup();
     clear(this.panel);
     this.inSubScreen = true;
+    this.panel.classList.remove('parent-settings-main');
+    this.panel.scrollTop = 0;
     this.cleanup = screen(this.panel, () => this.showMain());
   }
 
@@ -176,6 +178,8 @@ export class ParentMenu {
     this.runCleanup();
     clear(this.panel);
     this.inSubScreen = false;
+    this.panel.classList.add('parent-settings-main');
+    this.panel.scrollTop = 0;
     const host = this.host;
 
     const button = (label: string, onClick: () => void, testId?: string, extraClass = '') =>
@@ -192,7 +196,11 @@ export class ParentMenu {
       return el;
     };
 
-    const row = (label: string, control: HTMLElement) => h('div', { class: 'row' }, h('span', {}, label), control);
+    const row = (label: string, control: HTMLElement, wide = false) => {
+      if (control instanceof HTMLSelectElement && !control.hasAttribute('aria-label')) control.setAttribute('aria-label', label);
+      return h('div', { class: 'row parent-setting-row' + (wide ? ' parent-setting-wide' : '') },
+        h('span', { class: 'parent-setting-label' }, label), control);
+    };
 
     // --- Session
     const phase = host.sessionPhase();
@@ -219,7 +227,7 @@ export class ParentMenu {
       ['auto', 'Device default'], ['tilt', 'Tilt'], ['touch', 'Touch'], ['off', 'Off'],
     ];
     for (const [value, label] of options) mobileSteering.append(h('option', { value, selected: host.mobileSteering() === value }, label));
-    const tiltStatus = h('span', { class: 'hint', 'data-testid': 'tilt-signal' });
+    const tiltStatus = h('span', { class: 'hint parent-tilt-status', 'data-testid': 'tilt-signal' });
     const recenter = button('Recenter Tilt Steering', () => host.recenterTilt(), 'recenter-tilt');
     const invert = toggle(() => host.isTiltInverted(), (v) => host.setTiltInverted(v), ['Yes', 'No'], 'invert-tilt');
     const resetStatus = h('span', { class: 'hint hidden', role: 'status' });
@@ -231,7 +239,7 @@ export class ParentMenu {
       resetStatus.classList.remove('hidden');
     }, 'reset-tilt', 'tilt-reset-button');
     recenter.addEventListener('click', () => resetStatus.classList.add('hidden'));
-    const tiltControls = h('div', {}, h('div', { class: 'button-row tilt-calibration-row' }, recenter, reset),
+    const tiltControls = h('div', { class: 'parent-tilt-controls' }, h('div', { class: 'button-row tilt-calibration-row' }, recenter, reset),
       row('Invert tilt', invert), resetStatus);
     const renderTilt = () => {
       const mode = host.mobileSteering();
@@ -265,57 +273,48 @@ export class ParentMenu {
 
     const copyStatus = h('span', { class: 'hint' });
 
-    this.panel.append(
-      h('h2', {}, 'Parent Menu'),
-      ...(finished
-        ? [
-            button('Start another session', () => {
-              host.startAnotherSession();
-              this.close();
-            }, 'restart-session-button', 'primary'),
-            button('Resume', () => this.close(), 'resume-button'),
-          ]
-        : [button('Resume', () => this.close(), 'resume-button', 'primary')]),
-      h(
-        'section',
-        {},
+    const mascot = h('img', { class: 'parent-settings-leo', src: '/images/leo-mascot.webp',
+      width: 320, height: 213, alt: '', draggable: 'false' });
+    mascot.addEventListener('error', () => mascot.classList.add('hidden'));
+    const actions = h('div', { class: 'parent-settings-actions' },
+      ...(finished ? [
+        button('Start another session', () => {
+          host.startAnotherSession();
+          this.close();
+        }, 'restart-session-button', 'primary'),
+        button('Resume', () => this.close(), 'resume-button'),
+      ] : [button('Resume', () => this.close(), 'resume-button', 'primary')]));
+    const heading = h('header', { class: 'parent-settings-header' },
+      h('div', { class: 'parent-settings-brand' }, mascot, h('h2', {}, 'Parent Menu')), actions);
+    const settingsBody = h('div', { class: 'parent-settings-body', 'data-testid': 'parent-settings-body' },
+      h('section', { class: 'parent-settings-card settings-play' },
+        h('h3', {}, 'Play'),
+        row('Play time', playTime),
+        row('Transmission', transmission, true),
+        row('Traffic', traffic),
+        row('Sound', toggle(() => host.isSoundOn(), (v) => host.setSound(v), ['On', 'Off'], 'sound-toggle')),
+        row('Default horn', horn, true),
+        button('Preview horn', () => host.previewHorn(), 'preview-horn-button'),
+        h('p', { class: 'hint' }, 'Used for touch and Space/H. Preview respects Sound On/Off.'),
+        row('Fullscreen', h('button', { type: 'button', class: 'toggle', onclick: () => host.toggleFullscreen() },
+          host.isFullscreen() ? 'Exit' : 'Enter')),
+      ),
+      h('section', { class: 'parent-settings-card settings-steering' },
+        h('h3', {}, 'Steering'),
+        button('Calibrate Wheel', () => this.show(this.screens.calibrateWheel), 'calibrate-button'),
+        row('Phone / tablet steering', mobileSteering, true),
+        tiltStatus,
+        tiltControls,
+      ),
+      h('section', { class: 'parent-settings-card settings-drawings' },
         h('h3', {}, 'Drawings'),
         button('Add Drawing', () => this.show(this.screens.addDrawing), 'add-drawing-button'),
         button(`Manage Drawings (${host.drawingCount()})`, () => this.show(this.screens.manageDrawings), 'manage-drawings-button'),
       ),
-      h(
-        'section',
-        {},
-        h('h3', {}, 'Steering'),
-        button('Calibrate Wheel', () => this.show(this.screens.calibrateWheel), 'calibrate-button'),
-        row('Phone / tablet steering', mobileSteering),
-        tiltStatus,
-        tiltControls,
-      ),
-      h(
-        'section',
-        { class: 'row-section' },
-        h('h3', {}, 'Play'),
-        row('Play time', playTime),
-        row('Transmission', transmission),
-        row('Traffic', traffic),
-        row('Sound', toggle(() => host.isSoundOn(), (v) => host.setSound(v), ['On', 'Off'], 'sound-toggle')),
-        row('Default horn', horn),
-        button('Preview horn', () => host.previewHorn(), 'preview-horn-button'),
-        h('p', { class: 'hint' }, 'Used for touch and Space/H. Preview respects Sound On/Off.'),
-        row(
-          'Fullscreen',
-          h('button', { type: 'button', class: 'toggle', onclick: () => host.toggleFullscreen() }, host.isFullscreen() ? 'Exit' : 'Enter'),
-        ),
-      ),
-      h(
-        'section',
-        {},
+      h('section', { class: 'parent-settings-card settings-diagnostics' },
         h('h3', {}, 'Diagnostics'),
         row('Overlay', toggle(() => host.isDiagnosticsVisible(), (v) => host.setDiagnosticsVisible(v), ['Shown', 'Hidden'])),
-        h(
-          'div',
-          { class: 'button-row' },
+        h('div', { class: 'button-row' },
           button('Export diagnostics', () => host.exportDiagnostics(), 'export-diagnostics'),
           button('Copy', async () => {
             copyStatus.textContent = (await host.copyDiagnostics()) ? 'Copied.' : 'Copy failed.';
@@ -323,9 +322,11 @@ export class ParentMenu {
         ),
         copyStatus,
       ),
-      h('section', {}, h('h3', {}, 'Privacy'), h('p', { class: 'privacy' }, PRIVACY_NOTE)),
-      h('p', { class: 'hint' }, `Leo Racer ${__APP_VERSION__} · Hold ESC for 2 seconds to open this menu.`),
+      h('section', { class: 'parent-settings-card settings-privacy' },
+        h('h3', {}, 'Privacy'), h('p', { class: 'privacy' }, PRIVACY_NOTE)),
+      h('p', { class: 'hint parent-settings-footer' }, `Leo Racer ${__APP_VERSION__} · Hold ESC for 2 seconds to open this menu.`),
     );
+    this.panel.append(heading, settingsBody);
     this.panel.querySelector<HTMLButtonElement>('.menu-button.primary')?.focus();
   }
 }

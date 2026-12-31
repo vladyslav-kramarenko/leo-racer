@@ -1044,7 +1044,7 @@ body {
 }
 
 /* Child-facing parent gate: the same warm, toy-like sign and mascot as the
-   start screen and gear HUD. Adult settings keep their practical styling. */
+   start screen and gear HUD. */
 .parent-confirm-overlay {
   padding: max(12px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px))
     max(18px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
@@ -1159,3 +1159,256 @@ body {
 .tilt-calibration-row { flex-wrap: nowrap; }
 .tilt-calibration-row .menu-button { min-width: 0; }
 .tilt-calibration-row .tilt-reset-button { flex: 0 0 auto; }
+
+
+/* Parent settings: a compact dashboard using Leo Racer's cream signs,
+   dark outlines and warm yellow primary action. Scope to the parent dialog. */
+.parent-settings-overlay {
+  padding: max(10px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px))
+    max(17px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+  background: rgba(21, 36, 49, .56);
+}
+.parent-settings-panel {
+  --settings-ink: #302d28;
+  --settings-blue: #285b88;
+  --settings-line: #d2b984;
+  width: min(510px, 100%);
+  max-height: 100%;
+  border: 3px solid var(--settings-ink);
+  border-radius: 24px;
+  background: #fff2ce;
+  color: var(--settings-ink);
+  box-shadow: inset 0 0 0 2px #fffaf0, 0 6px 0 var(--settings-ink), 0 16px 32px rgba(20, 30, 45, .28);
+  padding: 16px;
+  gap: 12px;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  font-size: 14px;
+}
+.parent-settings-panel h2 {
+  font-weight: 900;
+  color: var(--settings-ink);
+  line-height: 1.1;
+  margin: 0;
+}
+.parent-settings-panel.parent-settings-main {
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+.parent-settings-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex: 0 0 auto;
+  padding: 12px 13px 14px;
+  border-bottom: 2px solid #dfc58b;
+  background: linear-gradient(180deg, #fffdf2, #ffe8a6);
+}
+.parent-settings-brand {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 7px;
+}
+.parent-settings-leo {
+  width: 56px;
+  height: auto;
+  flex: 0 0 auto;
+  display: block;
+  object-fit: contain;
+  pointer-events: none;
+}
+.parent-settings-brand h2 {
+  font-size: clamp(18px, 5vw, 24px);
+  overflow-wrap: normal;
+}
+.parent-settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  justify-content: flex-end;
+  gap: 8px;
+  flex: 0 0 auto;
+  max-width: 53%;
+}
+.parent-settings-actions .menu-button { text-align: center; }
+.parent-settings-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  min-height: 0;
+  padding: 12px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #c5a65c transparent;
+  scroll-padding: 10px;
+}
+.parent-settings-panel .parent-settings-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 9px;
+  border: 1px solid var(--settings-line);
+  border-radius: 16px;
+  background: #fffcf1;
+  box-shadow: 0 2px 0 #e6c98c;
+  padding: 12px;
+}
+.parent-settings-card h3 {
+  margin: 0 0 2px;
+  color: var(--settings-blue);
+  font-size: 14px;
+  font-weight: 850;
+  letter-spacing: .035em;
+  text-transform: none;
+  padding-bottom: 7px;
+  border-bottom: 1px solid #ebdfbf;
+}
+.parent-settings-panel .parent-setting-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+.parent-settings-panel .parent-setting-wide {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 5px;
+}
+.parent-setting-label {
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.parent-settings-panel .select {
+  color: var(--settings-ink);
+  background: #fff;
+  border: 1px solid #b6a68a;
+  border-radius: 11px;
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  padding: 7px 8px;
+  font-size: 14px;
+  touch-action: manipulation;
+}
+.parent-settings-panel .menu-button {
+  min-height: 44px;
+  max-width: 100%;
+  min-width: 0;
+  border: 1px solid #bcaa83;
+  border-radius: 12px;
+  padding: 9px 11px;
+  background: #fff8e7;
+  box-shadow: 0 2px 0 #e1c99a;
+  font-size: 14px;
+  font-weight: 750;
+  line-height: 1.25;
+  color: var(--settings-ink);
+  touch-action: manipulation;
+}
+.parent-settings-panel .menu-button.primary {
+  border: 2px solid var(--settings-ink);
+  background: linear-gradient(#ffd746, #ffbd13);
+  box-shadow: inset 0 0 0 1px #fff4bb, 0 3px 0 var(--settings-ink);
+  text-align: center;
+  font-weight: 850;
+}
+.parent-settings-panel .menu-button:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+.parent-settings-panel .menu-button.danger {
+  color: #a82324;
+  background: #fff0eb;
+  border-color: #e3a6a0;
+}
+.parent-settings-panel .toggle {
+  justify-self: end;
+  min-height: 44px;
+  min-width: 74px;
+  max-width: 100%;
+  padding: 8px 14px;
+  border: 1px solid #b6a68a;
+  background: #f5eedc;
+  color: #51463a;
+  font-size: 14px;
+  font-weight: 750;
+  box-shadow: inset 0 1px 2px rgba(48,45,40,.06);
+  touch-action: manipulation;
+}
+.parent-settings-panel .toggle[aria-pressed='true'] {
+  border-color: #638943;
+  color: #284b22;
+  background: #e1f1c9;
+}
+.parent-settings-panel .menu-button:focus-visible,
+.parent-settings-panel .toggle:focus-visible,
+.parent-settings-panel .select:focus-visible,
+.parent-settings-panel .segment:focus-visible,
+.parent-settings-panel .file-label:focus-within {
+  outline: 2px solid var(--settings-blue);
+  outline-offset: 2px;
+}
+.parent-settings-panel .hint, .parent-settings-panel .privacy {
+  color: #645746;
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.parent-settings-panel .parent-tilt-status {
+  padding: 8px 9px;
+  background: #f3ecd9;
+  border: 1px solid #e3d4b0;
+  border-radius: 9px;
+  font-variant-numeric: tabular-nums;
+}
+.parent-settings-panel .parent-tilt-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.parent-settings-panel .tilt-calibration-row .tilt-reset-button {
+  flex: 0 0 auto;
+}
+.parent-settings-panel .parent-settings-footer {
+  padding: 2px 4px 4px;
+}
+.parent-settings-panel .button-row { gap: 8px; }
+.parent-settings-panel .drawing-item {
+  background: #fffcf1;
+  border-color: var(--settings-line);
+  min-width: 0;
+}
+.parent-settings-panel .drawing-controls { min-width: 0; }
+.parent-settings-panel .drawing-item img { flex: 0 0 auto; }
+.parent-settings-panel .segmented { max-width: 100%; }
+.parent-settings-panel .segment {
+  padding: 7px 10px;
+  min-height: 44px;
+  font-size: 13px;
+  min-width: 0;
+}
+@media (min-width: 680px) and (orientation: landscape) {
+  .parent-settings-panel { width: min(820px, 100%); }
+  .parent-settings-body {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+  .parent-settings-body .settings-privacy,
+  .parent-settings-body .parent-settings-footer { grid-column: 1 / -1; }
+  .parent-settings-header { padding: 9px 15px 11px; }
+}
+@media (max-width: 360px) {
+  .parent-settings-leo { width: 42px; }
+  .parent-settings-header { padding-inline: 10px; }
+  .parent-settings-body { padding: 9px; }
+  .parent-settings-panel .parent-settings-card { padding: 10px; }
+  .parent-settings-panel .drawing-item { flex-wrap: wrap; }
+}

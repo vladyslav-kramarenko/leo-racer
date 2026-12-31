@@ -760,6 +760,39 @@ test('parent confirmation fits small phones and landscape with the Leo mascot', 
   await expect(page.getByTestId('parent-menu')).toBeHidden();
 });
 
+test('parent settings stay readable and Resume stays accessible when scrolling', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 390, height: 740 });
+  await startDriving(page);
+  await openParentMenu(page);
+  const panel = page.locator('.parent-settings-panel');
+  const body = page.getByTestId('parent-settings-body');
+  const resume = page.getByTestId('resume-button');
+  for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 740 }, { width: 568, height: 320 }, { width: 844, height: 390 }]) {
+    await page.setViewportSize(viewport);
+    const bounds = (await panel.boundingBox())!;
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.y).toBeGreaterThanOrEqual(0);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(viewport.width + 1);
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(viewport.height + 1);
+    expect(await body.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    expect(await body.locator('select').evaluateAll(els => els.every(el =>
+      el.getBoundingClientRect().height >= 44 && el.getBoundingClientRect().width <= el.parentElement!.clientWidth))).toBe(true);
+    const before = (await resume.boundingBox())!;
+    await body.evaluate(el => { el.scrollTop = el.scrollHeight; });
+    expect(await body.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+    expect((await resume.boundingBox())!.y).toBeCloseTo(before.y, 0);
+    await body.evaluate(el => { el.scrollTop = 0; });
+  }
+  await page.getByTestId('play-time-select').selectOption('10');
+  await page.getByTestId('add-drawing-button').click();
+  await expect(panel.getByRole('heading', { name: 'Add Drawing' })).toBeVisible();
+  await panel.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(body).toBeVisible();
+  await resume.click();
+  await expect(page.getByTestId('parent-menu')).toBeHidden();
+});
+
 test('reset tilt restores inversion without changing other settings', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('leo.settings', JSON.stringify({ tiltInvert: true, soundOn: false, playTimeMinutes: 15 }));
