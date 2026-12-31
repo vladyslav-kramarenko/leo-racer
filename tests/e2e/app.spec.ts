@@ -793,6 +793,34 @@ test('parent settings stay readable and Resume stays accessible when scrolling',
   await expect(page.getByTestId('parent-menu')).toBeHidden();
 });
 
+test('fullscreen toggle reflects the browser state, including external exit', async ({ page }) => {
+  await startDriving(page);
+  await openParentMenu(page);
+  test.skip(!(await page.evaluate(() => document.fullscreenEnabled)), 'Fullscreen unavailable in this browser');
+  const fullscreen = page.getByTestId('fullscreen-toggle');
+  await expect(fullscreen).toHaveText('Off');
+  await expect(fullscreen).toHaveAttribute('aria-pressed', 'false');
+  await fullscreen.click();
+  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
+  await expect(fullscreen).toHaveText('On');
+  await expect(fullscreen).toHaveAttribute('aria-pressed', 'true');
+  await fullscreen.click();
+  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
+  await expect(fullscreen).toHaveText('Off');
+  await fullscreen.click();
+  await expect(fullscreen).toHaveText('On');
+  await page.evaluate(() => document.exitFullscreen());
+  await expect(fullscreen).toHaveText('Off');
+  await expect(fullscreen).toHaveAttribute('aria-pressed', 'false');
+  await page.evaluate(() => {
+    document.documentElement.requestFullscreen = () => Promise.reject(new Error('Denied'));
+  });
+  await fullscreen.click();
+  await expect(page.getByTestId('fullscreen-status')).toBeVisible();
+  await expect(fullscreen).toHaveText('Off');
+  await expect(fullscreen).toHaveAttribute('aria-pressed', 'false');
+});
+
 test('reset tilt restores inversion without changing other settings', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('leo.settings', JSON.stringify({ tiltInvert: true, soundOn: false, playTimeMinutes: 15 }));

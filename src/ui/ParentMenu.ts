@@ -17,7 +17,7 @@ export interface ParentMenuHost {
   setDefaultHorn(variant: number): void;
   previewHorn(): void;
   isFullscreen(): boolean;
-  toggleFullscreen(): void;
+  toggleFullscreen(): Promise<void>;
   isDiagnosticsVisible(): boolean;
   setDiagnosticsVisible(visible: boolean): void;
   exportDiagnostics(): void;
@@ -254,7 +254,43 @@ export class ParentMenu {
     };
     renderTilt();
     const tiltTimer = setInterval(renderTilt, 250);
-    this.cleanup = () => clearInterval(tiltTimer);
+    const fullscreen = h('button', {
+      type: 'button', class: 'toggle', 'data-testid': 'fullscreen-toggle', 'aria-label': 'Fullscreen',
+    });
+    const fullscreenStatus = h('p', { class: 'hint hidden', role: 'status', 'data-testid': 'fullscreen-status' });
+    const renderFullscreen = () => {
+      const active = host.isFullscreen();
+      const supported = active || document.fullscreenEnabled;
+      fullscreen.textContent = supported ? (active ? 'On' : 'Off') : 'Unavailable';
+      fullscreen.setAttribute('aria-pressed', String(active));
+      fullscreen.disabled = !supported;
+    };
+    const onFullscreenChange = () => {
+      renderFullscreen();
+      fullscreenStatus.classList.add('hidden');
+    };
+    renderFullscreen();
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    fullscreen.addEventListener('click', async () => {
+      const before = host.isFullscreen();
+      fullscreen.disabled = true;
+      fullscreenStatus.classList.add('hidden');
+      try {
+        await host.toggleFullscreen();
+      } finally {
+        // Never show an optimistic state: the browser may reject the request
+        // or leave fullscreen via its own controls.
+        renderFullscreen();
+        if (host.isFullscreen() === before) {
+          fullscreenStatus.textContent = 'Fullscreen could not be changed in this browser.';
+          fullscreenStatus.classList.remove('hidden');
+        }
+      }
+    });
+    this.cleanup = () => {
+      clearInterval(tiltTimer);
+      document.removeEventListener('fullscreenchange', onFullscreenChange);
+    };
     mobileSteering.addEventListener('change', async () => {
       const mode = mobileSteering.value as MobileSteeringMode;
       const pending = host.setMobileSteering(mode);
@@ -296,8 +332,8 @@ export class ParentMenu {
         row('Default horn', horn, true),
         button('Preview horn', () => host.previewHorn(), 'preview-horn-button'),
         h('p', { class: 'hint' }, 'Used for touch and Space/H. Preview respects Sound On/Off.'),
-        row('Fullscreen', h('button', { type: 'button', class: 'toggle', onclick: () => host.toggleFullscreen() },
-          host.isFullscreen() ? 'Exit' : 'Enter')),
+        row('Fullscreen', fullscreen),
+        fullscreenStatus,
       ),
       h('section', { class: 'parent-settings-card settings-steering' },
         h('h3', {}, 'Steering'),

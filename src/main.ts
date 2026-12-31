@@ -217,7 +217,7 @@ async function main(): Promise<void> {
         audio.horn(settings.defaultHorn);
       },
       isFullscreen: () => !!document.fullscreenElement,
-      toggleFullscreen: () => void toggleFullscreen(),
+      toggleFullscreen,
       isDiagnosticsVisible: () => diagnostics.isVisible(),
       setDiagnosticsVisible: (v) => diagnostics.setVisible(v),
       exportDiagnostics: () => downloadJson(`leo-racer-diagnostics-${Date.now()}.json`, collectDiagnostics()),
