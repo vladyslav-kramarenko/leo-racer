@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CONFIG } from '../game/config';
 import { farmHills, farmSkyDecor } from './FarmScenery';
 import { ChunkManager } from './ChunkManager';
+import { ConstructionDistrict } from './ConstructionDistrict';
 import { AlpineScenery, alpinePropClear, alpineGroundHeight } from './AlpineScenery';
 import { Guideway } from './Guideway';
 import { FreightRailway } from './FreightRailway';
@@ -33,6 +34,7 @@ export class WorldManager {
   private readonly hills: THREE.Mesh;
   private readonly skyline: THREE.Group | null;
   private readonly alpine: AlpineScenery | null;
+  private readonly district: ConstructionDistrict | null;
   readonly nightLighting: NightLighting | null;
   readonly guideway: Guideway | null;
   readonly freightRailway: FreightRailway | null;
@@ -120,6 +122,11 @@ export class WorldManager {
       this.group.add(this.alpine.group);
       if (highRenderer) this.alpine.enableReflections(highRenderer, this.sky, this.hills);
     }
+    this.district = preset.id === 'construction' ? new ConstructionDistrict(this.road) : null;
+    if (this.district) {
+      this.district.update(0, 0);
+      this.group.add(this.district.group);
+    }
     const props = this.scenicHigh ? { ...preset.props, perChunk: [24, 30] as [number, number],
       items: preset.props.items.map(item => item.kind === 'flowers' ? { ...item, weight: 7, maxPerChunk: 5 } : item) } : preset.props;
     this.props = new ObjectSpawner(this.road, props, this.chunks.poolSize, preset.sky.night,
@@ -160,6 +167,7 @@ export class WorldManager {
   /** Keep the endless world centred around the vehicle and animate props. */
   update(progress: number, focus: THREE.Vector3, timeSec: number, dt = 0, weatherActive = false, busD = 0): void {
     this.chunks.update(progress);
+    this.district?.update(progress, timeSec);
     this.props.animate(timeSec, dt, this.alpine ? { s: progress, d: busD } : undefined);
     this.alpine?.update(focus, timeSec);
     this.guideway?.update(dt, progress);
