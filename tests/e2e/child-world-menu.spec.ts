@@ -82,8 +82,10 @@ test('FPS counter is optional and stays enabled after a world reload', async ({ 
   await page.getByTestId('start-button').click();
   const openParents = async () => {
     await page.keyboard.down('Escape');
-    await expect(page.getByTestId('parent-menu')).toBeVisible({ timeout: 6000 });
+    await expect(page.getByTestId('parent-confirmation')).toBeVisible({ timeout: 6000 });
     await page.keyboard.up('Escape');
+    await page.getByTestId('parent-confirm-yes').click();
+    await expect(page.getByTestId('parent-menu')).toBeVisible();
   };
   await openParents();
   await page.getByTestId('fps-toggle').click();

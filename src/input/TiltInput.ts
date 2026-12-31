@@ -105,6 +105,7 @@ async function requestSensor(ctor: PermissionedSensor | undefined): Promise<bool
 export class TiltInput implements SteeringInput {
   private raw: number | null = null;
   private center: number | null = null;
+  private physicalZero = false;
   private smoothed = 0;
   private invert = false;
   private listening = false;
@@ -183,7 +184,19 @@ export class TiltInput implements SteeringInput {
 
   /** The next reading becomes "straight ahead". */
   recenter(): void {
-    this.center = null;
+    this.physicalZero = false;
+    this.clearCalibration();
+  }
+
+  /** Remove the user offset without making the currently tilted pose neutral. */
+  resetCalibration(): void {
+    this.physicalZero = true;
+    this.center = 0;
+    this.smoothed = 0;
+  }
+
+  private clearCalibration(): void {
+    this.center = this.physicalZero ? 0 : null;
     this.steeringAngle = null;
     this.smoothed = 0;
   }
@@ -243,7 +256,7 @@ export class TiltInput implements SteeringInput {
 
   private accept(gx: number, gy: number, screenAngle: number, source: TiltSource, now: number): void {
     if (this.source !== source || this.screenAngle !== screenAngle || now - this.lastEventAt >= SIGNAL_TIMEOUT) {
-      this.recenter();
+      this.clearCalibration();
     }
     this.source = source;
     this.screenAngle = screenAngle;
