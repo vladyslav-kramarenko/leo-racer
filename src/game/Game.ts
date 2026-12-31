@@ -139,6 +139,13 @@ export class Game {
 
   /** Autopilot attract mode runs behind the start screen right away. */
   boot(): void {
+    // A resumed world enters the start-light countdown before the first RAF.
+    // Initialize the stationary scene independently of simulation: red/amber
+    // and paused frames can render without advancing vehicle or session time.
+    const state = this.vehicle.state;
+    this.placeBus();
+    this.world.update(state.progress, this.busPosition, this.timeSec, 0, false, state.lateralOffset);
+    this.cameraRig.update(0, state.progress, state.lateralOffset, this.mixedSteer);
     this.loop.start();
   }
 
@@ -342,11 +349,7 @@ export class Game {
       this.input.gamepad.haptics.roadEdge(now, roadEdgeStrength(state.lateralOffset, manual, state.speed, this.boundary));
     }
 
-    // Place the bus on the road.
-    const frame = this.world.road.frame(state.progress);
-    this.busPosition.set(frame.x + frame.rx * state.lateralOffset, 0, frame.z + frame.rz * state.lateralOffset);
-    this.bus.object.position.copy(this.busPosition);
-    this.bus.object.rotation.y = -(frame.heading + state.yaw);
+    this.placeBus();
     this.bus.animate(dt, state, this.timeSec);
 
     this.world.update(state.progress, this.busPosition, this.timeSec, dt, this.driving && phase === 'running', state.lateralOffset);
@@ -369,6 +372,15 @@ export class Game {
     this.audio.update(dt, this.mixedSteer, state.speed / CONFIG.driving.speed, this.driving,
       braking ? 1 : speedMultiplier, this.vehicle.gearbox.getRatios().rpm);
     if (this.driving) this.metrics.tick(dtMs, this.mixer.getMode(), this.loop.getFps());
+  }
+
+  /** Position the bus without advancing gameplay, including before the first frame. */
+  private placeBus(): void {
+    const state = this.vehicle.state;
+    const frame = this.world.road.frame(state.progress);
+    this.busPosition.set(frame.x + frame.rx * state.lateralOffset, 0, frame.z + frame.rz * state.lateralOffset);
+    this.bus.object.position.copy(this.busPosition);
+    this.bus.object.rotation.y = -(frame.heading + state.yaw);
   }
 
   private onPhaseChange(phase: SessionPhase): void {
@@ -445,6 +457,8 @@ export class Game {
       phase: this.session.phase,
       elapsedActiveMs: this.session.snapshot().elapsedActiveMs,
       progress: s.progress,
+      cameraHeight: this.scenes.camera.position.y,
+      cameraBehindBus: this.scenes.camera.position.z - this.bus.object.position.z,
       lateralOffset: s.lateralOffset,
       speed: s.speed,
       braking: s.braking,
