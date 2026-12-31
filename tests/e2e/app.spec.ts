@@ -10,6 +10,8 @@ interface LeoState {
   elapsedActiveMs: number;
   traffic: number;
   progress: number;
+  cameraHeight: number;
+  cameraBehindBus: number;
   lateralOffset: number;
   speed: number;
   braking: boolean;
@@ -773,11 +775,11 @@ test('startup signal is horizontal, fixed in the top row and clear of controls',
 test('world change begins with red, amber and green and preserves played time', async ({ page }) => {
   test.setTimeout(90_000);
   await page.addInitScript(() => {
-    const records: Array<{ color: string; speed: number; elapsedActiveMs: number }> = [];
+    const records: Array<{ color: string; speed: number; elapsedActiveMs: number; cameraHeight: number; cameraBehindBus: number }> = [];
     Object.assign(window, { __worldLights: records });
     const observer = new MutationObserver(() => {
       const color = document.querySelector<HTMLElement>('.start-lights')?.dataset.light;
-      const game = (window as unknown as { __leo?: { state: () => { speed: number; elapsedActiveMs: number } } }).__leo;
+      const game = (window as unknown as { __leo?: { state: () => { speed: number; elapsedActiveMs: number; cameraHeight: number; cameraBehindBus: number } } }).__leo;
       if (!color || !game || records.some(record => record.color === color)) return;
       records.push({ color, ...game.state() });
       if (records.length === 3) observer.disconnect();
@@ -789,12 +791,16 @@ test('world change begins with red, amber and green and preserves played time', 
   await page.getByTestId('child-world-trigger').click();
   const before = (await state(page)).elapsedActiveMs;
   await Promise.all([page.waitForEvent('load'), page.getByTestId('child-world-nature').click({ noWaitAfter: true })]);
-  const read = () => page.evaluate(() => (window as unknown as { __worldLights: Array<{ color: string; speed: number; elapsedActiveMs: number }> }).__worldLights);
+  const read = () => page.evaluate(() => (window as unknown as { __worldLights: Array<{ color: string; speed: number; elapsedActiveMs: number; cameraHeight: number; cameraBehindBus: number }> }).__worldLights);
   await expect.poll(async () => (await read()).length, { timeout: 30_000 }).toBe(3);
   const records = await read();
   expect(records.map(record => record.color)).toEqual(['red', 'yellow', 'green']);
   expect(records[0].speed).toBe(0);
   expect(records[1].speed).toBe(0);
+  for (const record of records.slice(0, 2)) {
+    expect(record.cameraHeight).toBeCloseTo(CONFIG.camera.height, 5);
+    expect(record.cameraBehindBus).toBeCloseTo(CONFIG.camera.distance, 5);
+  }
   expect(records[0].elapsedActiveMs).toBeGreaterThanOrEqual(before);
   expect(records[1].elapsedActiveMs).toBe(records[0].elapsedActiveMs);
   expect((await state(page)).world).toBe('nature');

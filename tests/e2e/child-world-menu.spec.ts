@@ -1,11 +1,27 @@
 import { expect, test } from '@playwright/test';
+import { CONFIG } from '../../src/game/config';
 
 test('child can choose a world without opening parents or resetting play time', async ({ page }) => {
+  test.setTimeout(90_000);
   await page.setViewportSize({ width: 780, height: 360 });
   await page.addInitScript(() => {
     if (!localStorage.getItem('leo.settings')) {
       localStorage.setItem('leo.settings', JSON.stringify({ worldId: 'construction', worldCatalogVersion: 2, playTimeMinutes: 5, soundOn: false }));
     }
+  });
+  // Capture the actual camera at each signal phase after a reload. A
+  // post-green snapshot misses the under-bus view during the countdown.
+  await page.addInitScript(() => {
+    type Pose = { cameraHeight: number; cameraBehindBus: number; speed: number };
+    const records: Array<Pose & { color: string }> = [];
+    Object.assign(window, { __worldCamera: records });
+    new MutationObserver(() => {
+      const color = document.querySelector<HTMLElement>('.start-lights')?.dataset.light;
+      const game = (window as unknown as { __leo?: { state(): Pose } }).__leo;
+      if (color && game && !records.some(record => record.color === color)) {
+        records.push({ color, ...game.state() });
+      }
+    }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-light'] });
   });
   await page.goto('/');
   const trigger = page.getByTestId('child-world-trigger');
@@ -43,6 +59,17 @@ test('child can choose a world without opening parents or resetting play time', 
   await expect(picker).toBeHidden();
   await expect(page.getByTestId('start-screen')).toBeHidden();
   expect(await secondsLeft()).toBeLessThanOrEqual(before);
+  const cameraRecords = () => page.evaluate(() => (window as unknown as {
+    __worldCamera: Array<{ color: string; cameraHeight: number; cameraBehindBus: number; speed: number }>;
+  }).__worldCamera);
+  await expect.poll(async () => (await cameraRecords()).length, { timeout: 30000 }).toBe(3);
+  const records = await cameraRecords();
+  expect(records.map(record => record.color)).toEqual(['red', 'yellow', 'green']);
+  for (const record of records.slice(0, 2)) {
+    expect(record.cameraHeight).toBeCloseTo(CONFIG.camera.height, 5);
+    expect(record.cameraBehindBus).toBeCloseTo(CONFIG.camera.distance, 5);
+    expect(record.speed).toBe(0);
+  }
   await page.evaluate(() => (window as unknown as { __leo: { endSession(): void } }).__leo.endSession());
   await expect(trigger).toBeHidden();
 });
