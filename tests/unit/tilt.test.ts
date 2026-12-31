@@ -171,3 +171,35 @@ describe('iOS screen axes', () => {
     expect(tiltFromGravity(left.gx, left.gy, angle)).toBeCloseTo(-30);
   });
 });
+
+
+it('reset removes the relative offset, stays neutral across signal gaps and recenter works again', async () => {
+  const target = new EventTarget();
+  const orientation = {};
+  vi.stubGlobal('window', Object.assign(target, { DeviceOrientationEvent: orientation }));
+  vi.stubGlobal('DeviceOrientationEvent', orientation);
+  vi.stubGlobal('screen', { orientation: { angle: 0 } });
+  let now = 100;
+  const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+  const tilt = new TiltInput();
+  const send = (gamma: number) => target.dispatchEvent(Object.assign(new Event('deviceorientation'), { beta: 0, gamma }));
+  try {
+    expect(await tilt.enable()).toBe(true);
+    send(15);
+    expect(tilt.getRelativeAngle()).toBe(0);
+    tilt.resetCalibration();
+    expect(tilt.getRelativeAngle()).toBeGreaterThan(15);
+    now = 2000;
+    send(15);
+    expect(tilt.getRelativeAngle()).toBeGreaterThan(15);
+    send(0);
+    expect(tilt.getRelativeAngle()).toBe(0);
+    tilt.recenter();
+    send(15);
+    expect(tilt.getRelativeAngle()).toBe(0);
+  } finally {
+    tilt.disable();
+    clock.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});

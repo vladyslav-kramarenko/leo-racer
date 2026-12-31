@@ -217,7 +217,7 @@ async function main(): Promise<void> {
         audio.horn(settings.defaultHorn);
       },
       isFullscreen: () => !!document.fullscreenElement,
-      toggleFullscreen: () => void toggleFullscreen(),
+      toggleFullscreen,
       isDiagnosticsVisible: () => diagnostics.isVisible(),
       setDiagnosticsVisible: (v) => diagnostics.setVisible(v),
       exportDiagnostics: () => downloadJson(`leo-racer-diagnostics-${Date.now()}.json`, collectDiagnostics()),
@@ -264,6 +264,11 @@ async function main(): Promise<void> {
         return enableTilt();
       },
       recenterTilt: () => game.input.tilt.recenter(),
+      resetTilt: () => {
+        game.input.tilt.resetCalibration();
+        settings = saveSettings({ tiltInvert: false });
+        game.input.tilt.setInverted(false);
+      },
       isTiltInverted: () => settings.tiltInvert,
       setTiltInverted: (inverted) => {
         settings = saveSettings({ tiltInvert: inverted });
