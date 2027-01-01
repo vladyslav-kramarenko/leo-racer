@@ -24,6 +24,43 @@ describe('gentle traffic contact', () => {
     expect(v.s).toBeLessThan(previousS);
   });
 
+  it('returns smoothly from a shoulder when only its own yaw would make the lane look blocked', () => {
+    const v = car({ s: 30, d: -4, yaw: 0 });
+    let reversals = 0, lastDirection = 0;
+    for (let i = 0; i < 110; i++) {
+      const oldD = v.d, oldYaw = v.yaw ?? 0;
+      stepTraffic(v, { s: 0, previousS: 0, d: .95, speed: 0 }, 1 / 60);
+      const dir = Math.abs(v.d - oldD) > 1e-5 ? Math.sign(v.d - oldD) : 0;
+      if (lastDirection && dir && dir !== lastDirection) reversals++;
+      if (dir) lastDirection = dir;
+      expect(Math.abs((v.yaw ?? 0) - oldYaw)).toBeLessThanOrEqual(2.2 / 60 + 1e-9);
+    }
+    expect(reversals).toBe(0);
+    expect(v.d).toBeCloseTo(v.laneD, 1);
+  });
+
+  it('holds one shoulder when the bus wavers near the clearance threshold, then returns after passing', () => {
+    const v = car({ s: 28, yaw: 0, speed: -8 });
+    let lastDirection = 0, reversals = 0;
+    stepTraffic(v, { s: 0, previousS: 0, d: .2, speed: 7 }, 1 / 60);
+    for (let i = 1; i < 100; i++) {
+      const s = i * 7 / 60, oldD = v.d;
+      const d = .9 + Math.sin(i * .8) * .19;
+      stepTraffic(v, { s, previousS: s - 7/60, d, speed: 7 }, 1 / 60);
+      const dir = Math.abs(v.d - oldD) > 1e-5 ? Math.sign(v.d - oldD) : 0;
+      if (lastDirection && dir && dir !== lastDirection) reversals++;
+      if (dir) lastDirection = dir;
+    }
+    expect(reversals).toBe(0);
+    expect(v.d).toBeLessThan(-4.5);
+    for (let i = 100; i < 390; i++) {
+      const s = i * 7 / 60;
+      stepTraffic(v, { s, previousS: s - 7/60, d: .9, speed: 7 }, 1 / 60);
+    }
+    expect(v.d).toBeCloseTo(v.laneD, 1);
+    expect(v.yaw).toBeCloseTo(0, 1);
+  });
+
   it('moves aside early for a quickly approaching bus', () => {
     const v = car({ s: 58 });
     stepTraffic(v, { s: 0, previousS: 0, d: -1.8, speed: 25 }, 0.1);

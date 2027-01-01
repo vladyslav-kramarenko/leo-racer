@@ -114,6 +114,23 @@ test('page loads with the start screen', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('world names stay inside their cards at narrow start-screen widths', async ({ page }) => {
+  await page.goto('/');
+  for (const viewport of [{ width: 320, height: 568 }, { width: 360, height: 740 }, { width: 390, height: 740 }, { width: 640, height: 360 }]) {
+    await page.setViewportSize(viewport);
+    const cards = page.locator('.start-worlds .world-card');
+    await expect(cards).toHaveCount(6);
+    expect(await cards.evaluateAll(els => els.every(el => {
+      const card = el.getBoundingClientRect();
+      const label = el.querySelector('span')!;
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      return [...range.getClientRects()].every(rect =>
+        rect.left >= card.left + 2 && rect.right <= card.right - 2);
+    }))).toBe(true);
+  }
+});
+
 test('Leo reacts to taps without starting the game', async ({ page }) => {
   const errors = trackErrors(page);
   await page.goto('/');
@@ -850,23 +867,36 @@ test('parent confirmation fits small phones and landscape with the Leo mascot', 
   const no = page.getByTestId('parent-confirm-no');
   const yes = page.getByTestId('parent-confirm-yes');
   await expect.poll(() => mascot.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
-  for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 740 }, { width: 568, height: 320 }, { width: 844, height: 390 }]) {
-    await page.setViewportSize(viewport);
-    const bounds = (await panel.boundingBox())!;
-    const decline = (await no.boundingBox())!;
-    const confirm = (await yes.boundingBox())!;
-    expect(bounds.x).toBeGreaterThanOrEqual(0);
-    expect(bounds.y).toBeGreaterThanOrEqual(0);
-    expect(bounds.x + bounds.width).toBeLessThanOrEqual(viewport.width + 1);
-    expect(bounds.y + bounds.height).toBeLessThanOrEqual(viewport.height + 1);
-    expect(await panel.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
-    expect(decline.width).toBeGreaterThan(confirm.width);
-    expect(decline.height).toBeGreaterThanOrEqual(44);
-    expect(confirm.height).toBeGreaterThanOrEqual(44);
-    expect(confirm.y + confirm.height).toBeLessThanOrEqual(bounds.y + bounds.height + 1);
+  for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+    await page.emulateMedia({ reducedMotion });
+    await expect(panel).toHaveCSS('display', 'grid');
+    await expect(panel).toHaveCSS('border-top-width', '3px');
+    await expect(no).toHaveCSS('font-weight', '900');
+    for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 740 }, { width: 568, height: 320 }, { width: 844, height: 390 }, { width: 740, height: 240 }]) {
+      await page.setViewportSize(viewport);
+      const bounds = (await panel.boundingBox())!;
+      const decline = (await no.boundingBox())!;
+      const confirm = (await yes.boundingBox())!;
+      expect(bounds.x).toBeGreaterThanOrEqual(0);
+      expect(bounds.y).toBeGreaterThanOrEqual(0);
+      expect(bounds.x + bounds.width).toBeLessThanOrEqual(viewport.width + 1);
+      expect(bounds.y + bounds.height).toBeLessThanOrEqual(viewport.height + 1);
+      expect(await panel.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+      expect((await mascot.boundingBox())!.width).toBeLessThanOrEqual(158);
+      expect(decline.width).toBeGreaterThan(confirm.width);
+      expect(decline.height).toBeGreaterThanOrEqual(44);
+      expect(confirm.height).toBeGreaterThanOrEqual(44);
+      expect(confirm.y + confirm.height).toBeLessThanOrEqual(bounds.y + bounds.height + 1);
+    }
   }
   await yes.click();
   await expect(page.getByTestId('parent-menu')).toBeVisible();
+  for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+    await page.emulateMedia({ reducedMotion });
+    await expect(page.locator('.parent-settings-panel')).toHaveCSS('background-color', 'rgb(255, 242, 206)');
+    await expect(page.locator('.parent-settings-panel')).toHaveCSS('border-top-width', '3px');
+    await expect(page.getByTestId('resume-button')).toBeInViewport();
+  }
   await page.getByTestId('resume-button').click();
   await expect(page.getByTestId('parent-menu')).toBeHidden();
 });
@@ -946,4 +976,16 @@ test('reset tilt restores inversion without changing other settings', async ({ p
   expect(settings.tiltInvert).toBe(false);
   expect(settings.soundOn).toBe(false);
   expect(settings.playTimeMinutes).toBe(15);
+});
+
+test('authored world assets load by default, with an explicit original-art comparison', async ({page}) => {
+  test.setTimeout(120_000);
+  const errors = trackErrors(page);
+  for (const [path, mode] of [['/?graphics=low', 'sculta'], ['/?graphics=low&assets=legacy', 'legacy']]) {
+    await page.goto(path);
+    await expect(page.locator('#game-canvas')).toHaveAttribute('data-assets', mode, { timeout: 30000 });
+    await startCurrentDrive(page);
+    await expect.poll(async () => (await state(page)).progress, { timeout: 30000 }).toBeGreaterThan(1);
+  }
+  expect(errors).toEqual([]);
 });

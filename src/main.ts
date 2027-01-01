@@ -1,4 +1,5 @@
 import './styles.css';
+import { prepareScultaWorld } from './assets/scultaGeometry';
 import { AudioManager } from './audio/AudioManager';
 import { DrawingManager } from './drawings/DrawingManager';
 import { effectiveCanMove } from './drawings/DrawingStorage';
@@ -34,6 +35,8 @@ async function main(): Promise<void> {
   const params = new URLSearchParams(location.search);
   let settings = loadSettings();
   const preset = getPreset(settings.worldId);
+  // Preview-only authored geometry is loaded by category before synchronous game setup.
+  const hasScultaAssets = await prepareScultaWorld(preset);
   let resumedSession: SessionState | undefined;
   try {
     const stored = sessionStorage.getItem(WORLD_RESUME_KEY);
@@ -65,6 +68,8 @@ async function main(): Promise<void> {
   game.input.tilt.setInverted(settings.tiltInvert);
   game.input.touchBrake.setSteeringEnabled(settings.touchSteering);
   game.boot();
+  const gameCanvas = root.querySelector('canvas');
+  if (gameCanvas) gameCanvas.dataset.assets = hasScultaAssets ? 'sculta' : 'legacy';
 
   // CREATE layer → WORLD: drawings become sprite sources.
   const drawings = new DrawingManager();

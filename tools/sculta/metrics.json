@@ -1,0 +1,715 @@
+{
+  "car": {
+    "triangles": 1244,
+    "groups": {
+      "body": 1244
+    },
+    "glbBytes": 62632
+  },
+  "sportsCar": {
+    "triangles": 1228,
+    "groups": {
+      "body": 1228
+    },
+    "glbBytes": 62852
+  },
+  "alpineSuv": {
+    "triangles": 1356,
+    "groups": {
+      "body": 1356
+    },
+    "glbBytes": 69276
+  },
+  "police": {
+    "triangles": 1464,
+    "groups": {
+      "body": 1464
+    },
+    "glbBytes": 82628
+  },
+  "bcPolice": {
+    "triangles": 1464,
+    "groups": {
+      "body": 1464
+    },
+    "glbBytes": 82624
+  },
+  "pickup": {
+    "triangles": 1332,
+    "groups": {
+      "body": 1332
+    },
+    "glbBytes": 71764
+  },
+  "skiPickup": {
+    "triangles": 1444,
+    "groups": {
+      "body": 1444
+    },
+    "glbBytes": 82048
+  },
+  "van": {
+    "triangles": 1436,
+    "groups": {
+      "body": 1436
+    },
+    "glbBytes": 67972
+  },
+  "camper": {
+    "triangles": 1464,
+    "groups": {
+      "body": 1464
+    },
+    "glbBytes": 74228
+  },
+  "canoeVan": {
+    "triangles": 1508,
+    "groups": {
+      "body": 1508
+    },
+    "glbBytes": 75528
+  },
+  "parkShuttle": {
+    "triangles": 1520,
+    "groups": {
+      "body": 1520
+    },
+    "glbBytes": 75236
+  },
+  "cityBus": {
+    "triangles": 1824,
+    "groups": {
+      "body": 1824
+    },
+    "glbBytes": 79412
+  },
+  "dumpTruck": {
+    "triangles": 2328,
+    "groups": {
+      "bed": 448,
+      "body": 1880
+    },
+    "glbBytes": 115164
+  },
+  "mixer": {
+    "triangles": 4544,
+    "groups": {
+      "body": 2560,
+      "drum": 1984
+    },
+    "glbBytes": 182028
+  },
+  "snowplow": {
+    "triangles": 1876,
+    "groups": {
+      "body": 1876
+    },
+    "glbBytes": 97928
+  },
+  "tractor": {
+    "triangles": 1728,
+    "groups": {
+      "body": 1728
+    },
+    "glbBytes": 91660
+  },
+  "elk": {
+    "triangles": 2584,
+    "groups": {
+      "body": 480,
+      "head": 1240,
+      "leg0": 216,
+      "leg1": 216,
+      "leg2": 216,
+      "leg3": 216
+    },
+    "glbBytes": 71432
+  },
+  "moose": {
+    "triangles": 2904,
+    "groups": {
+      "body": 480,
+      "head": 1560,
+      "leg0": 216,
+      "leg1": 216,
+      "leg2": 216,
+      "leg3": 216
+    },
+    "glbBytes": 77160
+  },
+  "bear": {
+    "triangles": 2600,
+    "groups": {
+      "body": 560,
+      "head": 1080,
+      "leg0": 240,
+      "leg1": 240,
+      "leg2": 240,
+      "leg3": 240
+    },
+    "glbBytes": 43956
+  },
+  "bighorn": {
+    "triangles": 2368,
+    "groups": {
+      "body": 240,
+      "head": 1264,
+      "leg0": 216,
+      "leg1": 216,
+      "leg2": 216,
+      "leg3": 216
+    },
+    "glbBytes": 57156
+  },
+  "wolf": {
+    "triangles": 2024,
+    "groups": {
+      "body": 480,
+      "head": 584,
+      "leg0": 240,
+      "leg1": 240,
+      "leg2": 240,
+      "leg3": 240
+    },
+    "glbBytes": 46848
+  },
+  "fox": {
+    "triangles": 2024,
+    "groups": {
+      "body": 1440,
+      "head": 584
+    },
+    "glbBytes": 43292
+  },
+  "hare": {
+    "triangles": 2040,
+    "groups": {
+      "body": 1200,
+      "head": 840
+    },
+    "glbBytes": 42656
+  },
+  "cow": {
+    "triangles": 2320,
+    "groups": {
+      "body": 1424,
+      "head": 896
+    },
+    "glbBytes": 61848
+  },
+  "sheep": {
+    "triangles": 2424,
+    "groups": {
+      "body": 1584,
+      "head": 840
+    },
+    "glbBytes": 57288
+  },
+  "cone": {
+    "triangles": 160,
+    "groups": {
+      "body": 160
+    },
+    "glbBytes": 17100
+  },
+  "concreteBlock": {
+    "triangles": 88,
+    "groups": {
+      "body": 88
+    },
+    "glbBytes": 8660
+  },
+  "pipes": {
+    "triangles": 336,
+    "groups": {
+      "body": 336
+    },
+    "glbBytes": 10480
+  },
+  "gravel": {
+    "triangles": 200,
+    "groups": {
+      "body": 200
+    },
+    "glbBytes": 9640
+  },
+  "pine": {
+    "triangles": 220,
+    "groups": {
+      "body": 28,
+      "crown": 192
+    },
+    "glbBytes": 29056
+  },
+  "alpinePine": {
+    "triangles": 220,
+    "groups": {
+      "body": 28,
+      "crown": 192
+    },
+    "glbBytes": 29116
+  },
+  "snowPine": {
+    "triangles": 412,
+    "groups": {
+      "body": 412
+    },
+    "glbBytes": 53100
+  },
+  "roundTree": {
+    "triangles": 508,
+    "groups": {
+      "body": 28,
+      "crown": 480
+    },
+    "glbBytes": 18788
+  },
+  "autumnTree": {
+    "triangles": 508,
+    "groups": {
+      "body": 508
+    },
+    "glbBytes": 18780
+  },
+  "blossomTree": {
+    "triangles": 508,
+    "groups": {
+      "body": 28,
+      "crown": 480
+    },
+    "glbBytes": 18788
+  },
+  "rock": {
+    "triangles": 60,
+    "groups": {
+      "body": 60
+    },
+    "glbBytes": 3432
+  },
+  "bush": {
+    "triangles": 240,
+    "groups": {
+      "body": 240
+    },
+    "glbBytes": 6728
+  },
+  "snowbank": {
+    "triangles": 240,
+    "groups": {
+      "body": 240
+    },
+    "glbBytes": 6728
+  },
+  "flowers": {
+    "triangles": 252,
+    "groups": {
+      "body": 252
+    },
+    "glbBytes": 13408
+  },
+  "log": {
+    "triangles": 204,
+    "groups": {
+      "body": 204
+    },
+    "glbBytes": 15192
+  },
+  "hayBale": {
+    "triangles": 284,
+    "groups": {
+      "body": 284
+    },
+    "glbBytes": 12664
+  },
+  "silo": {
+    "triangles": 380,
+    "groups": {
+      "body": 380
+    },
+    "glbBytes": 13088
+  },
+  "roadPumpkin": {
+    "triangles": 908,
+    "groups": {
+      "body": 908
+    },
+    "glbBytes": 17996
+  },
+  "pumpkinPile": {
+    "triangles": 432,
+    "groups": {
+      "body": 432
+    },
+    "glbBytes": 10064
+  },
+  "leafPile": {
+    "triangles": 260,
+    "groups": {
+      "body": 260
+    },
+    "glbBytes": 9664
+  },
+  "fence": {
+    "triangles": 112,
+    "groups": {
+      "body": 112
+    },
+    "glbBytes": 7420
+  },
+  "house": {
+    "triangles": 140,
+    "groups": {
+      "body": 140
+    },
+    "glbBytes": 13024
+  },
+  "shop": {
+    "triangles": 140,
+    "groups": {
+      "body": 140
+    },
+    "glbBytes": 16896
+  },
+  "building": {
+    "triangles": 1400,
+    "groups": {
+      "body": 1400
+    },
+    "glbBytes": 25148
+  },
+  "streetLamp": {
+    "triangles": 188,
+    "groups": {
+      "body": 188
+    },
+    "glbBytes": 17876
+  },
+  "sign": {
+    "triangles": 120,
+    "groups": {
+      "body": 120
+    },
+    "glbBytes": 16728
+  },
+  "barrier": {
+    "triangles": 388,
+    "groups": {
+      "beacon": 80,
+      "body": 308
+    },
+    "glbBytes": 23724
+  },
+  "trafficLight": {
+    "triangles": 432,
+    "groups": {
+      "amber": 44,
+      "body": 300,
+      "green": 44,
+      "red": 44
+    },
+    "glbBytes": 41864
+  },
+  "scarecrow": {
+    "triangles": 348,
+    "groups": {
+      "body": 348
+    },
+    "glbBytes": 32676
+  },
+  "snowFort": {
+    "triangles": 588,
+    "groups": {
+      "body": 588
+    },
+    "glbBytes": 14724
+  },
+  "viewpoint": {
+    "triangles": 144,
+    "groups": {
+      "body": 144
+    },
+    "glbBytes": 12732
+  },
+  "sailboat": {
+    "triangles": 116,
+    "groups": {
+      "body": 72,
+      "rig": 44
+    },
+    "glbBytes": 17500
+  },
+  "crane": {
+    "triangles": 1944,
+    "groups": {
+      "body": 864,
+      "jib": 1080
+    },
+    "glbBytes": 46096
+  },
+  "windmill": {
+    "triangles": 388,
+    "groups": {
+      "body": 184,
+      "rotor": 204
+    },
+    "glbBytes": 29560
+  },
+  "snowmanBase": {
+    "triangles": 320,
+    "groups": {
+      "body": 320
+    },
+    "glbBytes": 7008
+  },
+  "snowmanTorso": {
+    "triangles": 528,
+    "groups": {
+      "body": 528
+    },
+    "glbBytes": 21480
+  },
+  "snowmanHead": {
+    "triangles": 534,
+    "groups": {
+      "body": 534
+    },
+    "glbBytes": 23964
+  },
+  "locomotive": {
+    "triangles": 808,
+    "groups": {
+      "body": 808
+    },
+    "glbBytes": 51788
+  },
+  "driverWheel": {
+    "triangles": 252,
+    "groups": {
+      "body": 252
+    },
+    "glbBytes": 15544
+  },
+  "tender": {
+    "triangles": 780,
+    "groups": {
+      "body": 780
+    },
+    "glbBytes": 31388
+  },
+  "oreWagon": {
+    "triangles": 1032,
+    "groups": {
+      "body": 1032
+    },
+    "glbBytes": 44596
+  },
+  "caboose": {
+    "triangles": 776,
+    "groups": {
+      "body": 776
+    },
+    "glbBytes": 40220
+  },
+  "skyTrain": {
+    "triangles": 368,
+    "groups": {
+      "body": 368
+    },
+    "glbBytes": 22760
+  },
+  "biplane": {
+    "triangles": 1260,
+    "groups": {
+      "body": 1260
+    },
+    "glbBytes": 65060
+  },
+  "propeller": {
+    "triangles": 164,
+    "groups": {
+      "body": 164
+    },
+    "glbBytes": 14236
+  },
+  "pipeTrench": {
+    "triangles": 5308,
+    "groups": {
+      "body": 4792,
+      "boom": 124,
+      "bucket": 196,
+      "house": 96,
+      "soil": 20,
+      "stick": 80
+    },
+    "glbBytes": 128992
+  },
+  "quarry": {
+    "triangles": 4764,
+    "groups": {
+      "body": 2236,
+      "haulTruck": 2528
+    },
+    "glbBytes": 188592
+  },
+  "unfinishedBuilding": {
+    "triangles": 2820,
+    "groups": {
+      "body": 2668,
+      "cage": 152
+    },
+    "glbBytes": 85968
+  },
+  "alpineWaterfall": {
+    "triangles": 2368,
+    "groups": {
+      "body": 2128,
+      "waterStreaks": 240
+    },
+    "glbBytes": 59628
+  },
+  "gondola": {
+    "triangles": 4920,
+    "groups": {
+      "body": 3352,
+      "downCabins": 784,
+      "upCabins": 784
+    },
+    "glbBytes": 173440
+  },
+  "gondolaParking": {
+    "triangles": 5272,
+    "groups": {
+      "body": 5272
+    },
+    "glbBytes": 176796
+  },
+  "chalet": {
+    "triangles": 1052,
+    "groups": {
+      "body": 756,
+      "smoke": 240,
+      "warmWindows": 56
+    },
+    "glbBytes": 63220
+  },
+  "skiSlope": {
+    "triangles": 7748,
+    "groups": {
+      "body": 2780,
+      "liftDown": 1572,
+      "liftUp": 1572,
+      "skier0": 608,
+      "skier1": 608,
+      "skier2": 608
+    },
+    "glbBytes": 227284
+  },
+  "iceRink": {
+    "triangles": 3528,
+    "groups": {
+      "body": 2488,
+      "skater0": 520,
+      "skater1": 520
+    },
+    "glbBytes": 129580
+  },
+  "sledHill": {
+    "triangles": 1016,
+    "groups": {
+      "body": 552,
+      "sled": 464
+    },
+    "glbBytes": 71288
+  },
+  "barn": {
+    "triangles": 2512,
+    "groups": {
+      "body": 2136,
+      "millRotor": 376
+    },
+    "glbBytes": 129764
+  },
+  "pumpkinPatch": {
+    "triangles": 8236,
+    "groups": {
+      "body": 8236
+    },
+    "glbBytes": 171812
+  },
+  "harvestStand": {
+    "triangles": 2600,
+    "groups": {
+      "body": 2600
+    },
+    "glbBytes": 86396
+  },
+  "harvestRide": {
+    "triangles": 16136,
+    "groups": {
+      "body": 2392,
+      "hitch0": 28,
+      "hitch1": 28,
+      "hitch2": 28,
+      "tractor": 1120,
+      "wagon0": 4180,
+      "wagon1": 4180,
+      "wagon2": 4180
+    },
+    "glbBytes": 349720
+  },
+  "cornRows": {
+    "triangles": 2244,
+    "groups": {
+      "body": 2244
+    },
+    "glbBytes": 48620
+  },
+  "glassTower": {
+    "triangles": 1656,
+    "groups": {
+      "body": 1656
+    },
+    "glbBytes": 44164
+  },
+  "scienceWorld": {
+    "triangles": 2276,
+    "groups": {
+      "body": 2276
+    },
+    "glbBytes": 84420
+  },
+  "canadaPlace": {
+    "triangles": 628,
+    "groups": {
+      "body": 628
+    },
+    "glbBytes": 30116
+  },
+  "harbourCentre": {
+    "triangles": 1080,
+    "groups": {
+      "body": 1080
+    },
+    "glbBytes": 44444
+  },
+  "steamClock": {
+    "triangles": 1708,
+    "groups": {
+      "body": 1468,
+      "steam": 240
+    },
+    "glbBytes": 53448
+  },
+  "excavator": {
+    "triangles": 2304,
+    "groups": {
+      "body": 1384,
+      "boom": 156,
+      "bucket": 224,
+      "house": 432,
+      "soil": 20,
+      "stick": 88
+    },
+    "glbBytes": 103492
+  }
+}

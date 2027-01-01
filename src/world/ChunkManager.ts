@@ -4,6 +4,7 @@ import { makeCanvas } from './geometry';
 import { advanceWetness } from './alpineSurfaces';
 import type { GroundBand, RoadPreset } from './presets/types';
 import type { RoadGenerator } from './RoadGenerator';
+import { chunkStripIndices, chunkStripS, crossingCut } from './roadCrossing';
 
 interface RoadChunk {
   /** Chunk index along the road (chunk covers [index*L, (index+1)*L)). */
@@ -40,6 +41,8 @@ export class ChunkManager {
   private readonly length = CONFIG.world.chunkLength;
   private readonly halfTotal = CONFIG.road.halfWidth + CONFIG.road.shoulderWidth;
   private readonly strips: BandStrip[];
+  private readonly roadIndex: [THREE.BufferAttribute,THREE.BufferAttribute];
+  private readonly bandIndex: [THREE.BufferAttribute,THREE.BufferAttribute];
   private readonly bandMaterial = new THREE.MeshLambertMaterial({
     vertexColors: true,
     side: THREE.DoubleSide,
@@ -54,14 +57,21 @@ export class ChunkManager {
     preset: RoadPreset,
     bands: readonly GroundBand[] = [],
     wetRoad = false,
+    private readonly crossingHalfWidth?: (index:number)=>number|undefined,
+    private readonly chunksAhead:number=CONFIG.world.chunksAhead,
   ) {
     const texture = createRoadTexture(preset);
     this.material = wetRoad
       ? new THREE.MeshPhongMaterial({ map: texture, specularMap: createRoadSpecularMask(), specular: '#000000', shininess: 34 })
       : new THREE.MeshLambertMaterial({ map: texture });
     this.strips = expandBands(bands);
+    const indexPair=(count:number):[THREE.BufferAttribute,THREE.BufferAttribute]=>[
+      new THREE.Uint16BufferAttribute(chunkStripIndices(this.segs,count,false),1),
+      new THREE.Uint16BufferAttribute(chunkStripIndices(this.segs,count,true),1),
+    ];
+    this.roadIndex=indexPair(1);this.bandIndex=indexPair(this.strips.length);
 
-    const poolSize = CONFIG.world.chunksAhead + CONFIG.world.chunksBehind + 1;
+    const poolSize = this.chunksAhead + CONFIG.world.chunksBehind + 1;
     for (let slot = 0; slot < poolSize; slot++) {
       const chunk = this.createChunk(slot);
       this.chunks.push(chunk);
@@ -96,7 +106,7 @@ export class ChunkManager {
   update(progress: number): void {
     const current = Math.floor(progress / this.length);
     const min = current - CONFIG.world.chunksBehind;
-    const max = current + CONFIG.world.chunksAhead;
+    const max = current + this.chunksAhead;
     const present = new Set(this.chunks.map((c) => c.index));
     for (const chunk of this.chunks) {
       if (chunk.index >= min && chunk.index <= max) continue;
@@ -122,20 +132,12 @@ export class ChunkManager {
     const normals = new THREE.BufferAttribute(new Float32Array(rows * 2 * 3), 3);
     const uvs = new THREE.BufferAttribute(new Float32Array(rows * 2 * 2), 2);
     for (let i = 0; i < rows * 2; i++) normals.setXYZ(i, 0, 1, 0);
-    const index: number[] = [];
-    for (let i = 0; i < this.segs; i++) {
-      const l = i * 2;
-      const r = l + 1;
-      const l1 = l + 2;
-      const r1 = l + 3;
-      index.push(l, r, l1, r, r1, l1);
-    }
     positions.setUsage(THREE.DynamicDrawUsage);
     uvs.setUsage(THREE.DynamicDrawUsage);
     geometry.setAttribute('position', positions);
     geometry.setAttribute('normal', normals);
     geometry.setAttribute('uv', uvs);
-    geometry.setIndex(index);
+    geometry.setIndex(this.roadIndex[0]);
     const mesh = new THREE.Mesh(geometry, this.material);
     mesh.matrixAutoUpdate = false;
     return { index: Number.NaN, slot, mesh, positions, uvs, bands: this.createBands() };
@@ -151,23 +153,18 @@ export class ChunkManager {
     const positions = new THREE.BufferAttribute(new Float32Array(total * 3), 3);
     const normals = new THREE.BufferAttribute(new Float32Array(total * 3), 3);
     const colors = new THREE.BufferAttribute(new Float32Array(total * 3), 3);
-    const index: number[] = [];
     this.strips.forEach((strip, k) => {
       const base = k * vertsPerStrip;
       for (let i = 0; i < vertsPerStrip; i++) {
         normals.setXYZ(base + i, 0, 1, 0);
         colors.setXYZ(base + i, strip.color.r, strip.color.g, strip.color.b);
       }
-      for (let i = 0; i < this.segs; i++) {
-        const a = base + i * 2;
-        index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
-      }
     });
     positions.setUsage(THREE.DynamicDrawUsage);
     geometry.setAttribute('position', positions);
     geometry.setAttribute('normal', normals);
     geometry.setAttribute('color', colors);
-    geometry.setIndex(index);
+    geometry.setIndex(this.bandIndex[0]);
     const mesh = new THREE.Mesh(geometry, this.bandMaterial);
     mesh.matrixAutoUpdate = false;
     return { mesh, positions };
@@ -190,15 +187,18 @@ export class ChunkManager {
     const texLen = CONFIG.road.textureLength;
     const vOffset = ((s0 / texLen) % 1 + 1) % 1;
     const p = { x: 0, z: 0 };
+    const width=this.crossingHalfWidth?.(index);
+    const range=(d:number)=>width===undefined?undefined:crossingCut(this.road,s0,this.length,d,width);
+    const left=range(-this.halfTotal),right=range(this.halfTotal);
+    chunk.mesh.geometry.setIndex(this.roadIndex[width===undefined?0:1]);
     for (let i = 0; i <= this.segs; i++) {
-      const s = s0 + (i / this.segs) * this.length;
-      const v = vOffset + (s - s0) / texLen;
-      this.road.point(s, -this.halfTotal, p);
+      const l=chunkStripS(i,this.segs,s0,this.length,left),r=chunkStripS(i,this.segs,s0,this.length,right);
+      this.road.point(l, -this.halfTotal, p);
       chunk.positions.setXYZ(i * 2, p.x, 0.02, p.z);
-      chunk.uvs.setXY(i * 2, 0, v);
-      this.road.point(s, this.halfTotal, p);
+      chunk.uvs.setXY(i * 2, 0, vOffset+(l-s0)/texLen);
+      this.road.point(r, this.halfTotal, p);
       chunk.positions.setXYZ(i * 2 + 1, p.x, 0.02, p.z);
-      chunk.uvs.setXY(i * 2 + 1, 1, v);
+      chunk.uvs.setXY(i * 2 + 1, 1, vOffset+(r-s0)/texLen);
     }
     chunk.positions.needsUpdate = true;
     chunk.uvs.needsUpdate = true;
@@ -206,13 +206,15 @@ export class ChunkManager {
 
     if (chunk.bands) {
       const rows = this.segs + 1;
+      chunk.bands.mesh.geometry.setIndex(this.bandIndex[width===undefined?0:1]);
       this.strips.forEach((strip, k) => {
         const base = k * rows * 2;
+        const inner=range(strip.inner),outer=range(strip.outer);
         for (let i = 0; i <= this.segs; i++) {
-          const s = s0 + (i / this.segs) * this.length;
-          this.road.point(s, this.safeOffset(s, strip.inner), p);
+          const l=chunkStripS(i,this.segs,s0,this.length,inner),r=chunkStripS(i,this.segs,s0,this.length,outer);
+          this.road.point(l, this.safeOffset(l, strip.inner), p);
           chunk.bands!.positions.setXYZ(base + i * 2, p.x, strip.y, p.z);
-          this.road.point(s, this.safeOffset(s, strip.outer), p);
+          this.road.point(r, this.safeOffset(r, strip.outer), p);
           chunk.bands!.positions.setXYZ(base + i * 2 + 1, p.x, strip.y, p.z);
         }
       });

@@ -38,6 +38,7 @@ export class DiagnosticsOverlay {
       `commit         ${build.commit.slice(0, 8)}`,
       `built          ${build.builtAt}`,
       `graphics       ${gpu?.graphicsMode ?? 'unknown'}`,
+      `world assets   ${gpu?.assets ?? 'unknown'}`,
       `lighting       ${gpu?.lighting ?? 'unknown'}`,
       `shadows        ${gpu?.shadows ?? 'unknown'}`,
       `GPU            ${gpu?.gpu ?? 'unknown'}`,

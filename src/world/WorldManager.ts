@@ -9,6 +9,7 @@ import { Snowfall } from './Snowfall';
 import { NatureWeather } from './NatureWeather';
 import { SantaSleigh } from './SantaSleigh';
 import { CropDuster } from './CropDuster';
+import { PassengerFlypast } from './PassengerFlypast';
 import { NightLighting } from './NightLighting';
 import { applyGroundCutouts } from './groundCutouts';
 import { box, buildColoredGeometry, cone, makeCanvas, rbox } from './geometry';
@@ -16,7 +17,11 @@ import { ObjectSpawner } from './ObjectSpawner';
 import type { HillsPreset, SkylinePreset, SkyPreset, TerrainPreset, WorldPreset } from './presets/types';
 import { createRng } from './random';
 import { createMountainRange } from './mountains';
+import { constructionHorizon } from './constructionHorizon';
+import { CONSTRUCTION_VIEW } from './constructionView';
 import { RoadGenerator } from './RoadGenerator';
+import { ConstructionDistrict, districtReserved } from './ConstructionDistrict';
+import { districtCrossingHalfWidth, districtShoulderSide } from './constructionPlan';
 
 /**
  * Builds a world from a preset: sky, lights, terrain, endless road and props.
@@ -36,6 +41,7 @@ export class WorldManager {
   readonly nightLighting: NightLighting | null;
   readonly guideway: Guideway | null;
   readonly freightRailway: FreightRailway | null;
+  readonly constructionDistrict: ConstructionDistrict | null;
   readonly snowfall: Snowfall | null;
   readonly weather: NatureWeather | null;
   private readonly hemi: THREE.HemisphereLight;
@@ -43,6 +49,7 @@ export class WorldManager {
   private readonly rainTint = new THREE.Color('#b9c3ce');
   readonly santaSleigh: SantaSleigh | null;
   readonly cropDuster: CropDuster | null;
+  readonly passengerFlypast: PassengerFlypast | null;
   private readonly sun: THREE.DirectionalLight;
   private readonly terrainTile = 24;
   private readonly skyStyle: SkyPreset;
@@ -94,7 +101,8 @@ export class WorldManager {
     this.group.add(this.hemi, this.sun, this.sun.target);
 
     this.sky = createSkyDome(sky, this.scenicHigh || farmHigh);
-    this.hills = farmHigh ? farmHills() : createHills(sky.hills, !!highRenderer);
+    this.hills = preset.id === 'construction' ? constructionHorizon() : farmHigh ? farmHills() : createHills(sky.hills, !!highRenderer);
+    if(preset.id==='construction')this.hills.scale.setScalar(CONSTRUCTION_VIEW.horizonScale);
     this.farmDecor = preset.id === 'farm' ? farmSkyDecor(farmHigh) : null;
     if (this.farmDecor) this.group.add(this.farmDecor);
     this.skyline = preset.sky.skyline ? createSkyline(preset.sky.skyline, preset.sky.night?.windowColors) : null;
@@ -111,7 +119,7 @@ export class WorldManager {
     this.group.add(this.sky, this.hills, this.terrain);
 
     const farmBands = farmHigh ? preset.terrain.bands?.flatMap(b => Array.from({length:Math.ceil((b.to-b.from)/3.5)},(_,i)=>({...b,from:b.from+i*3.5,to:Math.min(b.to,b.from+(i+1)*3.5),color:(b.color==='#b58c5c'||b.color==='#a47a56') ? ['#b8a25c','#c4b270'][i%2] : ['#a3b64b','#bac459','#c6bc57'][i%3]}))) : preset.terrain.bands;
-    this.chunks = new ChunkManager(this.road, farmHigh ? {...preset.road,asphalt:'#a97249',asphaltSpeckle:'#c18c5e',shoulder:'#c5a76b'} : preset.road, farmBands, !!highRenderer && !!preset.alpineScenery);
+    this.chunks = new ChunkManager(this.road, farmHigh ? {...preset.road,asphalt:'#a97249',asphaltSpeckle:'#c18c5e',shoulder:'#c5a76b'} : preset.road, farmBands, !!highRenderer && !!preset.alpineScenery, preset.id === 'construction' ? districtCrossingHalfWidth : undefined, preset.id === 'construction' ? CONSTRUCTION_VIEW.chunksAhead : undefined);
     if (preset.alpineScenery) this.chunks.group.traverse(object => {
       if (object instanceof THREE.Mesh) object.receiveShadow = true;
     });
@@ -123,7 +131,9 @@ export class WorldManager {
     const props = this.scenicHigh ? { ...preset.props, perChunk: [24, 30] as [number, number],
       items: preset.props.items.map(item => item.kind === 'flowers' ? { ...item, weight: 7, maxPerChunk: 5 } : item) } : preset.props;
     this.props = new ObjectSpawner(this.road, props, this.chunks.poolSize, preset.sky.night,
-      this.alpine ? alpinePropClear : undefined, this.alpine ? alpineGroundHeight : undefined, !!highRenderer, farmHigh, preset.freightRailway?.offset);
+      this.alpine ? alpinePropClear : undefined, this.alpine ? alpineGroundHeight : undefined, !!highRenderer, farmHigh, preset.freightRailway?.offset,
+      preset.id === 'construction' ? districtReserved : undefined,
+      preset.id === 'construction' ? districtShoulderSide : undefined);
     applyGroundCutouts(this.terrain.material as THREE.MeshLambertMaterial, this.props.groundCutouts, this.props.groundCutoutRotations);
     this.chunks.onChunkAssigned((slot, index) => this.props.populate(slot, index));
     this.nightLighting = preset.sky.night ? new NightLighting(this.road, preset.props, preset.sky.night, this.chunks.poolSize) : null;
@@ -144,6 +154,12 @@ export class WorldManager {
       this.chunks.onChunkAssigned((slot, index) => railway.assign(slot, index));
       this.group.add(railway.group);
     }
+    this.constructionDistrict = preset.id === 'construction' ? new ConstructionDistrict(this.road, this.chunks.poolSize) : null;
+    if (this.constructionDistrict) {
+      const district = this.constructionDistrict;
+      this.chunks.onChunkAssigned((slot, index) => district.assign(slot, index));
+      this.group.add(district.group);
+    }
     this.chunks.reset(0);
     this.snowfall = preset.snowfall ? new Snowfall(preset.snowfall.count, preset.snowfall.speed) : null;
     if (this.snowfall) this.group.add(this.snowfall.points);
@@ -153,6 +169,8 @@ export class WorldManager {
     if (this.santaSleigh) this.group.add(this.santaSleigh.group);
     this.cropDuster = preset.cropDuster ? new CropDuster(this.road, preset.cropDuster) : null;
     if (this.cropDuster) this.group.add(this.cropDuster.group);
+    this.passengerFlypast = preset.passengerFlypast ? new PassengerFlypast(this.road, preset.passengerFlypast) : null;
+    if (this.passengerFlypast) this.group.add(this.passengerFlypast.group);
     this.group.add(this.chunks.group, this.props.group);
     scene.add(this.group);
   }
@@ -180,6 +198,7 @@ export class WorldManager {
     }
     this.santaSleigh?.update(dt, progress);
     this.cropDuster?.update(dt, progress);
+    this.passengerFlypast?.update(dt, progress);
     this.nightLighting?.update(progress, focus);
 
     // Terrain follows the vehicle while its texture stays fixed in world space.
@@ -281,7 +300,7 @@ function createHills(hills: HillsPreset, detailed = false): THREE.Mesh {
   const parts: Parameters<typeof buildColoredGeometry>[0] = [];
   const radius = CONFIG.camera.far * 0.75;
   const count = hills.alpineRelief ? 25 : 46;
-  if (hills.snowCap || detailed) {
+  if (hills.snowCap || detailed || hills.alpineRelief) {
     const mesh = new THREE.Mesh(createMountainRange(hills, radius, count, detailed),
       new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, fog: hills.alpineRelief === true }));
     mesh.frustumCulled = false;

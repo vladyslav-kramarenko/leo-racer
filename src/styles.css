@@ -165,7 +165,7 @@ body {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .start-worlds .world-card {
-    font-size: 14px;
+    font-size: clamp(11px, 3.4vw, 14px);
   }
 }
 
@@ -769,6 +769,7 @@ body {
   font-weight: 700;
   display: flex;
   flex-direction: column;
+  min-width: 0;
   gap: 6px;
   padding: 6px 6px 8px;
   border-radius: 12px;
@@ -777,6 +778,13 @@ body {
   cursor: pointer;
   text-align: center;
   color: var(--ink);
+}
+
+.world-card span {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  line-height: 1.15;
 }
 
 .world-card img,
@@ -1081,6 +1089,7 @@ body {
 .gear-indicator { transition: top 160ms ease; }
 @media (prefers-reduced-motion: reduce) {
   .gear-indicator { transition: none; }
+}
 
 /* Child-facing parent gate: the same warm, toy-like sign and mascot as the
    start screen and gear HUD. */
@@ -1093,9 +1102,11 @@ body {
 }
 .parent-confirm-panel {
   width: min(332px, 100%);
+  min-width: 0;
   max-height: 100%;
   overflow-y: auto;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-areas: "leo" "copy" "no" "yes";
   justify-items: center;
   align-content: start;
@@ -1186,6 +1197,16 @@ body {
   .parent-confirm-leo { width: 100%; }
   .parent-confirm-copy h2 { font-size: 24px; }
   .parent-confirm-no { min-height: 54px; font-size: 21px; }
+}
+@media (orientation: landscape) and (max-height: 320px) {
+  .parent-confirm-panel {
+    grid-template-columns: minmax(80px, 112px) minmax(0, 1fr);
+    gap: 6px 14px;
+    padding: 8px 14px;
+  }
+  .parent-confirm-copy h2 { font-size: 20px; }
+  .parent-confirm-copy p { font-size: 13px; }
+  .parent-confirm-no { min-height: 48px; padding: 6px 10px; font-size: 20px; }
 }
 @media (max-height: 380px) and (orientation: portrait) {
   .parent-confirm-panel { gap: 8px; padding: 10px 16px; }

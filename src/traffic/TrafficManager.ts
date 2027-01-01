@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildScultaMixer, buildScultaTraffic, scultaEnabled, type ScultaMixerModel } from '../assets/scultaGeometry';
 import { CONFIG } from '../game/config';
 import { VehicleHeadlights } from '../world/VehicleHeadlights';
 import { contactShadowGeometry, contactShadowMaterial } from '../world/contactShadow';
@@ -39,12 +40,17 @@ export class TrafficManager {
   }
   private readonly headlights = new Map<TrafficVehicle, VehicleHeadlights>();
   private readonly shadows = new Map<TrafficVehicle, THREE.Mesh>();
+  private readonly mixerDrums = new Map<TrafficVehicle, THREE.Mesh>();
+  private readonly mixerModel?: ScultaMixerModel;
+  private readonly mixerRotation = new THREE.Matrix4();
   private readonly geometries: Map<TrafficKind, THREE.BufferGeometry[]>;
   private readonly material: THREE.Material;
   private readonly bcPoliceMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: false });
   private density: TrafficDensity;
   private nextSpawnIn = 2;
+  private initialSeeded = false;
   private passListener: ((kind: TrafficKind) => void) | null = null;
+  private spawnGuard: ((s: number) => boolean) | null = null;
   private contactListener: ((side: number) => void) | null = null;
 
   constructor(
@@ -58,7 +64,12 @@ export class TrafficManager {
     this.material = preset.polishedMaterials
       ? new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 45, specular: '#353c43' })
       : new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-    this.geometries = buildTrafficGeometries(preset.enabled ? preset.vehicles : [], preset.polishedMaterials, preset.bcPolice);
+    this.geometries = scultaEnabled()
+      ? buildScultaTraffic(preset.enabled ? preset.vehicles : [], preset.bcPolice)
+      : buildTrafficGeometries(preset.enabled ? preset.vehicles : [], preset.polishedMaterials, preset.bcPolice);
+    this.mixerModel = scultaEnabled() && preset.enabled && preset.vehicles.includes('mixer') ? buildScultaMixer() : undefined;
+    // Use the authored smooth normals on the curved drum rather than flat-shaded faces.
+    const mixerMaterial = this.mixerModel ? new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: false }) : undefined;
     const shadowMaterial = preset.contactShadows ? contactShadowMaterial() : null;
     const shadowGeometry = shadowMaterial ? contactShadowGeometry() : null;
     for (let i = 0; i < CONFIG.traffic.maxVehicles; i++) {
@@ -83,10 +94,21 @@ export class TrafficManager {
         speedScale: 1,
         contactSide: 0,
         contactActive: false,
+        avoidanceD: undefined,
         age: 0,
         overtaking: false,
         passed: false,
       });
+      if (this.mixerModel && mixerMaterial) {
+        const drum = new THREE.Mesh(this.mixerModel.drum, mixerMaterial);
+        drum.name = 'mixer-drum';
+        drum.visible = false;
+        drum.matrixAutoUpdate = false;
+        drum.castShadow = mesh.castShadow;
+        drum.receiveShadow = mesh.receiveShadow;
+        mesh.add(drum);
+        this.mixerDrums.set(this.pool[this.pool.length - 1], drum);
+      }
       if (night) {
         const lamps = new VehicleHeadlights();
         mesh.add(lamps.group);
@@ -112,6 +134,14 @@ export class TrafficManager {
     }
   }
 
+  setSpawnGuard(guard: (s: number) => boolean): void { this.spawnGuard = guard; }
+
+  /** Side-street cars reuse the road traffic geometry rather than allocate another catalog. */
+  crossingGeometry(kind: TrafficKind, variant: number): THREE.BufferGeometry | undefined {
+    const models = this.geometries.get(kind);
+    return models?.length ? models[((variant % models.length) + models.length) % models.length] : undefined;
+  }
+
   getDensity(): TrafficDensity {
     return this.density;
   }
@@ -127,6 +157,17 @@ export class TrafficManager {
 
   onContact(listener: (side: number) => void): void {
     this.contactListener = listener;
+  }
+
+  /** Called prior to the very first rendered frame. This avoids a long empty
+   * road while the first fog-hidden vehicles approach. Never seed mid-drive. */
+  seedInitial(bus:BusState,timeSec:number):void {
+    if(this.initialSeeded)return;this.initialSeeded=true;
+    const settings=this.preset.distantSpawn;if(!settings)return;
+    const max=CONFIG.traffic.density[this.density].max;
+    const count=Math.min(settings.initialDistances.length,Math.ceil(max/2));
+    for(let i=0;i<count;i++)this.spawn(bus,{distance:settings.initialDistances[i],oncoming:i%2===0});
+    for(const v of this.pool)if(v.active)this.pose(v,timeSec);
   }
 
   update(dt: number, timeSec: number, bus: BusState): void {
@@ -205,7 +246,9 @@ export class TrafficManager {
       }
       const behindLimit = v.overtaking && !v.passed ? -100 : -30;
       // Recycle only off-camera, never because of a bump.
-      if (stopAt === undefined && (ds < behindLimit || ds > 280 || (v.age > 120 && Math.abs(ds) > 60))) {
+      const far=this.preset.distantSpawn?.recycleAhead??280;
+      const expired = !this.preset.distantSpawn && v.age > 120 && Math.abs(ds) > 60;
+      if (stopAt === undefined && (ds < behindLimit || ds > far || expired)) {
         this.release(v);
         continue;
       }
@@ -213,7 +256,7 @@ export class TrafficManager {
     }
   }
 
-  private spawn(bus: BusState): void {
+  private spawn(bus: BusState,initial?:{distance:number;oncoming:boolean}): void {
     const v = this.pool.find((p) => !p.active);
     if (!v || !this.preset.vehicles.length) return;
     const kind = this.preset.vehicles[Math.floor(this.rng() * this.preset.vehicles.length)];
@@ -222,10 +265,13 @@ export class TrafficManager {
 
     const cruise = CONFIG.driving.speed * (SPEED_FACTOR[kind] ?? 1);
     const overtaking = this.preset.overtaking?.includes(kind) ?? false;
-    const oncoming = !overtaking && this.rng() < 0.6;
+    const oncoming = !overtaking && (initial?.oncoming ?? this.rng() < 0.6);
     // Overtakers approach from behind in the normal lane before choosing a safe pass.
     const laneD = oncoming ? -CONFIG.lanes.laneOffset : CONFIG.lanes.laneOffset;
-    const s = overtaking ? bus.s - 75 : oncoming ? bus.s + 190 + this.rng() * 30 : bus.s + 130 + this.rng() * 40;
+    const range=this.preset.distantSpawn?.range;
+    const distance=initial?.distance??(range?range[0]+this.rng()*(range[1]-range[0]):oncoming?190+this.rng()*30:130+this.rng()*40);
+    const s=overtaking?bus.s-75:bus.s+distance;
+    if (this.spawnGuard && !this.spawnGuard(s)) return;
     // Keep a gap to anything already in that lane.
     if (this.pool.some((o) => o.active && Math.sign(o.laneD) === Math.sign(laneD) && Math.abs(o.s - s) < 25)) return;
 
@@ -244,14 +290,24 @@ export class TrafficManager {
     v.speedScale = 1;
     v.contactActive = false;
     v.contactSide = 0;
+    v.avoidanceD = undefined;
     v.yaw = 0;
     v.mesh.rotation.z = 0;
     v.overtaking = overtaking;
     v.passed = false;
     v.mesh.material = this.preset.bcPolice && kind === 'police' ? this.bcPoliceMaterial : this.material;
     v.mesh.geometry = FLASHING.has(kind) ? variants[0] : variants[Math.floor(this.rng() * variants.length)];
+    // Keep the collision and contact-shadow dimensions from the complete static model.
     if (!v.mesh.geometry.boundingBox) v.mesh.geometry.computeBoundingBox();
     const bounds = v.mesh.geometry.boundingBox;
+    const drum = this.mixerDrums.get(v);
+    if (drum) {
+      drum.visible = kind === 'mixer';
+      if (drum.visible && this.mixerModel) {
+        v.mesh.geometry = this.mixerModel.body;
+        v.mesh.material = drum.material;
+      }
+    }
     if (bounds) v.halfWidth = Math.max(v.halfWidth, Math.abs(bounds.min.x), Math.abs(bounds.max.x));
     v.halfLength = bounds ? Math.max(Math.abs(bounds.min.z), Math.abs(bounds.max.z)) : 2.5;
     this.headlights.get(v)?.configure(v.kind, v.halfLength, v.halfWidth);
@@ -261,6 +317,8 @@ export class TrafficManager {
   private release(v: TrafficVehicle): void {
     v.active = false;
     v.mesh.visible = false;
+    const drum = this.mixerDrums.get(v);
+    if (drum) drum.visible = false;
     const shadow = this.shadows.get(v);
     if (shadow) shadow.visible = false;
   }
@@ -269,6 +327,14 @@ export class TrafficManager {
     if (FLASHING.has(v.kind)) {
       const frames = this.geometries.get(v.kind)!;
       v.mesh.geometry = frames[Math.floor(timeSec * FLASH_HZ * 2) % frames.length];
+    }
+    const drum = this.mixerDrums.get(v);
+    if (drum?.visible && this.mixerModel) {
+      // Stable per-mesh phase; mixing continues while stopped, no per-frame allocations.
+      const angle = timeSec * this.mixerModel.speed + v.mesh.id * 1.618;
+      this.mixerRotation.makeRotationAxis(this.mixerModel.axis, angle);
+      drum.matrix.multiplyMatrices(this.mixerModel.drumBase, this.mixerRotation);
+      drum.matrixWorldNeedsUpdate = true;
     }
     const f = this.road.frame(v.s);
     v.mesh.position.set(f.x + f.rx * v.d, Math.abs(Math.sin(timeSec * 7 + v.s)) * 0.02 * v.speedScale, f.z + f.rz * v.d);

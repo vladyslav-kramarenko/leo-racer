@@ -1,3 +1,4 @@
+import { scultaMesh } from '../assets/scultaGeometry';
 import * as THREE from 'three';
 import { biplaneModel } from './biplaneModel';
 import type { FlypastPreset } from './presets/types';
@@ -15,7 +16,9 @@ export class CropDuster {
     this.group = this.flight.group;
     this.group.name = 'farm-crop-duster';
     this.group.scale.setScalar(1.3);
-    const model = biplaneModel();
+    const body = scultaMesh('biplane');
+    const propeller = scultaMesh('propeller');
+    const model = body && propeller ? { body, propeller } : biplaneModel();
     const material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     this.propeller = new THREE.Mesh(model.propeller, material);
     this.propeller.name = 'biplane-propeller';

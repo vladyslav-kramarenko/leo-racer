@@ -39,8 +39,8 @@ export function validatePreset(preset: WorldPreset): string[] {
     if (b.to <= b.from) errors.push(`terrain.bands[${i}]: to must exceed from`);
     if (b.from < 6) errors.push(`terrain.bands[${i}]: must start beyond the road (>= 6 m)`);
   });
-  if (!preset.props?.items?.some((i) => !i.every)) errors.push('props.items needs at least one regular (non-landmark) prop');
   const [min, max] = preset.props?.perChunk ?? [0, -1];
+  if (!preset.props?.items?.length || (max>0 && !preset.props.items.some(i=>!i.every))) errors.push('props.items needs regular props when perChunk permits random placement');
   if (min < 0 || max < min) errors.push('props.perChunk must be [min, max] with 0 <= min <= max');
   preset.props?.items?.forEach((p) => {
     if (p.maxDistance < p.minDistance) errors.push(`prop ${p.kind}: maxDistance < minDistance`);
@@ -73,6 +73,11 @@ export function validatePreset(preset: WorldPreset): string[] {
     const { altitude, intervalSec: [low, high] } = preset.santaSleigh;
     if (!Number.isFinite(altitude) || altitude < 34) errors.push('santaSleigh.altitude must clear the ski village (>= 34 m)');
     if (!Number.isFinite(low) || !Number.isFinite(high) || low < 1 || high < low) errors.push('santaSleigh.intervalSec must be a positive [min, max]');
+  }
+  if (preset.passengerFlypast) {
+    const { altitude, intervalSec: [low, high] } = preset.passengerFlypast;
+    if (!Number.isFinite(altitude) || altitude < 40) errors.push('passengerFlypast.altitude must clear district towers (>= 40 m)');
+    if (!Number.isFinite(low) || !Number.isFinite(high) || low < 1 || high < low) errors.push('passengerFlypast.intervalSec must be a positive [min, max]');
   }
   if (preset.cropDuster) {
     const { altitude, intervalSec: [low, high] } = preset.cropDuster;

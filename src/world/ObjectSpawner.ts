@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildScultaProp, scultaEnabled, scultaBridgeElk, scultaSnowmanFragments } from '../assets/scultaGeometry';
 import { CONFIG } from '../game/config';
 import { railwayPropClear } from './railClearance';
 import { snowmanFragments } from './winterProps';
@@ -6,6 +7,7 @@ import { trafficImpact, type TrafficMotion, type SnowmanState, snowballPose, SNO
 import { conePose, touchesCone, CONE_FALL_SECONDS, type ConeState, type ConeBus } from './coneContact';
 import { contactShadowGeometry, contactShadowMaterial } from './contactShadow';
 import { circuitPose, type CircuitPose } from './circuitPath';
+import { digPose, digPartMatrix, newDigPose } from './excavation';
 import { buildPropModel, type PartAnim, type PropModel } from './props';
 import { nightPropGeometry } from './nightProps';
 import type { NightPreset, PropKind, PropSpec, PropsPreset } from './presets/types';
@@ -70,6 +72,7 @@ export class ObjectSpawner {
   private readonly sc = new THREE.Vector3();
   private readonly up = new THREE.Vector3(0, 1, 0);
   private readonly circuit: CircuitPose = { x: 0, z: 0, yaw: 0 };
+  private readonly digging = newDigPose();
   private readonly tow: CircuitPose = { x: 0, z: 0, yaw: 0 };
 
   constructor(
@@ -82,6 +85,8 @@ export class ObjectSpawner {
     detailedFoliage = false,
     farmShadows = false,
     private readonly railwayOffset?: number,
+    private readonly districtChunk?: (index: number) => boolean,
+    private readonly districtShoulderSide?: (index: number) => -1 | 1 | null,
   ) {
     this.shoulderProp = preset.shoulderProp ?? 'cone';
     const shadowMaterial = this.placementAllowed || farmShadows ? contactShadowMaterial() : null;
@@ -92,7 +97,9 @@ export class ObjectSpawner {
     }
 
     for (const [kind, perSlot] of kinds) {
-      const model = buildPropModel(kind, detailedFoliage && (kind !== 'flowers' || !!this.groundHeight));
+      let model = (scultaEnabled() ? buildScultaProp(kind) : undefined)
+        ?? buildPropModel(kind, detailedFoliage && (kind !== 'flowers' || !!this.groundHeight));
+      if (kind === 'wildlifeBridge' && scultaEnabled()) model = scultaBridgeElk(model);
       const glow = night ? nightPropGeometry(kind, night) : null;
       if (glow) (model.parts ??= []).push({ geometry: glow, pivot: [0, 0, 0], anim: { type: 'steady' }, unlit: true });
       const capacity = perSlot * slots;
@@ -121,6 +128,12 @@ export class ObjectSpawner {
         pivot: new THREE.Vector3(...p.pivot),
         anim: p.anim,
       }));
+      // Large quarry tires should read as grounded even in unlit compatibility mode.
+      // The two-triangle shadow follows the existing maneuver matrix, no shadow map.
+      if (kind === 'quarry' && this.districtChunk && parts[0]?.anim.type === 'maneuver') {
+        const g = contactShadowGeometry().scale(11, 1, 15).translate(0, .155, 0);
+        parts.push({ mesh: this.instanced(g, contactShadowMaterial(), capacity), pivot: parts[0].pivot, anim: parts[0].anim });
+      }
       for (const part of parts) {
         part.mesh.castShadow = sunShadow;
         part.mesh.receiveShadow = !!this.groundHeight;
@@ -136,7 +149,7 @@ export class ObjectSpawner {
         tints,
         base: Array.from({ length: capacity }, () => new THREE.Matrix4()),
         active: new Array(capacity).fill(false),
-        fragments: kind === 'snowman' ? snowmanFragments().map(g => this.instanced(g, this.lit, capacity)) : undefined,
+        fragments: kind === 'snowman' ? (scultaSnowmanFragments() ?? snowmanFragments()).map(g => this.instanced(g, this.lit, capacity)) : undefined,
         snowmen: kind === 'snowman' ? Array.from({ length: capacity }, () => ({ s: 0, d: 0, scale: 1, yaw: 0, elapsed: -1, side: 1, push: 0 })) : undefined,
         pumpkins: kind === 'roadPumpkin' ? Array.from({ length: capacity }, () => ({ s: 0, d: 0, scale: 1, yaw: 0, elapsed: -1, side: 1, push: 0 })) : undefined,
         cones: kind === 'cone' ? Array.from({ length: capacity }, () => ({ s: 0, d: 0, scale: 1, yaw: 0, elapsed: -1, side: 1, push: 0 })) : undefined,
@@ -179,7 +192,9 @@ export class ObjectSpawner {
     // A tidy row along the shoulder (cones, fences, street lamps), alternating sides per chunk.
     const rowSide = chunkIndex % 2 === 0 ? 1 : -1;
     const rowDistance = this.preset.shoulderDistance ?? -1.6;
-    for (const side of this.preset.shoulderBothSides ? [-1, 1] : [rowSide]) {
+    const siteSide = this.districtShoulderSide?.(chunkIndex);
+    const sides = this.districtShoulderSide ? (siteSide == null ? [] : [siteSide]) : this.districtChunk?.(chunkIndex) ? [] : this.preset.shoulderBothSides ? [-1, 1] : [rowSide];
+    for (const side of sides) {
       for (let i = 0; i < this.preset.shoulderCones; i++) {
         const s = s0 + ((i + 0.5) / this.preset.shoulderCones) * L;
         const yaw = this.shoulderProp === 'cone' ? rng() * Math.PI : this.yawFor('road', s, side, rng);
@@ -217,7 +232,7 @@ export class ObjectSpawner {
       }
     }
 
-    const count = this.randomItems.length ? Math.floor(randRange(rng, this.preset.perChunk[0], this.preset.perChunk[1] + 1)) : 0;
+    const count = this.randomItems.length && !this.districtChunk?.(chunkIndex) ? Math.floor(randRange(rng, this.preset.perChunk[0], this.preset.perChunk[1] + 1)) : 0;
     for (let n = 0; n < count; n++) {
       const spec = this.pick(rng);
       const side = pickSide(spec, rng);
@@ -256,17 +271,29 @@ export class ObjectSpawner {
   animate(timeSec: number, dt = 0, bus?: { s: number; d: number }): void {
     for (const pool of this.pools.values()) {
       if (!pool.parts.length) continue;
+      const dig = pool.parts[0]?.anim;
+      let hasDig = false, hasSoil = false;
       for (let idx = 0; idx < pool.active.length; idx++) {
         if (!pool.active[idx]) continue;
         const phase = (idx * 1.618) % 6.283;
         const animal = pool.animals?.[idx];
         if (animal && bus && dt > 0) this.retreatAnimal(pool, idx, animal, bus, dt);
+        if (dig?.type === 'dig') {
+          digPose(dig.rig, timeSec, phase, this.digging);
+          hasDig = true;
+          hasSoil ||= this.digging.load > .001;
+        }
         for (const part of pool.parts) {
           this.partMatrix(part, pool.base[idx], timeSec, phase, animal?.stride ?? 0, animal?.moving ?? 0);
           part.mesh.setMatrixAt(idx, this.m);
         }
       }
-      for (const part of pool.parts) part.mesh.instanceMatrix.needsUpdate = true;
+      for (const part of pool.parts) {
+        if (dig?.type === 'dig') {
+          part.mesh.visible = hasDig && (part.anim.type !== 'dig' || part.anim.part !== 'soil' || hasSoil);
+        }
+        part.mesh.instanceMatrix.needsUpdate = true;
+      }
     }
   }
 
@@ -462,10 +489,29 @@ export class ObjectSpawner {
     let angle = 0;
     let visible = true;
     switch (a.type) {
+      case 'dig':
+        digPartMatrix(a,this.digging,base,part.pivot,this.m,this.m2,this.v);
+        return;
+      case 'chain': {
+        this.m.copy(base);
+        // T(p) R T(-p) for every ancestor, then T(part pivot).
+        // All matrices and vectors are reused like the other instanced animations.
+        for (const joint of a.joints) {
+          const angle = joint.amplitude * Math.sin(joint.speed * t + phase + joint.phase);
+          this.m2.makeRotationX(angle);
+          this.v.set(...joint.pivot).applyMatrix4(this.m2).negate().add(this.sc.set(...joint.pivot));
+          this.m2.setPosition(this.v);
+          this.m.multiply(this.m2);
+        }
+        this.m2.makeTranslation(part.pivot.x, part.pivot.y, part.pivot.z);
+        this.m.multiply(this.m2);
+        return;
+      }
       case 'wildlifeStride':
         angle = 0.43 * moving * Math.sin(stride + a.phase);
         break;
       case 'spin':
+      case 'axialSpin':
         angle = a.speed * t + phase;
         break;
       case 'swing':
@@ -565,6 +611,8 @@ export class ObjectSpawner {
     }
     if (a.type === 'wildlifeStride') {
       this.m2.makeRotationX(angle);
+    } else if (a.type === 'axialSpin') {
+      this.m2.makeRotationAxis(this.v.set(...a.axis).normalize(), angle);
     } else if (a.type === 'spin' || a.type === 'swing') {
       if (a.axis === 'x') this.m2.makeRotationX(angle);
       else if (a.axis === 'y') this.m2.makeRotationY(angle);

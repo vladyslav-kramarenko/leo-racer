@@ -3,6 +3,7 @@ import { expect, it } from 'vitest';
 import { CONFIG } from '../../src/game/config';
 import { ObjectSpawner } from '../../src/world/ObjectSpawner';
 import { getPreset } from '../../src/world/presets';
+import { DISTRICT_CYCLE, QUARRY_CHUNK } from '../../src/world/constructionPlan';
 import { RoadGenerator } from '../../src/world/RoadGenerator';
 
 it('moves only the quarry truck and keeps its turning envelope clear of the road', () => {
@@ -18,7 +19,7 @@ it('moves only the quarry truck and keeps its turning envelope clear of the road
   const scenery = new THREE.Matrix4();
   const point = new THREE.Vector3();
   const position = truck.geometry.getAttribute('position');
-  for (const chunk of [1, 9, 17, 25]) {
+  for (const chunk of [QUARRY_CHUNK, QUARRY_CHUNK+DISTRICT_CYCLE, QUARRY_CHUNK+2*DISTRICT_CYCLE, QUARRY_CHUNK+3*DISTRICT_CYCLE]) {
     spawner.populate(0, chunk);
     quarry.mesh.getMatrixAt(0, scenery);
     spawner.animate(0);

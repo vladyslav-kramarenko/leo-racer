@@ -4,6 +4,7 @@ import type { PropKind } from './presets/types';
 import { carParts, dumpTruckParts, tractorParts, TOY } from './toyParts';
 import { quarry } from './quarry';
 import { pipeTrench } from './pipeTrench';
+import { DIG_RIGS, type DigAnim } from './excavation';
 import { wildlife, wildlifeBridge } from './wildlife';
 import { firTier } from './firGeometry';
 import { gondolaParkingParts } from './gondolaParking';
@@ -22,12 +23,17 @@ import { chalet, fox, hare, iceRink, skiSlope, sledHill, snowbank, snowFort, sno
  */
 
 export type PartAnim =
+  | DigAnim
   /** Fixed geometry, for luminous windows and lamps. */
   | { type: 'steady' }
   /** Leg stride is driven by the individual animal's movement, not global time. */
   | { type: 'wildlifeStride'; phase: number }
+  /** Ordered local joint pivots; each child inherits parent rotation. */
+  | { type: 'chain'; joints: { pivot: [number, number, number]; amplitude: number; speed: number; phase: number }[] }
   /** Continuous rotation (rad/s). */
   | { type: 'spin'; axis: 'x' | 'y' | 'z'; speed: number }
+  /** Continuous rotation around a normalized, possibly inclined local axis. */
+  | { type: 'axialSpin'; axis: [number, number, number]; speed: number }
   /** angle = bias + amplitude·sin(speed·t). */
   | { type: 'swing'; axis: 'x' | 'y' | 'z'; amplitude: number; speed: number; bias?: number }
   /** Visible for `duty` of each cycle. Keep hz well below 3 (photosensitivity). */
@@ -201,44 +207,31 @@ function excavator(): PropModel {
   const tracks: ColoredPart[] = [];
   for (const x of [-1.1, 1.1]) {
     tracks.push({ geometry: rbox(0.8, 0.8, 3.4, 0.3, 2), color: DARK, position: [x, 0.42, 0] });
-    for (const z of [-1.1, 0, 1.1]) {
-      tracks.push({ geometry: cyl(0.22, 0.22, 0.84, 10), color: STEEL, position: [x, 0.42, z], rotation: SIDEWAYS });
-    }
+    for (const z of [-1.1, 0, 1.1]) tracks.push({ geometry: cyl(0.22, 0.22, 0.84, 10), color: STEEL, position: [x, 0.42, z], rotation: SIDEWAYS });
   }
-
-  // Arm as a proper chain in the YZ plane (y up, z forward = negative):
-  // boom root on the house → boom tip → stick tip → bucket.
-  const x = 0.6;
-  const root: [number, number] = [1.9, -0.9];
-  const boomTip: [number, number] = [root[0] + 3 * Math.sin(0.87), root[1] - 3 * Math.cos(0.87)];
-  const stickTip: [number, number] = [boomTip[0] - 2.6 * Math.sin(1.36), boomTip[1] - 2.6 * Math.cos(1.36)];
-  const cylBase: [number, number] = [1.55, -1.15];
-  const cylTop: [number, number] = [(root[0] + boomTip[0]) / 2 - 0.25, (root[1] + boomTip[1]) / 2 - 0.1];
-  const arm: ColoredPart[] = [
-    beam(x, root, boomTip, 0.46, YELLOW),
-    beam(x, boomTip, stickTip, 0.38, YELLOW),
-    beam(x - 0.2, cylBase, cylTop, 0.14, GREY),
-    { geometry: cyl(0.2, 0.2, 0.6, 10), color: STEEL, position: [x, boomTip[0], boomTip[1]], rotation: SIDEWAYS },
-    { geometry: cyl(0.16, 0.16, 0.56, 10), color: STEEL, position: [x, stickTip[0], stickTip[1]], rotation: SIDEWAYS },
-    // Bucket hanging from the stick tip, opening forward, with teeth.
-    { geometry: rbox(1.05, 0.72, 0.8, 0.14), color: GREY, position: [x, stickTip[0] - 0.4, stickTip[1] - 0.25], rotation: [0.35, 0, 0] },
-    { geometry: rbox(0.95, 0.1, 0.18, 0.03), color: STEEL, position: [x, stickTip[0] - 0.82, stickTip[1] - 0.55], rotation: [0.35, 0, 0] },
+  const {house,root,elbow,wrist,soil}=DIG_RIGS.standalone;
+  const dig=(name:DigAnim['part']):DigAnim=>({type:'dig',rig:'standalone',part:name});
+  const upper:ColoredPart[]=[
+    { geometry: rbox(2.6, 1.1, 2.6, 0.2, 2), color: YELLOW, position: [0, 1.55, 0.2] },
+    { geometry: rbox(2.4, 0.7, 0.7, 0.18, 2), color: '#e0a800', position: [0, 1.5, 1.45] },
+    { geometry: rbox(1.25, 1.35, 1.25, 0.2, 2), color: YELLOW, position: [-0.6, 2.55, -0.4] },
+    { geometry: rbox(1.0, 0.8, 0.05, 0.04), color: GLASS, position: [-0.6, 2.65, -1.03] },
+    { geometry: rbox(0.05, 0.75, 0.9, 0.04), color: GLASS, position: [-1.23, 2.65, -0.4] },
+    { geometry: cyl(0.06, 0.06, 0.6, 6), color: DARK, position: [0.75, 2.2, 0.9] },
   ];
-
-  return model(
-    [
-      ...tracks,
-      { geometry: rbox(2.6, 1.1, 2.6, 0.2, 2), color: YELLOW, position: [0, 1.38, 0.2] },
-      { geometry: rbox(2.4, 0.7, 0.7, 0.18, 2), color: '#e0a800', position: [0, 1.5, 1.45] },
-      { geometry: rbox(1.25, 1.35, 1.25, 0.2, 2), color: YELLOW, position: [-0.6, 2.55, -0.4] },
-      { geometry: rbox(1.0, 0.8, 0.05, 0.04), color: GLASS, position: [-0.6, 2.65, -1.03] },
-      { geometry: rbox(0.05, 0.75, 0.9, 0.04), color: GLASS, position: [-1.23, 2.65, -0.4] },
-      { geometry: cyl(0.06, 0.06, 0.6, 6), color: DARK, position: [0.75, 2.2, 0.9] },
-      // Boom foot bracket on the house.
-      { geometry: rbox(0.6, 0.4, 0.6, 0.08), color: '#e0a800', position: [x, root[0] - 0.05, root[1]] },
-    ],
-    { parts: [part(arm, [x, root[0], root[1]], { type: 'swing', axis: 'x', amplitude: 0.14, speed: 0.7 })] },
-  );
+  const boom:ColoredPart[]=[beam(.6,[root[1],root[2]],[elbow[1],elbow[2]],.46,YELLOW),beam(.4,[1.63,-1.1],[3.20,-1.95],.14,GREY),
+    {geometry:cyl(.2,.2,.6,10),color:STEEL,position:elbow,rotation:SIDEWAYS}];
+  const stick:ColoredPart[]=[beam(.6,[elbow[1],elbow[2]],[wrist[1],wrist[2]],.38,YELLOW),{geometry:cyl(.16,.16,.56,10),color:STEEL,position:wrist,rotation:SIDEWAYS}];
+  const bucket:ColoredPart[]=[
+    {geometry:rbox(1.03,.16,.74,.04),color:GREY,position:[.6,1.75,-3.45]},
+    {geometry:rbox(1.03,.61,.14,.03),color:GREY,position:[.6,2.10,-3.09]},
+    ...[-1,1].map(side=>({geometry:rbox(.12,.42,.72,.03),color:STEEL,position:[.6+side*.46,2,-3.44] as [number,number,number]})),
+    ...[.23,.47,.71,.95].map(x=>({geometry:rbox(.14,.11,.24,.02),color:STEEL,position:[x,1.72,-3.86] as [number,number,number]})),
+  ];
+  tracks.push({geometry:cyl(.78,.78,.24,12),color:STEEL,position:house},
+    {geometry:ico(1,1),color:'#b99568',position:[-2.6,.2,-3.45],scale:[1.15,.5,.9]});
+  return model(tracks,{parts:[part(upper,house,dig('house')),part(boom,root,dig('boom')),part(stick,elbow,dig('stick')),part(bucket,wrist,dig('bucket')),
+    part([{geometry:ico(1,0),color:'#a77947',position:soil,scale:[.43,.25,.32]}],soil,dig('soil'))]});
 }
 
 function dumpTruck(): PropModel {

@@ -1,3 +1,4 @@
+import { scultaMesh } from '../assets/scultaGeometry';
 import * as THREE from 'three';
 import { CONFIG } from '../game/config';
 import { box, buildColoredGeometry, cyl, rbox } from './geometry';
@@ -81,7 +82,7 @@ export class Guideway {
     for (let i = 0; i < this.columns.count; i++) this.columns.setMatrixAt(i, ZERO);
 
     this.train = new THREE.InstancedMesh(
-      buildColoredGeometry(trainCarParts(cfg)),
+      (cfg.train.carLength === 8.4 ? scultaMesh('skyTrain', { '#f020ab': cfg.train.colors.body, '#1c6fb6': cfg.train.colors.stripe, '#426b80': cfg.train.colors.window }) : undefined) ?? buildColoredGeometry(trainCarParts(cfg)),
       new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }),
       cfg.train.cars,
     );
