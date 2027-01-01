@@ -1,3 +1,4 @@
+import { scultaMesh } from '../assets/scultaGeometry';
 import * as THREE from 'three';
 import { CONFIG } from '../game/config';
 import { cabooseGeometry, driverWheelGeometry, locomotiveGeometry, oreWagonGeometry, tenderGeometry, trackGeometry } from './freightModels';
@@ -47,11 +48,11 @@ export class FreightRailway {
     };
     this.group.name = 'steam-freight-railway';
     this.track = mesh(trackGeometry(CONFIG.world.chunkLength / this.sectionsPerChunk), slots * this.sectionsPerChunk);
-    this.engine = mesh(locomotiveGeometry(), 1);
-    this.tender = mesh(tenderGeometry(), 1);
-    this.wagons = mesh(oreWagonGeometry(), cfg.wagons);
-    this.caboose = mesh(cabooseGeometry(), 1);
-    this.wheels = mesh(driverWheelGeometry(), 8);
+    this.engine = mesh(scultaMesh('locomotive') ?? locomotiveGeometry(), 1);
+    this.tender = mesh(scultaMesh('tender') ?? tenderGeometry(), 1);
+    this.wagons = mesh(scultaMesh('oreWagon') ?? oreWagonGeometry(), cfg.wagons);
+    this.caboose = mesh(scultaMesh('caboose') ?? cabooseGeometry(), 1);
+    this.wheels = mesh(scultaMesh('driverWheel') ?? driverWheelGeometry(), 8);
     this.rods = mesh(buildColoredGeometry([{ geometry: box(0.15, 0.14, 5.1), color: '#e0c989' }]), 2);
     this.steam = mesh(ico(1, 1), 8, new THREE.MeshLambertMaterial({ color: '#eaf0ef', transparent: true, opacity: 0.65, depthWrite: false }));
     this.hideTrain();

@@ -176,3 +176,7 @@ Third-party components are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICE
 **Nature weather:** a gentle first shower after 15 seconds of active driving, followed by a rainbow. Later showers occur after 60–120 seconds of clear weather, with a 50% rainbow chance. Weather is cosmetic only, uses a small particle pool, respects pause and sound settings, and never changes steering or road grip.
 
 **Character sounds:** Leo's welcome-screen roar uses a rough vocal-formant synthesis. In Sea to Sky the steam locomotive chuffs and gives a double whistle once per pass; Winter's Santa greets the player with a magical chime followed by Bollenator's recorded voice (CC0). All audio is local, respects mute, and fades with distance and pause where applicable.
+
+## Sculta visual experiment (this branch only)
+
+Original offline-authored assets replace road traffic, roadside wildlife, and many props. Compare with the existing visual models using `?assets=legacy`. See [authoring, coverage and acceptance](tools/sculta/README.md). Sculta is not included in the running game.

@@ -26,6 +26,8 @@ export type PartAnim =
   | { type: 'steady' }
   /** Leg stride is driven by the individual animal's movement, not global time. */
   | { type: 'wildlifeStride'; phase: number }
+  /** Ordered local joint pivots; each child inherits parent rotation. */
+  | { type: 'chain'; joints: { pivot: [number, number, number]; amplitude: number; speed: number; phase: number }[] }
   /** Continuous rotation (rad/s). */
   | { type: 'spin'; axis: 'x' | 'y' | 'z'; speed: number }
   /** angle = bias + amplitude·sin(speed·t). */

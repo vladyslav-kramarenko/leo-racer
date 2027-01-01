@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildScultaTraffic, scultaEnabled } from '../assets/scultaGeometry';
 import { CONFIG } from '../game/config';
 import { VehicleHeadlights } from '../world/VehicleHeadlights';
 import { contactShadowGeometry, contactShadowMaterial } from '../world/contactShadow';
@@ -58,7 +59,9 @@ export class TrafficManager {
     this.material = preset.polishedMaterials
       ? new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 45, specular: '#353c43' })
       : new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-    this.geometries = buildTrafficGeometries(preset.enabled ? preset.vehicles : [], preset.polishedMaterials, preset.bcPolice);
+    this.geometries = scultaEnabled()
+      ? buildScultaTraffic(preset.enabled ? preset.vehicles : [], preset.bcPolice)
+      : buildTrafficGeometries(preset.enabled ? preset.vehicles : [], preset.polishedMaterials, preset.bcPolice);
     const shadowMaterial = preset.contactShadows ? contactShadowMaterial() : null;
     const shadowGeometry = shadowMaterial ? contactShadowGeometry() : null;
     for (let i = 0; i < CONFIG.traffic.maxVehicles; i++) {

@@ -1,4 +1,5 @@
 import './styles.css';
+import { prepareScultaWorld } from './assets/scultaGeometry';
 import { AudioManager } from './audio/AudioManager';
 import { DrawingManager } from './drawings/DrawingManager';
 import { effectiveCanMove } from './drawings/DrawingStorage';
@@ -34,6 +35,8 @@ async function main(): Promise<void> {
   const params = new URLSearchParams(location.search);
   let settings = loadSettings();
   const preset = getPreset(settings.worldId);
+  // Preview-only authored geometry is loaded by category before synchronous game setup.
+  await prepareScultaWorld(preset);
   let resumedSession: SessionState | undefined;
   try {
     const stored = sessionStorage.getItem(WORLD_RESUME_KEY);

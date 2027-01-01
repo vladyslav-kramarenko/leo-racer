@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildScultaProp, scultaEnabled, scultaBridgeElk, scultaSnowmanFragments } from '../assets/scultaGeometry';
 import { CONFIG } from '../game/config';
 import { railwayPropClear } from './railClearance';
 import { snowmanFragments } from './winterProps';
@@ -92,7 +93,9 @@ export class ObjectSpawner {
     }
 
     for (const [kind, perSlot] of kinds) {
-      const model = buildPropModel(kind, detailedFoliage && (kind !== 'flowers' || !!this.groundHeight));
+      let model = (scultaEnabled() ? buildScultaProp(kind) : undefined)
+        ?? buildPropModel(kind, detailedFoliage && (kind !== 'flowers' || !!this.groundHeight));
+      if (kind === 'wildlifeBridge' && scultaEnabled()) model = scultaBridgeElk(model);
       const glow = night ? nightPropGeometry(kind, night) : null;
       if (glow) (model.parts ??= []).push({ geometry: glow, pivot: [0, 0, 0], anim: { type: 'steady' }, unlit: true });
       const capacity = perSlot * slots;
@@ -136,7 +139,7 @@ export class ObjectSpawner {
         tints,
         base: Array.from({ length: capacity }, () => new THREE.Matrix4()),
         active: new Array(capacity).fill(false),
-        fragments: kind === 'snowman' ? snowmanFragments().map(g => this.instanced(g, this.lit, capacity)) : undefined,
+        fragments: kind === 'snowman' ? (scultaSnowmanFragments() ?? snowmanFragments()).map(g => this.instanced(g, this.lit, capacity)) : undefined,
         snowmen: kind === 'snowman' ? Array.from({ length: capacity }, () => ({ s: 0, d: 0, scale: 1, yaw: 0, elapsed: -1, side: 1, push: 0 })) : undefined,
         pumpkins: kind === 'roadPumpkin' ? Array.from({ length: capacity }, () => ({ s: 0, d: 0, scale: 1, yaw: 0, elapsed: -1, side: 1, push: 0 })) : undefined,
         cones: kind === 'cone' ? Array.from({ length: capacity }, () => ({ s: 0, d: 0, scale: 1, yaw: 0, elapsed: -1, side: 1, push: 0 })) : undefined,
@@ -462,6 +465,21 @@ export class ObjectSpawner {
     let angle = 0;
     let visible = true;
     switch (a.type) {
+      case 'chain': {
+        this.m.copy(base);
+        // T(p) R T(-p) for every ancestor, then T(part pivot).
+        // All matrices and vectors are reused like the other instanced animations.
+        for (const joint of a.joints) {
+          const angle = joint.amplitude * Math.sin(joint.speed * t + phase + joint.phase);
+          this.m2.makeRotationX(angle);
+          this.v.set(...joint.pivot).applyMatrix4(this.m2).negate().add(this.sc.set(...joint.pivot));
+          this.m2.setPosition(this.v);
+          this.m.multiply(this.m2);
+        }
+        this.m2.makeTranslation(part.pivot.x, part.pivot.y, part.pivot.z);
+        this.m.multiply(this.m2);
+        return;
+      }
       case 'wildlifeStride':
         angle = 0.43 * moving * Math.sin(stride + a.phase);
         break;
