@@ -947,3 +947,15 @@ test('reset tilt restores inversion without changing other settings', async ({ p
   expect(settings.soundOn).toBe(false);
   expect(settings.playTimeMinutes).toBe(15);
 });
+
+test('authored world assets load by default, with an explicit original-art comparison', async ({page}) => {
+  test.setTimeout(120_000);
+  const errors = trackErrors(page);
+  for (const [path, mode] of [['/?graphics=low', 'sculta'], ['/?graphics=low&assets=legacy', 'legacy']]) {
+    await page.goto(path);
+    await expect(page.locator('#game-canvas')).toHaveAttribute('data-assets', mode, { timeout: 30000 });
+    await startCurrentDrive(page);
+    await expect.poll(async () => (await state(page)).progress, { timeout: 30000 }).toBeGreaterThan(1);
+  }
+  expect(errors).toEqual([]);
+});
