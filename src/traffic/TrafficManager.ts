@@ -87,6 +87,7 @@ export class TrafficManager {
         speedScale: 1,
         contactSide: 0,
         contactActive: false,
+        avoidanceD: undefined,
         age: 0,
         overtaking: false,
         passed: false,
@@ -257,6 +258,7 @@ export class TrafficManager {
     v.speedScale = 1;
     v.contactActive = false;
     v.contactSide = 0;
+    v.avoidanceD = undefined;
     v.yaw = 0;
     v.mesh.rotation.z = 0;
     v.overtaking = overtaking;

@@ -17,6 +17,7 @@ import { ObjectSpawner } from './ObjectSpawner';
 import type { HillsPreset, SkylinePreset, SkyPreset, TerrainPreset, WorldPreset } from './presets/types';
 import { createRng } from './random';
 import { createMountainRange } from './mountains';
+import { constructionHorizon } from './constructionHorizon';
 import { RoadGenerator } from './RoadGenerator';
 import { ConstructionDistrict, districtReserved } from './ConstructionDistrict';
 import { districtCrossingHalfWidth, districtShoulderSide } from './constructionPlan';
@@ -99,7 +100,7 @@ export class WorldManager {
     this.group.add(this.hemi, this.sun, this.sun.target);
 
     this.sky = createSkyDome(sky, this.scenicHigh || farmHigh);
-    this.hills = farmHigh ? farmHills() : createHills(sky.hills, !!highRenderer);
+    this.hills = preset.id === 'construction' ? constructionHorizon() : farmHigh ? farmHills() : createHills(sky.hills, !!highRenderer);
     this.farmDecor = preset.id === 'farm' ? farmSkyDecor(farmHigh) : null;
     if (this.farmDecor) this.group.add(this.farmDecor);
     this.skyline = preset.sky.skyline ? createSkyline(preset.sky.skyline, preset.sky.night?.windowColors) : null;

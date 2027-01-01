@@ -36,6 +36,7 @@ export interface TrafficVehicle {
   speedScale: number;
   contactSide: number;
   contactActive: boolean;
+  avoidanceD?: number;
   age: number;
   /** Comes from behind and passes the bus. */
   overtaking: boolean;
