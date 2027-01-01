@@ -511,6 +511,7 @@ export class ObjectSpawner {
         angle = 0.43 * moving * Math.sin(stride + a.phase);
         break;
       case 'spin':
+      case 'axialSpin':
         angle = a.speed * t + phase;
         break;
       case 'swing':
@@ -610,6 +611,8 @@ export class ObjectSpawner {
     }
     if (a.type === 'wildlifeStride') {
       this.m2.makeRotationX(angle);
+    } else if (a.type === 'axialSpin') {
+      this.m2.makeRotationAxis(this.v.set(...a.axis).normalize(), angle);
     } else if (a.type === 'spin' || a.type === 'swing') {
       if (a.axis === 'x') this.m2.makeRotationX(angle);
       else if (a.axis === 'y') this.m2.makeRotationY(angle);

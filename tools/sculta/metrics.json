@@ -92,11 +92,12 @@
     "glbBytes": 115164
   },
   "mixer": {
-    "triangles": 2472,
+    "triangles": 4544,
     "groups": {
-      "body": 2472
+      "body": 2560,
+      "drum": 1984
     },
-    "glbBytes": 118540
+    "glbBytes": 182028
   },
   "snowplow": {
     "triangles": 1876,

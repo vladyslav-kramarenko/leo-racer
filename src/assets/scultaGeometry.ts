@@ -153,6 +153,35 @@ export function buildScultaTraffic(kinds: readonly TrafficKind[], bcPolice = fal
   return result;
 }
 
+/** Mixer body and drum share the exact full-vehicle fit. The drum rotates in
+ * author space before that affine fit; a non-uniform fit cannot skew its axle
+ * or make the shell wobble. The joined static variant remains available for
+ * collision bounds, previews and any non-animated consumer. */
+export interface ScultaMixerModel {
+  body: THREE.BufferGeometry;
+  drum: THREE.BufferGeometry;
+  drumBase: THREE.Matrix4;
+  axis: THREE.Vector3;
+  speed: number;
+}
+export function buildScultaMixer(): ScultaMixerModel | undefined {
+  const asset = catalog.mixer;
+  const part = asset?.parts.drum;
+  if (!part || part.anim.type !== 'axialSpin') return undefined;
+  const body = unpack(asset.groups.body);
+  const drum = unpack(asset.groups.drum);
+  const pivot = new THREE.Vector3(...part.pivot);
+  const bounds = body.boundingBox!.clone().union(drum.boundingBox!.clone().translate(pivot));
+  const [min, max] = TRAFFIC_BOUNDS.mixer;
+  const scale = new THREE.Vector3(...max).sub(new THREE.Vector3(...min)).divide(bounds.getSize(new THREE.Vector3()));
+  const translation = new THREE.Vector3(...min).sub(bounds.min.clone().multiply(scale));
+  body.scale(scale.x, scale.y, scale.z).translate(translation.x, translation.y, translation.z);
+  body.computeBoundingBox(); body.computeBoundingSphere();
+  const drumBase = new THREE.Matrix4().makeScale(scale.x, scale.y, scale.z)
+    .setPosition(pivot.multiply(scale).add(translation));
+  return { body, drum, drumBase, axis: new THREE.Vector3(...part.anim.axis).normalize(), speed: part.anim.speed };
+}
+
 const PROP_BOUNDS: Partial<Record<PropKind, [number[], number[]]>> = {
   concreteBlock: [[-1, -0.02846834436058998, -0.4514571726322174], [1.2790396213531494, 0.8500000238418579, 1.8279235363006592]],
   pipes: [[-1.600000023841858, 1.7881393032936899e-09, -1.6100000143051147], [1.600000023841858, 2.430000066757202, 1.6100000143051147]],

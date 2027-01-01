@@ -228,19 +228,56 @@ def vehicles():
    m.tube([(0,1.15,.22),(0,1.35,.72)],.075,CHROME)
    m.box(0,1.27,2.54,1.72,.15,.10,DARK,.025)
   elif kind=='mixer':
-   # Closed tapered drum, elevated loading end, painted bands following the SAME axis.
+   # A rounded, double-tapered mixing drum on a real inclined axle. Keep the
+   # shell, stripe and collars on the same independently rotating group.
    angle=76; origin=(0,2.01,-.82)
-   def drum(profile,c):
-    m.add('revolve(['+','.join(fmt(*p) for p in profile)+f'],segs=16) | rot({angle},0,0) | move'+xyz(*origin),c,True)
-   drum([(0,0),(.58,0),(.80,.30),(1.02,.74),(1.13,1.13),(1.13,1.68),(.87,2.35),(.57,3.10),(.39,3.29),(0,3.29)],'#ee893b')
-   drum([(0,.87),(1.073,.87),(1.12,1.02),(0,1.02)],WHITE)
-   drum([(0,1.72),(1.124,1.72),(1.07,1.86),(0,1.86)],WHITE)
-   # Drum cradle, rear hopper, open chute and ladder.
+   axis=[0,math.cos(math.radians(angle)),math.sin(math.radians(angle))]
+   m.select('drum',list(origin),{'type':'axialSpin','axis':axis,'speed':.9})
+   transform=f' | rot({angle},0,0) | move'+xyz(*origin)
+   def drum(profile,c,segs=28):
+    m.add('revolve(['+','.join(fmt(*p) for p in profile)+f'],segs={segs})'+transform,c,True)
+   # Smooth shoulders, broad belly, tapered loading end and short neck.
+   shell=[(.52,0),(.68,.12),(.84,.34),(.98,.63),(1.08,.94),(1.13,1.31),
+          (1.13,1.62),(1.08,1.91),(.95,2.25),(.76,2.63),(.57,2.99),(.43,3.15),(.40,3.29)]
+   drum([(0,0),*shell,(0,3.29)],'#ee893b')
+   def radius(z):
+    for (r0,z0),(r1,z1) in zip(shell,shell[1:]):
+     if z<=z1:return r0+(r1-r0)*(z-z0)/(z1-z0)
+    return shell[-1][0]
+   # Two painted diagonal bands with a small surface offset. They visibly
+   # orbit and follow the changing radius rather than looking like rigid pipes.
+   for phase in [0,math.pi]:
+    rings=[]
+    for z in [.34,.50,.63,.78,.94,1.12,1.31,1.47,1.62,1.78,1.91,2.08,2.25,2.44,2.63,2.81,2.99]:
+     center=phase+(z-.34)*.98
+     r=radius(z)
+     angles=[center-.26+j*.13 for j in range(5)]
+     pts=[((r+.011)*math.cos(a),(r+.011)*math.sin(a)) for a in angles]
+     pts += [((r-.035)*math.cos(a),(r-.035)*math.sin(a)) for a in reversed(angles)]
+     rings.append(f'({z},['+','.join(fmt(*p) for p in pts)+'])')
+    m.add('loft(['+','.join(rings)+'],exact=true)'+transform,WHITE,True)
+   # Roller track, front hub and ring around the recessed loading opening.
+   drum([(0,1.39),(1.14,1.39),(1.16,1.43),(1.16,1.54),(1.14,1.58),(0,1.58)],'#d47732')
+   drum([(0,0),(.40,0),(.41,.075),(0,.075)],'#64747b',20)
+   drum([(.31,3.20),(.43,3.20),(.45,3.25),(.45,3.34),(.31,3.34),(.31,3.20)],METAL,20)
+   drum([(0,3.27),(.31,3.27),(.31,3.30),(0,3.30)],DARK,20)
+   m.select('body')
+   # Fixed chassis, roller cradle, water reservoir, rear hopper, open chute and ladder.
    m.box(0,1.18,.50,1.55,.34,2.30,'#6f7980',.09)
+   for side in [-1,1]:
+    m.box(side*.84,1.39,.58,.24,.50,.37,GLASS_TRIM,.06)
+    m.cyl(side*.84,1.68,.58,.19,.30,'#8899a1','y',12)
+    m.box(side*.94,.70,2.72,.38,.11,.42,DARK,.04)
+   m.cyl(-.83,1.57,-.49,.28,.76,METAL,'z',16)
+   m.box(-.83,2.00,-.49,.12,.055,.12,GLASS_TRIM,.02)
+   m.box(.82,1.52,-.52,.48,.45,.54,'#717f86',.08)
+   m.tube([(.90,1.68,-.40),(.98,1.65,.08),(.98,1.40,.52)],.035,GLASS_TRIM)
    m.hull([(1.66,1.05,2.12,2.70,.08),(2.73,1.18,2.27,2.91,.12)],METAL,True)
    m.hull([(2.66,.64,2.30,2.78,.04),(2.70,1.01,2.22,2.96,.08),(2.80,1.10,2.18,3.03,.08)],GLASS_TRIM,True)
    m.add('box(.44,1.02,.12) | rot(26,0,0) | move'+xyz(0,1.81,3.10),METAL)
-   for side in [-1,1]:m.add('box(.07,1.02,.22) | rot(26,0,0) | move'+xyz(side*.24,1.88,3.10),'#8a9ba3')
+   for side in [-1,1]:
+    m.add('box(.07,1.02,.22) | rot(26,0,0) | move'+xyz(side*.24,1.88,3.10),'#8a9ba3')
+    m.tube([(side*.45,1.26,2.65),(side*.33,1.63,3.11)],.045,GLASS_TRIM)
    for x in [.88,1.13]:m.tube([(x,1.13,2.35),(x,2.80,2.35)],.038,DARK)
    for y in [1.27,1.60,1.93,2.26,2.59]:m.box(1.005,y,2.35,.28,.05,.07,CHROME)
   else:

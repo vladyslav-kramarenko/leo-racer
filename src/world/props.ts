@@ -32,6 +32,8 @@ export type PartAnim =
   | { type: 'chain'; joints: { pivot: [number, number, number]; amplitude: number; speed: number; phase: number }[] }
   /** Continuous rotation (rad/s). */
   | { type: 'spin'; axis: 'x' | 'y' | 'z'; speed: number }
+  /** Continuous rotation around a normalized, possibly inclined local axis. */
+  | { type: 'axialSpin'; axis: [number, number, number]; speed: number }
   /** angle = bias + amplitude·sin(speed·t). */
   | { type: 'swing'; axis: 'x' | 'y' | 'z'; amplitude: number; speed: number; bias?: number }
   /** Visible for `duty` of each cycle. Keep hz well below 3 (photosensitivity). */

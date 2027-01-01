@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildScultaTraffic, scultaEnabled } from '../assets/scultaGeometry';
+import { buildScultaMixer, buildScultaTraffic, scultaEnabled, type ScultaMixerModel } from '../assets/scultaGeometry';
 import { CONFIG } from '../game/config';
 import { VehicleHeadlights } from '../world/VehicleHeadlights';
 import { contactShadowGeometry, contactShadowMaterial } from '../world/contactShadow';
@@ -40,6 +40,9 @@ export class TrafficManager {
   }
   private readonly headlights = new Map<TrafficVehicle, VehicleHeadlights>();
   private readonly shadows = new Map<TrafficVehicle, THREE.Mesh>();
+  private readonly mixerDrums = new Map<TrafficVehicle, THREE.Mesh>();
+  private readonly mixerModel?: ScultaMixerModel;
+  private readonly mixerRotation = new THREE.Matrix4();
   private readonly geometries: Map<TrafficKind, THREE.BufferGeometry[]>;
   private readonly material: THREE.Material;
   private readonly bcPoliceMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: false });
@@ -64,6 +67,9 @@ export class TrafficManager {
     this.geometries = scultaEnabled()
       ? buildScultaTraffic(preset.enabled ? preset.vehicles : [], preset.bcPolice)
       : buildTrafficGeometries(preset.enabled ? preset.vehicles : [], preset.polishedMaterials, preset.bcPolice);
+    this.mixerModel = scultaEnabled() && preset.enabled && preset.vehicles.includes('mixer') ? buildScultaMixer() : undefined;
+    // Use the authored smooth normals on the curved drum rather than flat-shaded faces.
+    const mixerMaterial = this.mixerModel ? new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: false }) : undefined;
     const shadowMaterial = preset.contactShadows ? contactShadowMaterial() : null;
     const shadowGeometry = shadowMaterial ? contactShadowGeometry() : null;
     for (let i = 0; i < CONFIG.traffic.maxVehicles; i++) {
@@ -93,6 +99,16 @@ export class TrafficManager {
         overtaking: false,
         passed: false,
       });
+      if (this.mixerModel && mixerMaterial) {
+        const drum = new THREE.Mesh(this.mixerModel.drum, mixerMaterial);
+        drum.name = 'mixer-drum';
+        drum.visible = false;
+        drum.matrixAutoUpdate = false;
+        drum.castShadow = mesh.castShadow;
+        drum.receiveShadow = mesh.receiveShadow;
+        mesh.add(drum);
+        this.mixerDrums.set(this.pool[this.pool.length - 1], drum);
+      }
       if (night) {
         const lamps = new VehicleHeadlights();
         mesh.add(lamps.group);
@@ -281,8 +297,17 @@ export class TrafficManager {
     v.passed = false;
     v.mesh.material = this.preset.bcPolice && kind === 'police' ? this.bcPoliceMaterial : this.material;
     v.mesh.geometry = FLASHING.has(kind) ? variants[0] : variants[Math.floor(this.rng() * variants.length)];
+    // Keep the collision and contact-shadow dimensions from the complete static model.
     if (!v.mesh.geometry.boundingBox) v.mesh.geometry.computeBoundingBox();
     const bounds = v.mesh.geometry.boundingBox;
+    const drum = this.mixerDrums.get(v);
+    if (drum) {
+      drum.visible = kind === 'mixer';
+      if (drum.visible && this.mixerModel) {
+        v.mesh.geometry = this.mixerModel.body;
+        v.mesh.material = drum.material;
+      }
+    }
     if (bounds) v.halfWidth = Math.max(v.halfWidth, Math.abs(bounds.min.x), Math.abs(bounds.max.x));
     v.halfLength = bounds ? Math.max(Math.abs(bounds.min.z), Math.abs(bounds.max.z)) : 2.5;
     this.headlights.get(v)?.configure(v.kind, v.halfLength, v.halfWidth);
@@ -292,6 +317,8 @@ export class TrafficManager {
   private release(v: TrafficVehicle): void {
     v.active = false;
     v.mesh.visible = false;
+    const drum = this.mixerDrums.get(v);
+    if (drum) drum.visible = false;
     const shadow = this.shadows.get(v);
     if (shadow) shadow.visible = false;
   }
@@ -300,6 +327,14 @@ export class TrafficManager {
     if (FLASHING.has(v.kind)) {
       const frames = this.geometries.get(v.kind)!;
       v.mesh.geometry = frames[Math.floor(timeSec * FLASH_HZ * 2) % frames.length];
+    }
+    const drum = this.mixerDrums.get(v);
+    if (drum?.visible && this.mixerModel) {
+      // Stable per-mesh phase; mixing continues while stopped, no per-frame allocations.
+      const angle = timeSec * this.mixerModel.speed + v.mesh.id * 1.618;
+      this.mixerRotation.makeRotationAxis(this.mixerModel.axis, angle);
+      drum.matrix.multiplyMatrices(this.mixerModel.drumBase, this.mixerRotation);
+      drum.matrixWorldNeedsUpdate = true;
     }
     const f = this.road.frame(v.s);
     v.mesh.position.set(f.x + f.rx * v.d, Math.abs(Math.sin(timeSec * 7 + v.s)) * 0.02 * v.speedScale, f.z + f.rz * v.d);
