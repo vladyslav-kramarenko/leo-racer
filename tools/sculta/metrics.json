@@ -538,12 +538,12 @@
     "glbBytes": 119884
   },
   "quarry": {
-    "triangles": 4256,
+    "triangles": 4764,
     "groups": {
       "body": 2236,
-      "haulTruck": 2020
+      "haulTruck": 2528
     },
-    "glbBytes": 125668
+    "glbBytes": 188592
   },
   "unfinishedBuilding": {
     "triangles": 2820,

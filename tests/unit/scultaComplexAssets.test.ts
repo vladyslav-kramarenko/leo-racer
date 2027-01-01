@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { assetGroups } from '../../src/assets/scultaCatalog';
+import { assetGroups, catalog } from '../../src/assets/scultaCatalog';
 import { prepareScultaAssets, buildScultaProp } from '../../src/assets/scultaGeometry';
 import { PROP_KINDS, buildPropModel, type PropModel } from '../../src/world/props';
 import { circuitPose } from '../../src/world/circuitPath';
@@ -56,6 +56,22 @@ describe('Sculta complex assemblies',()=>{
     const ice=buildScultaProp('iceRink')!;
     for(let i=0;i<12;i++){const a=2*Math.PI*i/12;expect(height(ice,6.5*Math.cos(a),4.5*Math.sin(a))).toBeCloseTo(.21,1);}
     material.dispose();[trench,ski,sled,gondola,ride,ice].forEach(dispose);
+  });
+  it('details the mining hauler in its original single moving group with ground-level tyres',()=>{
+    const quarry=buildScultaProp('quarry')!;
+    const truck=quarry.parts![0];
+    expect(quarry.parts).toHaveLength(1);
+    expect(truck.pivot).toEqual([-5,0,2]);
+    expect(truck.anim.type).toBe('maneuver');
+    expect(triangles(truck.geometry)).toBeLessThanOrEqual(2800);
+    truck.geometry.computeBoundingBox();
+    const b=truck.geometry.boundingBox!;
+    expect(b.min.y).toBeGreaterThan(-.15);
+    expect(b.min.y).toBeLessThan(.20);
+    expect(b.max.y).toBeGreaterThan(7.3);
+    expect(b.max.x-b.min.x).toBeLessThan(10.2);
+    expect(catalog.quarry.groups.haulTruck.palette).toEqual(expect.arrayContaining(['#6998ad','#3b4145','#d34f41']));
+    dispose(quarry);
   });
   it('keeps the 20 complex meshes within the approved experimental triangle envelope',()=>{
     let before=0,after=0;

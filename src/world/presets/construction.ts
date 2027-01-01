@@ -15,12 +15,12 @@ export const construction: WorldPreset = {
     hemiSky: '#cfeaff',
     hemiGround: '#b98b53',
     hemiIntensity: 1.3,
-    hills: { colors: ['#9ccf6a', '#86bf5a', '#b4d97c'], height: [14, 36], width: [26, 52] },
+    hills: { colors: ['#789895', '#6e8d88', '#91aaa0'], height: [22, 42], width: [36, 65], alpineRelief: true },
   },
   terrain: {
     base: '#d9b273',
     speckles: ['#c99f5f', '#e6c58e', '#bf9150'],
-    patches: ['#c7a064', '#e2c38a', '#b8d27a'],
+    patches: ['#c7a064', '#d7bf8a', '#a0b574'],
   },
   road: {
     asphalt: '#5a5e66',

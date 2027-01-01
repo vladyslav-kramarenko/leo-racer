@@ -17,6 +17,7 @@ import type { HillsPreset, SkylinePreset, SkyPreset, TerrainPreset, WorldPreset 
 import { createRng } from './random';
 import { createMountainRange } from './mountains';
 import { RoadGenerator } from './RoadGenerator';
+import { ConstructionDistrict, districtReserved } from './ConstructionDistrict';
 
 /**
  * Builds a world from a preset: sky, lights, terrain, endless road and props.
@@ -36,6 +37,7 @@ export class WorldManager {
   readonly nightLighting: NightLighting | null;
   readonly guideway: Guideway | null;
   readonly freightRailway: FreightRailway | null;
+  readonly constructionDistrict: ConstructionDistrict | null;
   readonly snowfall: Snowfall | null;
   readonly weather: NatureWeather | null;
   private readonly hemi: THREE.HemisphereLight;
@@ -123,7 +125,8 @@ export class WorldManager {
     const props = this.scenicHigh ? { ...preset.props, perChunk: [24, 30] as [number, number],
       items: preset.props.items.map(item => item.kind === 'flowers' ? { ...item, weight: 7, maxPerChunk: 5 } : item) } : preset.props;
     this.props = new ObjectSpawner(this.road, props, this.chunks.poolSize, preset.sky.night,
-      this.alpine ? alpinePropClear : undefined, this.alpine ? alpineGroundHeight : undefined, !!highRenderer, farmHigh, preset.freightRailway?.offset);
+      this.alpine ? alpinePropClear : undefined, this.alpine ? alpineGroundHeight : undefined, !!highRenderer, farmHigh, preset.freightRailway?.offset,
+      preset.id === 'construction' ? districtReserved : undefined);
     applyGroundCutouts(this.terrain.material as THREE.MeshLambertMaterial, this.props.groundCutouts, this.props.groundCutoutRotations);
     this.chunks.onChunkAssigned((slot, index) => this.props.populate(slot, index));
     this.nightLighting = preset.sky.night ? new NightLighting(this.road, preset.props, preset.sky.night, this.chunks.poolSize) : null;
@@ -143,6 +146,12 @@ export class WorldManager {
       const railway = this.freightRailway;
       this.chunks.onChunkAssigned((slot, index) => railway.assign(slot, index));
       this.group.add(railway.group);
+    }
+    this.constructionDistrict = preset.id === 'construction' ? new ConstructionDistrict(this.road, this.chunks.poolSize) : null;
+    if (this.constructionDistrict) {
+      const district = this.constructionDistrict;
+      this.chunks.onChunkAssigned((slot, index) => district.assign(slot, index));
+      this.group.add(district.group);
     }
     this.chunks.reset(0);
     this.snowfall = preset.snowfall ? new Snowfall(preset.snowfall.count, preset.snowfall.speed) : null;
@@ -281,7 +290,7 @@ function createHills(hills: HillsPreset, detailed = false): THREE.Mesh {
   const parts: Parameters<typeof buildColoredGeometry>[0] = [];
   const radius = CONFIG.camera.far * 0.75;
   const count = hills.alpineRelief ? 25 : 46;
-  if (hills.snowCap || detailed) {
+  if (hills.snowCap || detailed || hills.alpineRelief) {
     const mesh = new THREE.Mesh(createMountainRange(hills, radius, count, detailed),
       new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, fog: hills.alpineRelief === true }));
     mesh.frustumCulled = false;

@@ -158,26 +158,80 @@ def quarry():
    m.box(x,top*.64,z-3.25,7.65,.22,.15,['#866c56','#e0c5a4'][tier%2])
  for i in range(15):m.ball(15+(i%5)*2.6,1,2+(i//5)*3,1.55+(i%3)*.35,1.1,1.55,'#9b8f7f' if i%2 else '#bdad97',1)
  group(m,'haulTruck',[-5,0,2],{'type':'maneuver','radius':4.5,'angle':math.pi/3,'period':40},False)
- m.box(-5,2.6,2,8,1,12,DARK,.22)
- for x in [-9,-1]:
-  for z in [-2,5]:
-   m.cyl(x,1.8,z,1.8,1.30,'#292c30','x',16)
-   m.cyl(x+(.69 if x>-5 else -.69),1.8,z,.92,.10,YELLOW,'x',12)
-   m.cyl(x+(.75 if x>-5 else -.75),1.8,z,.35,.12,STEEL,'x',10)
- m.box(-5,4.2,4,8.6,.7,8.5,'#dca02b',.15)
- for x in [-9,-1]:
-  m.box(x,5.6,4,.60,2.7,8.5,YELLOW,.1)
-  for z in [.5,2.6,4.7,6.8]:m.box(x+(x+5)*.076,5.5,z,.15,2.3,.25,'#f5d05c',.03)
- for z,h in [(8,2.7),(0,3.5)]:m.box(-5,4.25+h/2,z,8.6,h,.65,'#f2bd3b',.14)
- for i in range(9):m.ball(-7.5+i%3*2.4,5.5+i%2*.5,2+i//3*2,1.1,1.0,1.05,'#b8ae9b' if i%2 else '#9b9286',1)
- m.box(-7,5.1,-3,3.4,3.1,3.4,YELLOW,.18)
- m.box(-7,5.55,-4.77,2.9,1.5,.13,GLASS,.06);m.box(-8.76,5.55,-3,.13,1.5,2.7,GLASS,.05)
- m.box(-7,6.85,-3,3.9,.35,4,'#f7d66c',.10)
- m.box(-3,4.1,-3,4,1.8,3,'#e8ab30',.16);m.box(-3,4.1,-4.55,3.1,1.1,.15,DARK,.035)
- m.box(-5,2.9,-5,8.5,.5,.70,METAL,.07)
- for x in [-8.5,-1.5]:m.box(x,3.5,-4.6,.8,.5,.15,'#fff0bd',.04)
- for x in [-8.1,-6.5]:m.box(x,2.8,-4.85,.12,3.2,.15,METAL)
- for i in range(6):m.box(-7.3,1.4+i*.5,-4.9,1.7,.12,.20,METAL)
+ # Original large mining hauler: a single moving baked group, not a road truck.
+ t=Model('haulTruck');t.polished=True
+ gold='#f1b42d'; shade='#be811c'; rim='#dc9924'; bright='#f9d36b'; rubber='#252a2e'; tread='#3b4145'; glass='#6998ad'; trim='#324750'
+ # Separate chassis rails, axle housings and a raised service deck.
+ for x in [-2.15,2.15]:t.box(x,2.65,.3,.78,.85,10.9,DARK)
+ for z in [-4,3]:t.box(0,1.8,z,6.7,.66,.82,DARK)
+ t.box(0,2.85,-4.65,7.75,.52,4.5,DARK,.12)
+ t.box(0,3.45,1.4,4.5,.66,7.4,shade)
+ for x in [-2.5,2.5]:
+  t.box(x,2.1,1.3,.62,.72,2.05,STEEL,.06)
+  t.box(x,2.65,4.5,.36,1.2,.16,rubber)
+ # Rounded sidewalls, wide rear tires, chunky tread bars, recessed-looking hubs.
+ for z in [-4,3]:
+  for side in [-1,1]:
+   x=side*3.98; r=1.8; w=1.58 if z>0 else 1.34
+   t.add(f'revolve([(0,0),({r*.84},0),({r},{w*.17}),({r},{w*.83}),({r*.84},{w}),(0,{w})],segs=10) | rot(0,90,0) | move'+xyz(x-w/2,r,z),rubber,True)
+   t.cyl(x+side*(w*.5+.025),r,z,1.02,.08,rim,'x',10)
+   t.cyl(x+side*(w*.5+.08),r,z,.62,.08,'#926922','x',10)
+   t.cyl(x+side*(w*.5+.14),r,z,.33,.18,STEEL,'x',8)
+   for i in range(10):
+    a=math.tau*i/10
+    t.add(f'box({w*.89},.34,.14) | rot({math.degrees(a):.4f},0,0) | move'+xyz(x,r+1.73*math.cos(a),z+1.73*math.sin(a)),tread)
+ # Open, ribbed rock bed; sloping nose, upswept tail and thick rim.
+ t.profile([(3.9,-1.9),(4.25,5.9),(4.68,6.6),(4.92,6.48),(4.58,5.7),(4.3,-1.9)],0,7.95,shade)
+ side_profile=[(4.22,-1.95),(4.55,5.7),(5.0,6.55),(6.76,6.55),(6.76,-1.15),(7.42,-2.55),(7.42,-3.32),(6.45,-3.32)]
+ for side in [-1,1]:
+  t.profile(side_profile,side*4.0,.38,gold)
+  t.box(side*4.03,6.79,2.65,.53,.22,7.75,bright)
+  for z in [-.55,1.4,3.35,5.25]:
+   t.profile([(4.62,z-.22),(4.77,z+.21),(6.71,z+.28),(6.71,z-.1)],side*4.24,.30,shade)
+  # Visible hoist cylinder/rod under the bed, not an additional animation.
+  low_rod(t,(side*2.85,2.9,-.25),(side*3.14,4.12,1.35),.28,DARK)
+  low_rod(t,(side*3.14,4.12,1.35),(side*3.35,4.9,2.27),.15,METAL)
+ t.profile([(4.24,-1.9),(6.77,-1.6),(7.42,-3.32),(7.65,-3.32),(7.65,-1.1),(4.24,-1.5)],0,8.35,shade)
+ t.profile([(4.61,5.76),(6.35,6.55),(6.55,6.55),(6.55,6.22),(4.7,5.45)],0,8.25,gold)
+ t.box(0,6.5,6.48,8.45,.23,.42,bright)
+ # Large angular rocks, inexpensive faceted geometry.
+ for i,(x,y,z) in enumerate([(-2.2,5.6,.1),(0,5.9,.2),(2.3,5.6,.7),(-2.1,5.8,2.4),(.4,6.02,2.45),(2.4,5.7,3),(-.85,5.7,4.5)]):
+  t.ball(x,y,z,1.35,1.05+(i%3)*.12,1.43,['#b1a18d','#91877b','#c0b4a0'][i%3],0)
+ # Asymmetric cab and separate engine compartment, with framed glazing and visor.
+ t.box(-2.15,4.91,-4.95,3.55,3.05,3.75,gold,.20)
+ t.box(-2.15,5.55,-6.84,3.14,1.48,.09,trim,.045)
+ for x in [-2.92,-1.38]:t.box(x,5.55,-6.9,1.43,1.24,.07,glass)
+ for side in [-1,1]:
+  x=-2.15+side*1.79
+  t.box(x,5.55,-4.97,.09,1.48,2.98,trim)
+  t.box(x+side*.05,5.55,-5.19,.06,1.25,1.95,glass)
+  t.box(x+side*.05,5.55,-3.94,.06,1.25,.40,glass)
+  t.box(x+side*.06,4.13,-4.15,.13,.12,.46,METAL)
+ t.box(-2.15,6.48,-4.95,4.02,.28,4.22,bright,.11)
+ t.box(-2.15,6.31,-7.02,3.6,.18,.55,shade)
+ t.box(-4.19,5.32,-6.25,.12,.12,.66,DARK)
+ t.box(-4.33,5.46,-6.12,.27,.62,.39,trim,.04)
+ t.box(-2.75,6.79,-4.66,.40,.35,.47,'#e99222',.06)
+ t.box(2.04,4.37,-4.92,3.65,2.04,3.78,gold,.17)
+ t.box(2.04,4.55,-6.84,3.17,1.4,.12,trim,.08)
+ for i in range(4):t.box(2.04,4.1+i*.31,-6.92,2.9,.095,.08,STEEL)
+ t.box(2.04,5.48,-4.92,3.6,.22,3.84,bright)
+ for i in range(3):t.box(3.89,4.53+i*.31,-4.82,.06,.13,1.65,shade)
+ # Thick bumper, paired headlamps, tow points, ladder and safety handrails.
+ t.box(0,3.11,-7.03,8.48,.58,.84,STEEL,.10)
+ for side in [-1,1]:
+  t.box(side*3.35,3.54,-7.1,.87,.54,.26,trim)
+  t.box(side*3.35,3.54,-7.26,.64,.34,.08,CREAM)
+  t.box(side*2.50,2.88,-7.46,.32,.32,.19,DARK)
+  t.box(side*3.43,3.01,5.52,.65,.32,.14,RED)
+  t.box(side*3.43,2.58,5.48,.83,.91,.16,rubber)
+ for x in [-3.62,-2.22]:
+  low_rod(t,(x,.64,-7.38),(x,3.55,-7.03),.11,STEEL)
+  low_rod(t,(x,3.48,-7.03),(x,4.35,-7.03),.065,bright)
+ for i in range(5):t.box(-2.92,.91+i*.53,-7.36+i*.064,1.48,.12,.26,STEEL)
+ for x in [.15,3.75]:low_rod(t,(x,5.57,-6.78),(x,6.28,-6.78),.075,bright)
+ low_rod(t,(.15,6.28,-6.78),(3.75,6.28,-6.78),.075,bright)
+ copy(m,t,at=(-5,0,2))
  return m
 
 def unfinishedBuilding():

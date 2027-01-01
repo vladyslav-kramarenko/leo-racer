@@ -100,6 +100,8 @@ export class Game {
     const trafficPreset = this.scenes.graphicsMode === 'low' ? { ...preset.traffic, polishedMaterials: false } : preset.traffic;
     this.traffic = new TrafficManager(this.world.road, trafficPreset, options.trafficDensity, Math.random, !!preset.sky.night);
     this.scenes.scene.add(this.traffic.group);
+    const district = this.world.constructionDistrict;
+    if (district) this.traffic.setSpawnGuard(s => district.spawnClear(s));
     this.traffic.onPass(() => {
       if (this.driving && !this.paused) this.audio.zoom();
     });
@@ -353,6 +355,7 @@ export class Game {
     this.bus.animate(dt, state, this.timeSec);
 
     this.world.update(state.progress, this.busPosition, this.timeSec, dt, this.driving && phase === 'running', state.lateralOffset);
+    this.world.constructionDistrict?.update(dt, { s: state.progress, speed: state.speed }, this.traffic);
     const propBus = this.driving && !ending ? {
       s: state.progress, d: state.lateralOffset, yaw: state.yaw, previousS, previousD, previousYaw, speed: state.speed,
     } : undefined;

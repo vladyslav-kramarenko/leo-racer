@@ -83,6 +83,7 @@ export class ObjectSpawner {
     detailedFoliage = false,
     farmShadows = false,
     private readonly railwayOffset?: number,
+    private readonly districtChunk?: (index: number) => boolean,
   ) {
     this.shoulderProp = preset.shoulderProp ?? 'cone';
     const shadowMaterial = this.placementAllowed || farmShadows ? contactShadowMaterial() : null;
@@ -124,6 +125,12 @@ export class ObjectSpawner {
         pivot: new THREE.Vector3(...p.pivot),
         anim: p.anim,
       }));
+      // Large quarry tires should read as grounded even in unlit compatibility mode.
+      // The two-triangle shadow follows the existing maneuver matrix, no shadow map.
+      if (kind === 'quarry' && this.districtChunk && parts[0]?.anim.type === 'maneuver') {
+        const g = contactShadowGeometry().scale(11, 1, 15).translate(0, .155, 0);
+        parts.push({ mesh: this.instanced(g, contactShadowMaterial(), capacity), pivot: parts[0].pivot, anim: parts[0].anim });
+      }
       for (const part of parts) {
         part.mesh.castShadow = sunShadow;
         part.mesh.receiveShadow = !!this.groundHeight;
@@ -182,7 +189,7 @@ export class ObjectSpawner {
     // A tidy row along the shoulder (cones, fences, street lamps), alternating sides per chunk.
     const rowSide = chunkIndex % 2 === 0 ? 1 : -1;
     const rowDistance = this.preset.shoulderDistance ?? -1.6;
-    for (const side of this.preset.shoulderBothSides ? [-1, 1] : [rowSide]) {
+    for (const side of this.districtChunk?.(chunkIndex) ? [] : this.preset.shoulderBothSides ? [-1, 1] : [rowSide]) {
       for (let i = 0; i < this.preset.shoulderCones; i++) {
         const s = s0 + ((i + 0.5) / this.preset.shoulderCones) * L;
         const yaw = this.shoulderProp === 'cone' ? rng() * Math.PI : this.yawFor('road', s, side, rng);
@@ -220,7 +227,7 @@ export class ObjectSpawner {
       }
     }
 
-    const count = this.randomItems.length ? Math.floor(randRange(rng, this.preset.perChunk[0], this.preset.perChunk[1] + 1)) : 0;
+    const count = this.randomItems.length && !this.districtChunk?.(chunkIndex) ? Math.floor(randRange(rng, this.preset.perChunk[0], this.preset.perChunk[1] + 1)) : 0;
     for (let n = 0; n < count; n++) {
       const spec = this.pick(rng);
       const side = pickSide(spec, rng);

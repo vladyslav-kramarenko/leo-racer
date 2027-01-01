@@ -46,6 +46,7 @@ export class TrafficManager {
   private density: TrafficDensity;
   private nextSpawnIn = 2;
   private passListener: ((kind: TrafficKind) => void) | null = null;
+  private spawnGuard: ((s: number) => boolean) | null = null;
   private contactListener: ((side: number) => void) | null = null;
 
   constructor(
@@ -113,6 +114,14 @@ export class TrafficManager {
       if (!v.active) continue;
       if (++active > max) this.release(v);
     }
+  }
+
+  setSpawnGuard(guard: (s: number) => boolean): void { this.spawnGuard = guard; }
+
+  /** Side-street cars reuse the road traffic geometry rather than allocate another catalog. */
+  crossingGeometry(kind: TrafficKind, variant: number): THREE.BufferGeometry | undefined {
+    const models = this.geometries.get(kind);
+    return models?.length ? models[((variant % models.length) + models.length) % models.length] : undefined;
   }
 
   getDensity(): TrafficDensity {
@@ -229,6 +238,7 @@ export class TrafficManager {
     // Overtakers approach from behind in the normal lane before choosing a safe pass.
     const laneD = oncoming ? -CONFIG.lanes.laneOffset : CONFIG.lanes.laneOffset;
     const s = overtaking ? bus.s - 75 : oncoming ? bus.s + 190 + this.rng() * 30 : bus.s + 130 + this.rng() * 40;
+    if (this.spawnGuard && !this.spawnGuard(s)) return;
     // Keep a gap to anything already in that lane.
     if (this.pool.some((o) => o.active && Math.sign(o.laneD) === Math.sign(laneD) && Math.abs(o.s - s) < 25)) return;
 
