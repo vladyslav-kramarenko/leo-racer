@@ -179,4 +179,4 @@ Third-party components are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICE
 
 ## Sculta visual experiment (this branch only)
 
-Original offline-authored assets replace road traffic, roadside wildlife, and many props. Compare with the existing visual models using `?assets=legacy`. See [authoring, coverage and acceptance](tools/sculta/README.md). Sculta is not included in the running game.
+Original offline-authored assets replace road traffic, roadside wildlife, and all 69 roadside prop kinds (including the elk inside the original wildlife bridge). Compare with the existing visual models using `?assets=legacy`. See [authoring, coverage and acceptance](tools/sculta/README.md). Sculta is not included in the running game.

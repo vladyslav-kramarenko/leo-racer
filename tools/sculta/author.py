@@ -406,7 +406,8 @@ def excavator():
  return m
 
 def catalog():
- d={**vehicles(),**animals(),**props(),**extended()};d['excavator']=excavator();return d
+ from complex import models
+ v=vehicles();d={**v,**animals(),**props(),**extended(),**models(v)};d['excavator']=excavator();return d
 
 def extended():
  out={}

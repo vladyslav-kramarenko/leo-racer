@@ -12,8 +12,8 @@ interface PackedGeometry {
   i: string;
   palette: string[];
 }
-interface PackedPart { pivot: [number, number, number]; anim: PartAnim }
-export interface PackedAsset { groups: Record<string, PackedGeometry>; parts: Record<string, PackedPart> }
+interface PackedPart { pivot: [number, number, number]; anim: PartAnim; unlit?: boolean }
+export interface PackedAsset { groups: Record<string, PackedGeometry>; parts: Record<string, PackedPart>; meta?: Omit<PropModel, "body" | "parts"> }
 export type AssetCatalog = Record<string, PackedAsset>;
 
 const PAINT = '#f020ab';
@@ -226,10 +226,11 @@ export function buildScultaProp(kind: PropKind): PropModel | undefined {
     geometry: unpack(asset.groups[name], palette),
     pivot: part.pivot,
     anim: part.anim,
-    unlit: part.anim.type === 'cycle' || part.anim.type === 'blink',
+    unlit: part.unlit ?? (part.anim.type === 'cycle' || part.anim.type === 'blink'),
   }));
   return {
     body,
+    ...asset.meta,
     ...(parts.length ? { parts } : {}),
     ...(kind === 'parkedCar' ? { tints: CAR } : {}),
   };

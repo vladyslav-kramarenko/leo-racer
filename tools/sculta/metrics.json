@@ -530,6 +530,170 @@
     },
     "glbBytes": 14236
   },
+  "pipeTrench": {
+    "triangles": 5196,
+    "groups": {
+      "body": 5196
+    },
+    "glbBytes": 119884
+  },
+  "quarry": {
+    "triangles": 4256,
+    "groups": {
+      "body": 2236,
+      "haulTruck": 2020
+    },
+    "glbBytes": 125668
+  },
+  "unfinishedBuilding": {
+    "triangles": 2820,
+    "groups": {
+      "body": 2668,
+      "cage": 152
+    },
+    "glbBytes": 85968
+  },
+  "alpineWaterfall": {
+    "triangles": 2368,
+    "groups": {
+      "body": 2128,
+      "waterStreaks": 240
+    },
+    "glbBytes": 59628
+  },
+  "gondola": {
+    "triangles": 4920,
+    "groups": {
+      "body": 3352,
+      "downCabins": 784,
+      "upCabins": 784
+    },
+    "glbBytes": 173440
+  },
+  "gondolaParking": {
+    "triangles": 4920,
+    "groups": {
+      "body": 4920
+    },
+    "glbBytes": 160848
+  },
+  "chalet": {
+    "triangles": 1052,
+    "groups": {
+      "body": 756,
+      "smoke": 240,
+      "warmWindows": 56
+    },
+    "glbBytes": 63220
+  },
+  "skiSlope": {
+    "triangles": 7748,
+    "groups": {
+      "body": 2780,
+      "liftDown": 1572,
+      "liftUp": 1572,
+      "skier0": 608,
+      "skier1": 608,
+      "skier2": 608
+    },
+    "glbBytes": 227284
+  },
+  "iceRink": {
+    "triangles": 3528,
+    "groups": {
+      "body": 2488,
+      "skater0": 520,
+      "skater1": 520
+    },
+    "glbBytes": 129580
+  },
+  "sledHill": {
+    "triangles": 1016,
+    "groups": {
+      "body": 552,
+      "sled": 464
+    },
+    "glbBytes": 71288
+  },
+  "barn": {
+    "triangles": 2512,
+    "groups": {
+      "body": 2136,
+      "millRotor": 376
+    },
+    "glbBytes": 129764
+  },
+  "pumpkinPatch": {
+    "triangles": 8236,
+    "groups": {
+      "body": 8236
+    },
+    "glbBytes": 171812
+  },
+  "harvestStand": {
+    "triangles": 2600,
+    "groups": {
+      "body": 2600
+    },
+    "glbBytes": 86396
+  },
+  "harvestRide": {
+    "triangles": 16136,
+    "groups": {
+      "body": 2392,
+      "hitch0": 28,
+      "hitch1": 28,
+      "hitch2": 28,
+      "tractor": 1120,
+      "wagon0": 4180,
+      "wagon1": 4180,
+      "wagon2": 4180
+    },
+    "glbBytes": 349720
+  },
+  "cornRows": {
+    "triangles": 2244,
+    "groups": {
+      "body": 2244
+    },
+    "glbBytes": 48620
+  },
+  "glassTower": {
+    "triangles": 1656,
+    "groups": {
+      "body": 1656
+    },
+    "glbBytes": 44164
+  },
+  "scienceWorld": {
+    "triangles": 2276,
+    "groups": {
+      "body": 2276
+    },
+    "glbBytes": 84420
+  },
+  "canadaPlace": {
+    "triangles": 628,
+    "groups": {
+      "body": 628
+    },
+    "glbBytes": 30116
+  },
+  "harbourCentre": {
+    "triangles": 1080,
+    "groups": {
+      "body": 1080
+    },
+    "glbBytes": 44444
+  },
+  "steamClock": {
+    "triangles": 1708,
+    "groups": {
+      "body": 1468,
+      "steam": 240
+    },
+    "glbBytes": 53448
+  },
   "excavator": {
     "triangles": 1620,
     "groups": {

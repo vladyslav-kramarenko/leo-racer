@@ -48,7 +48,7 @@ def read_glb(file,model):
   def enc(fmt,vals): return base64.b64encode(struct.pack('<'+fmt*len(vals),*vals)).decode()
   packed[g]={'scale':scale,'p':enc('h',[round(x/scale) for p in pos for x in p]),'n':enc('b',[max(-127,min(127,round(x*127))) for p in norm for x in p]),'c':enc('B',[palette.index(x) for x in col]),'i':enc('H',idx),'palette':palette}
   counts[g]=len(idx)//3
- return {'groups':packed,'parts':model.parts},counts
+ return {'groups':packed,'parts':model.parts,**({'meta':model.meta} if getattr(model,'meta',None) else {})},counts
 
 def main():
  ap=argparse.ArgumentParser();ap.add_argument('--cli',required=True,type=pathlib.Path);ap.add_argument('--work',type=pathlib.Path);ap.add_argument('--reuse',action='store_true',help='Reuse strict GLBs in the explicit work directory when the recipe is byte-identical');args=ap.parse_args()
@@ -79,6 +79,11 @@ def main():
   'winter': 'snowFort snowmanBase snowmanTorso snowmanHead'.split(),
   'rail': 'locomotive driverWheel tender oreWagon caboose skyTrain'.split(),
   'air': 'biplane propeller'.split(),
+  'worksites': 'pipeTrench quarry unfinishedBuilding'.split(),
+  'alpineResort': 'alpineWaterfall gondola gondolaParking'.split(),
+  'winterActivities': 'chalet skiSlope iceRink sledHill'.split(),
+  'harvest': 'barn pumpkinPatch harvestStand harvestRide cornRows'.split(),
+  'landmarks': 'glassTower scienceWorld canadaPlace harbourCentre steamClock'.split(),
  }
  assert sorted(k for ks in groups.values() for k in ks)==sorted(results)
  for k,asset in results.items():
