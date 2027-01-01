@@ -8,6 +8,25 @@ from author import catalog
 import numpy as np
 ROOT=pathlib.Path(__file__).resolve().parents[2]
 def srgb(x): return round(255*(12.92*x if x<=.0031308 else 1.055*x**(1/2.4)-.055))
+def smooth_curved_normals(pos,normals,angle_dot=.53):
+ # Exported Sculta face normals split shared positions. Weld only equivalent
+ # positions inside ONE authored primitive, averaging adjacent normals within
+ # ~58 degrees, so broad faces and hard seams remain crisp. No extra triangles.
+ groups={}
+ for i,p in enumerate(pos):
+  groups.setdefault(tuple(np.round(p,5)),[]).append(i)
+ result=normals.copy()
+ for ids in groups.values():
+  if len(ids)<2:continue
+  unique=np.unique(np.round(normals[ids],5),axis=0)
+  if len(unique)<2:continue
+  for i in ids:
+   eligible=unique[(unique@normals[i])>=angle_dot]
+   if len(eligible)>1:
+    avg=eligible.sum(axis=0)
+    result[i]=avg/max(1e-12,np.linalg.norm(avg))
+ return result
+
 def read_glb(file,model):
  b=file.read_bytes(); length=struct.unpack_from('<I',b,12)[0]; doc=json.loads(b[20:20+length]); data=b[28+length:]
  def accessor(i):
@@ -35,7 +54,9 @@ def read_glb(file,model):
     c=doc['materials'][p['material']]['pbrMetallicRoughness']['baseColorFactor']
     color='#'+''.join(f'{srgb(x):02x}' for x in c[:3]);offset=len(pos)
     pos.extend((pp@world[:3,:3].T+world[:3,3]-pivot).tolist())
-    normals=nn@np.linalg.inv(world[:3,:3]);normals/=np.linalg.norm(normals,axis=1)[:,None];norm.extend(normals.tolist())
+    normals=nn@np.linalg.inv(world[:3,:3]);normals/=np.linalg.norm(normals,axis=1)[:,None]
+    if n['name'] in model.smooth:normals=smooth_curved_normals(pp@world[:3,:3].T,normals)
+    norm.extend(normals.tolist())
     col.extend([color]*len(pp));idx.extend(offset+q[0] for q in accessor(p['indices']))
   for child in n.get('children',[]):visit(child,world)
  for i in doc['scenes'][doc.get('scene',0)]['nodes']:visit(i)

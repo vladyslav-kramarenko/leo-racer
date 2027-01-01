@@ -1,208 +1,208 @@
 {
   "car": {
-    "triangles": 1172,
+    "triangles": 1244,
     "groups": {
-      "body": 1172
-    },
-    "glbBytes": 54612
-  },
-  "sportsCar": {
-    "triangles": 1136,
-    "groups": {
-      "body": 1136
-    },
-    "glbBytes": 59344
-  },
-  "alpineSuv": {
-    "triangles": 1284,
-    "groups": {
-      "body": 1284
-    },
-    "glbBytes": 60380
-  },
-  "police": {
-    "triangles": 1392,
-    "groups": {
-      "body": 1392
-    },
-    "glbBytes": 74204
-  },
-  "bcPolice": {
-    "triangles": 1392,
-    "groups": {
-      "body": 1392
-    },
-    "glbBytes": 74204
-  },
-  "pickup": {
-    "triangles": 1196,
-    "groups": {
-      "body": 1196
-    },
-    "glbBytes": 62644
-  },
-  "skiPickup": {
-    "triangles": 1308,
-    "groups": {
-      "body": 1308
-    },
-    "glbBytes": 72908
-  },
-  "van": {
-    "triangles": 1004,
-    "groups": {
-      "body": 1004
-    },
-    "glbBytes": 49284
-  },
-  "camper": {
-    "triangles": 1032,
-    "groups": {
-      "body": 1032
-    },
-    "glbBytes": 55460
-  },
-  "canoeVan": {
-    "triangles": 1076,
-    "groups": {
-      "body": 1076
-    },
-    "glbBytes": 56984
-  },
-  "parkShuttle": {
-    "triangles": 1088,
-    "groups": {
-      "body": 1088
-    },
-    "glbBytes": 58484
-  },
-  "cityBus": {
-    "triangles": 1392,
-    "groups": {
-      "body": 1392
-    },
-    "glbBytes": 61868
-  },
-  "dumpTruck": {
-    "triangles": 1608,
-    "groups": {
-      "bed": 364,
       "body": 1244
     },
-    "glbBytes": 63968
+    "glbBytes": 62632
   },
-  "mixer": {
-    "triangles": 1464,
+  "sportsCar": {
+    "triangles": 1228,
     "groups": {
-      "body": 1464
+      "body": 1228
     },
-    "glbBytes": 66244
+    "glbBytes": 62852
   },
-  "snowplow": {
+  "alpineSuv": {
     "triangles": 1356,
     "groups": {
       "body": 1356
     },
-    "glbBytes": 62272
+    "glbBytes": 69276
+  },
+  "police": {
+    "triangles": 1464,
+    "groups": {
+      "body": 1464
+    },
+    "glbBytes": 82628
+  },
+  "bcPolice": {
+    "triangles": 1464,
+    "groups": {
+      "body": 1464
+    },
+    "glbBytes": 82624
+  },
+  "pickup": {
+    "triangles": 1332,
+    "groups": {
+      "body": 1332
+    },
+    "glbBytes": 71764
+  },
+  "skiPickup": {
+    "triangles": 1444,
+    "groups": {
+      "body": 1444
+    },
+    "glbBytes": 82048
+  },
+  "van": {
+    "triangles": 1436,
+    "groups": {
+      "body": 1436
+    },
+    "glbBytes": 67972
+  },
+  "camper": {
+    "triangles": 1464,
+    "groups": {
+      "body": 1464
+    },
+    "glbBytes": 74228
+  },
+  "canoeVan": {
+    "triangles": 1508,
+    "groups": {
+      "body": 1508
+    },
+    "glbBytes": 75528
+  },
+  "parkShuttle": {
+    "triangles": 1520,
+    "groups": {
+      "body": 1520
+    },
+    "glbBytes": 75236
+  },
+  "cityBus": {
+    "triangles": 1824,
+    "groups": {
+      "body": 1824
+    },
+    "glbBytes": 79412
+  },
+  "dumpTruck": {
+    "triangles": 2328,
+    "groups": {
+      "bed": 448,
+      "body": 1880
+    },
+    "glbBytes": 115164
+  },
+  "mixer": {
+    "triangles": 2472,
+    "groups": {
+      "body": 2472
+    },
+    "glbBytes": 118540
+  },
+  "snowplow": {
+    "triangles": 1876,
+    "groups": {
+      "body": 1876
+    },
+    "glbBytes": 97928
   },
   "tractor": {
-    "triangles": 940,
+    "triangles": 1728,
     "groups": {
-      "body": 940
+      "body": 1728
     },
-    "glbBytes": 50608
+    "glbBytes": 91660
   },
   "elk": {
-    "triangles": 2472,
+    "triangles": 2584,
     "groups": {
       "body": 480,
       "head": 1240,
-      "leg0": 188,
-      "leg1": 188,
-      "leg2": 188,
-      "leg3": 188
+      "leg0": 216,
+      "leg1": 216,
+      "leg2": 216,
+      "leg3": 216
     },
-    "glbBytes": 67192
+    "glbBytes": 71432
   },
   "moose": {
-    "triangles": 2632,
+    "triangles": 2904,
     "groups": {
       "body": 480,
-      "head": 1400,
-      "leg0": 188,
-      "leg1": 188,
-      "leg2": 188,
-      "leg3": 188
+      "head": 1560,
+      "leg0": 216,
+      "leg1": 216,
+      "leg2": 216,
+      "leg3": 216
     },
-    "glbBytes": 72040
+    "glbBytes": 77160
   },
   "bear": {
-    "triangles": 2312,
+    "triangles": 2600,
     "groups": {
-      "body": 480,
+      "body": 560,
       "head": 1080,
-      "leg0": 188,
-      "leg1": 188,
-      "leg2": 188,
-      "leg3": 188
+      "leg0": 240,
+      "leg1": 240,
+      "leg2": 240,
+      "leg3": 240
     },
-    "glbBytes": 44984
+    "glbBytes": 43956
   },
   "bighorn": {
-    "triangles": 2256,
+    "triangles": 2368,
     "groups": {
       "body": 240,
       "head": 1264,
-      "leg0": 188,
-      "leg1": 188,
-      "leg2": 188,
-      "leg3": 188
+      "leg0": 216,
+      "leg1": 216,
+      "leg2": 216,
+      "leg3": 216
     },
-    "glbBytes": 52816
+    "glbBytes": 57156
   },
   "wolf": {
-    "triangles": 1992,
+    "triangles": 2024,
     "groups": {
-      "body": 400,
-      "head": 840,
-      "leg0": 188,
-      "leg1": 188,
-      "leg2": 188,
-      "leg3": 188
+      "body": 480,
+      "head": 584,
+      "leg0": 240,
+      "leg1": 240,
+      "leg2": 240,
+      "leg3": 240
     },
-    "glbBytes": 43588
+    "glbBytes": 46848
   },
   "fox": {
-    "triangles": 1992,
+    "triangles": 2024,
     "groups": {
-      "body": 1152,
-      "head": 840
+      "body": 1440,
+      "head": 584
     },
-    "glbBytes": 45368
+    "glbBytes": 43292
   },
   "hare": {
-    "triangles": 1832,
+    "triangles": 2040,
     "groups": {
-      "body": 992,
+      "body": 1200,
       "head": 840
     },
-    "glbBytes": 45288
+    "glbBytes": 42656
   },
   "cow": {
-    "triangles": 2128,
+    "triangles": 2320,
     "groups": {
-      "body": 1232,
+      "body": 1424,
       "head": 896
     },
-    "glbBytes": 52912
+    "glbBytes": 61848
   },
   "sheep": {
-    "triangles": 2312,
+    "triangles": 2424,
     "groups": {
-      "body": 1472,
+      "body": 1584,
       "head": 840
     },
-    "glbBytes": 53112
+    "glbBytes": 57288
   },
   "cone": {
     "triangles": 160,
@@ -571,11 +571,11 @@
     "glbBytes": 173440
   },
   "gondolaParking": {
-    "triangles": 4920,
+    "triangles": 5272,
     "groups": {
-      "body": 4920
+      "body": 5272
     },
-    "glbBytes": 160848
+    "glbBytes": 176796
   },
   "chalet": {
     "triangles": 1052,
@@ -695,13 +695,13 @@
     "glbBytes": 53448
   },
   "excavator": {
-    "triangles": 1620,
+    "triangles": 2204,
     "groups": {
-      "body": 1152,
+      "body": 1736,
       "boom": 156,
       "bucket": 224,
       "stick": 88
     },
-    "glbBytes": 72248
+    "glbBytes": 96504
   }
 }

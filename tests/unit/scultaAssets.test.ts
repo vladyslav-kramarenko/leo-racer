@@ -42,6 +42,42 @@ describe('Sculta baked assets', () => {
     }
     expect(after).toBeLessThan(before);
   }, 20000);
+  it('keeps the polished traffic within the original single-model budget and has readable painted cabins', () => {
+    const kinds = Object.keys(HALF_WIDTH) as TrafficKind[];
+    const legacy = buildTrafficGeometries(kinds);
+    const polished = buildScultaTraffic(kinds);
+    let before = 0, after = 0;
+    for (const kind of kinds) {
+      const previous = legacy.get(kind)![0], next = polished.get(kind)![0];
+      before += triangles(previous); after += triangles(next);
+      // A recognisable blue windshield and light-coloured lamps, not a dark glass block.
+      expect(catalog[kind].groups.body.palette, kind).toContain('#77aaca');
+      expect(catalog[kind].groups.body.palette, kind).toContain('#fff1bd');
+      const normals = next.getAttribute('normal');
+      for (let i = 0; i < normals.count; i++) {
+        expect(Math.hypot(normals.getX(i), normals.getY(i), normals.getZ(i))).toBeCloseTo(1, 1);
+      }
+      legacy.get(kind)!.forEach(g => g.dispose()); polished.get(kind)!.forEach(g => g.dispose());
+    }
+    expect(after).toBeLessThan(before);
+  });
+  it('has an elevated tapered mixer drum and a separate tread palette on the tractor', () => {
+    const g = buildScultaTraffic(['mixer']).get('mixer')![0];
+    const pos = g.getAttribute('position'), col = g.getAttribute('color');
+    const drumColor = new THREE.Color('#ee893b');
+    const points: { y: number; z: number }[] = [];
+    for (let i = 0; i < pos.count; i++) {
+      if (Math.abs(col.getX(i)-drumColor.r)+Math.abs(col.getY(i)-drumColor.g)+Math.abs(col.getZ(i)-drumColor.b)<.002) {
+        points.push({y:pos.getY(i),z:pos.getZ(i)});
+      }
+    }
+    expect(points.length).toBeGreaterThan(40);
+    const front = Math.min(...points.map(p=>p.z)), rear = Math.max(...points.map(p=>p.z));
+    const mean = (list: typeof points) => list.reduce((sum,p)=>sum+p.y,0)/list.length;
+    expect(mean(points.filter(p=>p.z>rear-(rear-front)*.19)) - mean(points.filter(p=>p.z<front+(rear-front)*.19))).toBeGreaterThan(.2);
+    expect(catalog.tractor.groups.body.palette).toContain('#3b4149');
+    g.dispose();
+  });
   it('recolors the paint and preserves the identical two safe police flash frames', () => {
     const cars=buildScultaTraffic(['car']).get('car')!;
     expect(Array.from(cars[0].getAttribute('color').array)).not.toEqual(Array.from(cars[1].getAttribute('color').array));

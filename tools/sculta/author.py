@@ -12,6 +12,10 @@ DARK='#343940'
 RUBBER='#252b32'
 METAL='#bcc8ce'
 GLASS='#426b80'
+TOY_GLASS='#77aaca'
+GLASS_TRIM='#354b57'
+CHROME='#e0e5e7'
+TIRE_EDGE='#3b4149'
 LIGHT='#fff1bd'
 TAIL='#df493e'
 WHITE='#f7f3e9'
@@ -22,29 +26,36 @@ def xyz(x,y,z): return fmt(x,-z,y)
 def rgb(c): return fmt(*(int(c[i:i+2],16)/255 for i in (1,3,5)))
 class Model:
  def __init__(self,name):
-  self.name=name; self.lines=['units("m")']; self.parts={}; self.group='body'
- def add(self,shape,c):
-  n=len(self.lines); self.lines.append(f'{self.group}__{n:03d} = {shape} | color{rgb(c)}')
+  self.name=name; self.lines=['units("m")']; self.parts={}; self.group='body'; self.smooth=set(); self.polished=False
+ def add(self,shape,c,smooth=False):
+  n=len(self.lines); name=f'{self.group}__{n:03d}'; self.lines.append(f'{name} = {shape} | color{rgb(c)}')
+  if smooth:self.smooth.add(name)
  def box(self,x,y,z,w,h,d,c,bevel=0):
   sh=f'box({w:.5f},{d:.5f},{h:.5f},at={xyz(x,y,z)})'
   if bevel: sh+=f' | bevel(vertical,{min(bevel,w*.24,d*.24):.5f})'
   self.add(sh,c)
  def ball(self,x,y,z,w,h,d,c,detail=1):
-  self.add(f'icosphere(1,subdiv={detail}) | scale{fmt(w,d,h)} | move{xyz(x,y,z)}',c)
+  self.add(f'icosphere(1,subdiv={detail}) | scale{fmt(w,d,h)} | move{xyz(x,y,z)}',c,self.polished and detail>=1)
  def cyl(self,x,y,z,r,h,c,axis='z',segs=12):
-  self.add(f'cyl({r},{h},segs={segs},axis={axis},at={xyz(x,y,z)})',c)
+  self.add(f'cyl({r},{h},segs={segs},axis={axis},at={xyz(x,y,z)})',c,self.polished and segs>=10)
  def frustum(self,x,y,z,r0,r1,h,c,segs=10):
   self.add(f'cone({r0},{r1},{h},segs={segs}) | align(z,center,0) | move{xyz(x,y,z)}',c)
  def tube(self,pts,r,c):
   self.add('tube(['+','.join(xyz(*p) for p in pts)+f'],r={r})',c)
- def hull(self,levels,c):
+ def hull(self,levels,c,rounded=False):
   # horizontal chamfered sections: (height,width,front z,rear z,corner).
   rings=[]
   for y,w,f,b,k in levels:
    a=w/2; k=min(k,a*.4,(b-f)*.2)
-   pts=[(-a+k,-b),(a-k,-b),(a,-b+k),(a,-f-k),(a-k,-f),(-a+k,-f),(-a,-f-k),(-a,-b+k)]
+   if rounded:
+    pts=[]
+    for cx,cz,start in [(a-k,-b+k,-90),(a-k,-f-k,0),(-a+k,-f-k,90),(-a+k,-b+k,180)]:
+     for j in range(3):
+      angle=math.radians(start+j*45)
+      pts.append((cx+k*math.cos(angle),cz+k*math.sin(angle)))
+   else:pts=[(-a+k,-b),(a-k,-b),(a,-b+k),(a,-f-k),(a-k,-f),(-a+k,-f),(-a,-f-k),(-a,-b+k)]
    rings.append(f'({y},['+','.join(fmt(*p) for p in pts)+'])')
-  self.add('loft(['+','.join(rings)+'],exact=true)',c)
+  self.add('loft(['+','.join(rings)+'],exact=true)',c,self.polished and rounded)
  def profile(self,pts,x,width,c):
   # extrusion of side-view shape, Sculta (x,y,z) -> rotate to make z of extrusion game x.
   self.add('extrude2d(['+','.join(fmt(-z,y) for y,z in pts)+f'],{-width/2},{width/2}) | rot(0,0,90) | rot(0,90,0) | move{xyz(x,0,0)}',c)
@@ -53,57 +64,113 @@ class Model:
   if pivot is not None: self.parts[g]={'pivot':pivot,'anim':anim}
  def write(self,path): path.write_text('\n'.join(self.lines)+'\n')
 
+def tire(m,x,z,r,width,rim=METAL,tread=False):
+ # Rounded sidewalls, dark tread and inset contrasting hub; all one baked mesh.
+ m.add(f'revolve([(0,0),({r*.85},0),({r},{width*.18}),({r},{width*.82}),({r*.85},{width}),(0,{width})],segs=10) | rot(0,90,0) | move'+xyz(x-width/2,r,z),RUBBER,True)
+ side=math.copysign(1,x)
+ m.cyl(x+side*width*.48,r,z,r*.64,.055,rim,'x',10)
+ m.cyl(x+side*(width*.5+.036),r,z,r*.25,.035,'#74838c','x',8)
+ if tread:
+  for i in range(10):
+   a=math.tau*i/10
+   m.add(f'box({width*.91},.13,.10) | rot({math.degrees(a):.4f},0,0) | move'+xyz(x,r+r*.975*math.cos(a),z+r*.975*math.sin(a)),TIRE_EDGE)
+
 def wheels(m,w,l,r=.43,axles=None):
  for z in axles or [-l*.31,l*.31]:
   for side in [-1,1]:
-   x=side*(w/2-.17)
-   m.cyl(x,r,z,r,.30,RUBBER,'x',14)
-   m.cyl(x+side*.16,r,z,r*.64,.055,METAL,'x',12)
-   m.cyl(x+side*.195,r,z,r*.22,.035,'#74838c','x',8)
+   if m.polished:tire(m,side*(w/2-.12),z,r,.30)
+   else:
+    x=side*(w/2-.17)
+    m.cyl(x,r,z,r,.30,RUBBER,'x',14)
+    m.cyl(x+side*.16,r,z,r*.64,.055,METAL,'x',12)
+    m.cyl(x+side*.195,r,z,r*.22,.035,'#74838c','x',8)
 
-def lamps(m,w,l,y):
- for s in [-1,1]:
-  m.box(s*w*.34,y,-l/2,.28,.17,.045,LIGHT,.04)
-  m.box(s*w*.38,y+.025,l/2,.19,.22,.045,TAIL,.025)
- m.box(0,y-.18,-l/2+.025,w*.94,.13,.13,DARK,.04)
- m.box(0,y-.18,l/2-.025,w*.94,.13,.13,DARK,.04)
- m.box(0,y-.06,-l/2-.03,w*.36,.14,.035,'#505a60',.02)
+def lamps(m,w,l,y,front=None,rear=None):
+ front=-l/2 if front is None else front
+ rear=l/2 if rear is None else rear
+ for side in [-1,1]:
+  x=side*w*.34
+  m.box(x,y,front-.018,w*.19,.22,.075,LIGHT,.04)
+  m.box(side*w*.43,y-.012,front-.04,.085,.13,.035,'#ed9d35')
+  m.box(side*w*.38,y+.045,rear+.035,.19,.22,.06,TAIL,.025)
+ m.box(0,y-.24,front+.025,w*.96,.19,.20,DARK,.07)
+ m.box(0,y-.24,rear-.025,w*.96,.19,.20,DARK,.07)
+ m.box(0,y-.035,front-.035,w*.30,.18,.055,GLASS_TRIM,.025)
+ m.box(0,y-.04,front-.072,w*.26,.031,.025,CHROME)
+
+def mirrors(m,w,y,z):
+ for side in [-1,1]:
+  m.box(side*w*.52,y-.055,z,.18,.055,.07,DARK)
+  m.box(side*w*.57,y,z,.14,.18,.17,GLASS_TRIM,.035)
+  m.box(side*w*.57,y,z+.095,.10,.12,.025,CHROME)
 
 def glass(m,w,front,rear,y,h,n=2):
+ # Individually framed panes with enough body colour between them at road scale.
  for side in [-1,1]:
   for j in range(n):
-   seg=(rear-front)/n
-   m.box(side*(w/2+.012),y,front+seg*(j+.5),.035,h,seg*.85,GLASS,.008)
- m.box(0,y,front-.012,w*.83,h,.04,GLASS,.03)
- m.box(0,y,rear+.012,w*.76,h,.04,GLASS,.03)
+   seg=(rear-front)/n;z=front+seg*(j+.5)
+   m.box(side*(w/2+.021),y,z,.045,h*.87,seg*.77,TOY_GLASS,.015)
+ for z,sign in [(front,-1),(rear,1)]:
+  m.box(0,y,z+sign*.015,w*.86,h,.07,GLASS_TRIM,.03)
+  m.box(0,y,z+sign*.058,w*.77,h*.81,.035,TOY_GLASS,.018)
+ m.box(0,y,front-.085,.045,h*.79,.025,GLASS_TRIM,.005)
+
 def cab(m,w,f,b,base,top,c,n=2):
- m.hull([(base,w,f,b,.16),(top-.13,w*.91,f+.13,b-.16,.16),(top,w*.84,f+.17,b-.20,.16)],GLASS)
- m.box(0,top-.035,(f+b)/2,w*.87,.11,(b-f)*.85,c,.12)
+ # Sloped windshield, coloured sill and rounded roof; not a dark glass cube.
+ g=top-base;roof=top-g*.18
+ m.hull([(base,w,f,b,.14),(roof,w*.93,f+.15,b-.15,.15)],TOY_GLASS)
+ m.hull([(base-.07,w*.96,f+.02,b-.02,.14),(base+.10,w*.99,f,b,.16)],c)
+ m.hull([(roof-.025,w*.94,f+.14,b-.13,.15),(top,w*.84,f+.25,b-.24,.14)],c,True)
  for side in [-1,1]:
   for j in range(n+1):
-   z=f+.13+(b-f-.26)*j/n
-   m.tube([(side*w*.485,base+.065,z),(side*w*.43,top-.09,z)],.032,c)
- m.box(0,base+.065,(f+b)/2,w*.99,.13,b-f,c,.12)
+   z=f+.10+(b-f-.20)*j/n
+   upper=f+.19+(b-f-.37)*j/n
+   m.box(side*w*.471,(base+roof)*.5,z+(upper-z)*.5,.085,roof-base,.095,c)
+ # Windshield centre division on tall trucks/cabs.
+ if g>.63:
+  m.tube([(0,base+.10,f-.006),(0,roof-.035,f+.14)],.025,GLASS_TRIM)
 
 def van(m,w,l,h,color,n=3):
- m.hull([(.38,w*.87,-l*.48,l*.48,.16),(.60,w,-l/2,l/2,.18),(h-.2,w,-l/2+.02,l/2-.04,.18),(h,w*.88,-l/2+.22,l/2-.2,.20)],color)
- glass(m,w,-l/2+.025,l/2-.035,h*.77,h*.26,n)
- m.box(0,h*.45,0,w+.025,.12,l*.97,'#dddcd0',.07)
+ f=-l/2;b=l/2
+ m.hull([(.34,w*.82,f+.18,b-.16,.19),(.55,w*.96,f+.03,b-.03,.24),(.85,w,f,b,.24),(h-.30,w,f+.04,b-.04,.25),(h-.10,w*.96,f+.16,b-.13,.23),(h,w*.80,f+.27,b-.24,.20)],color,True)
+ glass(m,w,f+.012,b-.012,h*.73,h*.30,n)
+ m.box(0,h*.415,0,w+.035,.12,l*.965,'#e2e1d8',.06)
  wheels(m,w,l,.42 if l<6 else .55)
- lamps(m,w,l,.95)
+ lamps(m,w,l,h*.34)
+ mirrors(m,w,h*.70,f+.53)
+ for side in [-1,1]:
+  m.box(side*(w/2+.025),h*.50,f+l*.35,.045,.06,.23,DARK)
+ # Rear split-door seam and latch, useful from the player's chase camera.
+ m.box(0,h*.43,b+.012,.037,h*.32,.03,GLASS_TRIM)
+ m.box(.17,h*.46,b+.035,.18,.06,.038,CHROME)
+
 def truck(m,w,l,c):
- m.box(0,.84,0,w*.87,.42,l*.96,DARK,.08)
- cab(m,w,-l/2,-l/2+1.65,1.05,2.8,c,1)
- wheels(m,w,l,.55,[-l*.30,l*.23,l*.38]); lamps(m,w,l,1.4)
+ f=-l/2;b=f+1.70
+ m.box(0,.82,0,w*.84,.40,l*.96,DARK,.08)
+ m.hull([(.86,w*.89,f+.16,b-.08,.18),(1.15,w,f,b,.22),(1.78,w*.99,f+.035,b,.18)],c,True)
+ cab(m,w*.96,f+.06,b,1.72,2.83,c,1)
+ wheels(m,w,l,.55,[-l*.30,l*.23,l*.38])
+ lamps(m,w,l,1.35)
+ m.box(0,1.52,f-.012,w*.42,.29,.05,GLASS_TRIM,.035)
+ for y in [1.46,1.56]:m.box(0,y,f-.047,w*.35,.025,.025,CHROME,.004)
+ mirrors(m,w,2.12,f+.35)
+ for side in [-1,1]:
+  x=side*w*.43
+  m.box(x,.87,b-.14,.38,.13,.65,METAL,.045)
+  m.box(x,1.14,b+.47,.35,.36,.81,'#8e9ba1',.06)
+  m.box(side*w*.50,1.56,b-.34,.05,.065,.22,GLASS_TRIM)
+  # One rear axle mudguard and painted front fender per side.
+  m.box(side*w*.43,1.14,l*.31,.46,.13,l*.36,GLASS_TRIM,.04)
+
 
 def vehicles():
  out={}
  for kind,w,l,h in [('car',1.84,4,1.65),('sportsCar',1.95,4.60,1.16),('alpineSuv',2.10,4.75,2.05),('police',2.01,4.8,2.12),('bcPolice',2.01,4.8,2.12),('pickup',1.95,5,2.05),('skiPickup',2.12,5.1,2.05)]:
-  m=Model(kind); out[kind]=m
+  m=Model(kind); m.polished=True; out[kind]=m
   sport=kind=='sportsCar'; pickup=kind in ['pickup','skiPickup']; suv=kind in ['alpineSuv','police','bcPolice']
   paint=WHITE if kind in ['police','bcPolice'] else PAINT
   y=.69 if sport else .86 if pickup or suv else .70
-  m.hull([(.32,w*.90,-l*.46,l*.46,.15),(.52,w,-l*.5,l*.5,.24),(y+.22,w*.98,-l*.5+.06,l*.5-.06,.24),(y+.30,w*.87,-l*.43,l*.43,.20)],paint)
+  m.hull([(.32,w*.90,-l*.46,l*.46,.15),(.52,w,-l*.5,l*.5,.24),(y+.22,w*.98,-l*.5+.06,l*.5-.06,.24),(y+.30,w*.87,-l*.43,l*.43,.20)],paint,True)
   f=-l*.25; b=.12 if pickup else l*(.43 if suv else .29)
   cab(m,w*.91,f,b,y+.18,h,paint,1 if pickup or sport else 2)
   if pickup:
@@ -127,9 +194,10 @@ def vehicles():
    m.box(0,h+.07,0,1.38,.10,.38,DARK,.03)
   wheels(m,w-.035,l,.34 if sport else .45 if suv or pickup else .38)
   lamps(m,w,l,.68 if sport else .98 if pickup or suv else .78)
-  for s in [-1,1]: m.box(s*w*.48,y+.22,f-.06,.16,.13,.23,DARK,.03)
+  mirrors(m,w,y+.34,f+.11)
+  for s in [-1,1]:m.box(s*w*.497,y+.12,f+.48,.045,.065,.22,DARK)
  for kind,w,l,h,n in [('van',2.0,4.8,2.35,3),('camper',2.04,4.80,2.42,2),('canoeVan',2.0,4.85,2.35,3),('parkShuttle',2.08,5.8,2.8,3),('cityBus',2.50,10,3.1,6)]:
-  m=Model(kind);out[kind]=m
+  m=Model(kind);m.polished=True;out[kind]=m
   c=WHITE if kind in ['camper','cityBus','parkShuttle'] else PAINT
   van(m,w,l,h,c,n)
   if kind in ['cityBus','parkShuttle','camper']:
@@ -144,8 +212,8 @@ def vehicles():
    m.hull([(h,1.58,-1.4,1.2,.22),(h+.42,1.37,-1.0,1.1,.20)],'#e0d9c4')
   if kind=='parkShuttle': m.box(0,h-.29,-l/2-.03,1.45,.20,.04,'#27745a',.03)
  for kind in ['dumpTruck','mixer','snowplow']:
-  m=Model(kind);out[kind]=m; w,l=(2.40,5.3) if kind=='dumpTruck' else (2.42,6.0)
-  truck(m,w,l,'#ec9350' if kind=='dumpTruck' else WHITE if kind=='mixer' else '#efb72b')
+  m=Model(kind);m.polished=True;out[kind]=m; w,l=(2.40,5.3) if kind=='dumpTruck' else (2.42,6.0)
+  truck(m,w,l,'#ec9350' if kind=='dumpTruck' else '#e9e5d5' if kind=='mixer' else '#efb72b')
   if kind=='dumpTruck':
    m.select('bed',[0,1.17,2.12],{'type':'swing','axis':'x','amplitude':.20,'speed':.35,'bias':.20})
    m.box(0,1.3,.82,2.44,.20,3.3,'#e9b43d',.08)
@@ -153,27 +221,55 @@ def vehicles():
     m.box(s*1.15,1.85,.82,.16,1.10,3.3,'#dd9f2a',.06)
     for z in [-.30,.48,1.26,2.04]: m.box(s*1.24,1.84,z,.10,.88,.10,'#f4c34b',.01)
    for z in [-.74,2.42]: m.box(0,1.83,z,2.28,1.0,.15,'#deaa3b',.03)
+   for side in [-1,1]:m.box(side*1.15,2.41,.82,.23,.12,3.36,'#f9cc60',.025)
+   m.box(0,2.42,2.42,2.31,.12,.19,'#f9cc60',.025)
+   m.select('body')
+   m.tube([(0,.98,-.12),(0,1.31,.55)],.13,GLASS_TRIM)
+   m.tube([(0,1.15,.22),(0,1.35,.72)],.075,CHROME)
+   m.box(0,1.27,2.54,1.72,.15,.10,DARK,.025)
   elif kind=='mixer':
-   m.add('revolve([(0,0),(.65,0),(1.12,.80),(1.15,2.4),(.56,3.35),(0,3.35)],segs=14) | rot(90,0,0) | move'+xyz(0,2.29,-.70),'#ed8e38')
-   # Drum ring and rear chute.
-   m.cyl(0,2.29,.72,1.17,.16,WHITE,'y',14)
-   m.box(0,1.52,2.68,.50,.12,1.1,METAL,.05)
-   m.box(.90,1.28,2.02,.19,.40,.85,DARK,.03)
+   # Closed tapered drum, elevated loading end, painted bands following the SAME axis.
+   angle=76; origin=(0,2.01,-.82)
+   def drum(profile,c):
+    m.add('revolve(['+','.join(fmt(*p) for p in profile)+f'],segs=16) | rot({angle},0,0) | move'+xyz(*origin),c,True)
+   drum([(0,0),(.58,0),(.80,.30),(1.02,.74),(1.13,1.13),(1.13,1.68),(.87,2.35),(.57,3.10),(.39,3.29),(0,3.29)],'#ee893b')
+   drum([(0,.87),(1.073,.87),(1.12,1.02),(0,1.02)],WHITE)
+   drum([(0,1.72),(1.124,1.72),(1.07,1.86),(0,1.86)],WHITE)
+   # Drum cradle, rear hopper, open chute and ladder.
+   m.box(0,1.18,.50,1.55,.34,2.30,'#6f7980',.09)
+   m.hull([(1.66,1.05,2.12,2.70,.08),(2.73,1.18,2.27,2.91,.12)],METAL,True)
+   m.hull([(2.66,.64,2.30,2.78,.04),(2.70,1.01,2.22,2.96,.08),(2.80,1.10,2.18,3.03,.08)],GLASS_TRIM,True)
+   m.add('box(.44,1.02,.12) | rot(26,0,0) | move'+xyz(0,1.81,3.10),METAL)
+   for side in [-1,1]:m.add('box(.07,1.02,.22) | rot(26,0,0) | move'+xyz(side*.24,1.88,3.10),'#8a9ba3')
+   for x in [.88,1.13]:m.tube([(x,1.13,2.35),(x,2.80,2.35)],.038,DARK)
+   for y in [1.27,1.60,1.93,2.26,2.59]:m.box(1.005,y,2.35,.28,.05,.07,CHROME)
   else:
    m.box(0,1.67,.88,2.18,1.2,3.0,'#d6a226',.12)
    m.box(0,.44,-3.18,2.92,.68,.29,'#f1a92e',.07)
    m.box(0,.15,-3.19,2.92,.12,.34,DARK,.03)
    m.box(0,2.98,-2.0,.55,.16,.27,'#eaa325',.035)
- m=Model('tractor');out['tractor']=m
- m.box(0,.9,-.12,1.52,.55,2.7,'#4c8950',.10)
- m.hull([(1.0,1.27,-1.9,-.15,.10),(1.65,1.06,-1.78,-.16,.10)],'#579d53')
- cab(m,1.35,-.14,1.13,1.2,2.72,'#498848',1)
+ m=Model('tractor');m.polished=True;out['tractor']=m
+ m.box(0,.85,-.12,1.48,.5,2.7,'#345d3b',.10)
+ m.hull([(.98,1.28,-1.90,-.15,.14),(1.44,1.28,-1.87,-.15,.17),(1.66,1.06,-1.78,-.16,.17),(1.72,.90,-1.64,-.19,.14)],'#61a755',True)
+ m.hull([(1.38,1.40,-.14,1.30,.12),(1.62,1.40,-.14,1.30,.15)],'#4a8a49',True)
+ cab(m,1.36,-.08,1.20,1.59,2.76,'#438545',1)
+ m.box(0,1.30,-1.92,.79,.34,.075,GLASS_TRIM,.055)
+ for y in [1.18,1.29,1.40]:m.box(0,y,-1.97,.63,.035,.035,'#9ba69c',.005)
  for z,r in [(-1.28,.46),(.92,.79)]:
-  for s in [-1,1]:
-   m.cyl(s*(.86 if r>.5 else .72),r,z,r,.38,RUBBER,'x',14)
-   m.cyl(s*(1.07 if r>.5 else .92),r,z,r*.61,.06,'#e9bf44','x',12)
- m.cyl(.52,1.96,-.65,.055,.91,DARK,'z',8)
- lamps(m,1.25,3.78,1.3)
+  for side in [-1,1]:
+   x=side*(.86 if r>.5 else .72)
+   tire(m,x,z,r,.43,'#efc542',r>.5)
+   if r>.5:
+    # Rounded raised rear fender, dark steps and yellow hub.
+    m.profile([(1.24,z-.77),(1.53,z-.54),(1.72,z-.22),(1.72,z+.30),(1.56,z+.59),(1.28,z+.78),(1.27,z+.56),(1.45,z+.35),(1.55,z+.17),(1.55,z-.16),(1.43,z-.40),(1.24,z-.56)],x,.47,'#4b9149')
+ m.cyl(.48,1.97,-.73,.055,.80,DARK,'z',8)
+ m.box(.48,2.39,-.73,.15,.07,.15,DARK,.02)
+ for side in [-1,1]:
+  m.box(side*.71,.83,.05,.28,.10,.48,METAL,.035)
+  m.box(side*.55,1.40,-1.90,.29,.20,.07,LIGHT,.04)
+  m.box(side*.49,1.40,1.29,.20,.18,.06,TAIL,.025)
+ mirrors(m,1.36,2.29,-.04)
+ m.box(0,.60,1.67,.24,.17,.45,DARK,.045)
  return out
 
 def animals():
@@ -190,18 +286,24 @@ def animals():
  'cow':(.53,.48,.98,1.10,.34,1.35,-1.05,'#f2eee2','#e7a4a2'),
  'sheep':(.52,.50,.71,.89,.23,1.10,-.75,'#faf3df','#45423e')}
  for k,(w,h,l,y,hr,hy,hz,c,muzzle) in specs.items():
-  m=Model(k);out[k]=m
+  m=Model(k);m.polished=True;out[k]=m
   m.ball(0,y,0,w,h,l,c,2 if k in ['elk','bear','moose'] else 1)
-  m.ball(0,y-.1,-l*.15,w*.85,h*.80,l*.68,c,1)
+  m.ball(0,y-.06,-l*.36,w*.86,h*.88,l*.57,c,1)
+  if k=='bear':m.ball(0,y+.10,-l*.49,w*.81,h*.92,l*.50,c,1)
+  if k in ['fox','wolf']:m.ball(0,y-.15,-l*.24,w*.75,h*.80,l*.62,muzzle,1)
   if k=='sheep':
    for x in [-.28,.28]:
     for z in [-.38,0,.38]: m.ball(x,y+.15,z,.30,.31,.34,'#eee5d1',1)
   if k=='cow':
    for x,z in [(-.43,.33),(.43,-.36),(.26,.58)]:m.ball(x,y+.16,z,.15,.30,.35,'#343335')
   m.ball(0,y+.05,l*.88,w*.30,h*.34,l*.29,c)
-  if k in ['wolf','fox']:
-   m.ball(0,y-.06,l*1.14,w*.66,h*.55,l*.57,c)
-   m.ball(0,y-.07,l*1.47,w*.44,h*.38,l*.24,muzzle)
+  if k=='cow':m.ball(0,y-h*.78,l*.42,.27,.18,.33,'#dfaaa1',1)
+  if k=='fox':
+   m.ball(0,y-.03,l*1.21,w*.87,h*.73,l*.69,c,1)
+   m.ball(0,y-.02,l*1.72,w*.58,h*.52,l*.30,muzzle,1)
+  if k=='wolf':
+   m.ball(0,y-.12,l*1.24,w*.52,h*.43,l*.63,c,1)
+   m.ball(0,y-.15,l*1.67,w*.34,h*.29,l*.24,'#59626a',1)
   ground=max(.14,y-h*.70);moving=k in ['elk','moose','bear','bighorn','wolf']
   for i,(s,zs) in enumerate([(s,zs) for s in [-1,1] for zs in [-1,1]]):
    x=s*w*.59; z=zs*l*.65
@@ -209,26 +311,38 @@ def animals():
    r=w*(.29 if k=='bear' else .22)
    m.ball(x,ground*.68,z,r,ground*.41,r*1.25,c)
    m.ball(x,ground*.29,z+.06,r*.75,ground*.34,r*.90,c if k=='bear' else '#66584a')
-   m.box(x,.075,z-.06,r*1.78,.15,r*2.45,'#383637',.035)
+   if k in ['bear','wolf','fox','hare']:m.ball(x,.10,z-.08,r*1.1,.10,r*1.62,c,1)
+   else:
+    m.box(x,.075,z-.06,r*1.78,.15,r*2.45,'#383637',.035)
+    m.box(x,.085,z-r*.98,r*.10,.13,r*.25,'#66584a',.005)
    m.select('body')
   m.select('head',[0,hy-.12,hz+.15],{'type':'swing','axis':'y','amplitude':.16,'speed':.62})
   neckc=muzzle if k=='wolf' else c
   m.ball(0,(y+hy)*.5,hz*.65,w*.61,max(hr*.8,(hy-y)*.82),hr*.89,neckc)
   m.ball(0,hy,hz,hr,hr*.88,hr*.99,c if k!='sheep' else muzzle,2 if k=='bear' else 1)
-  m.ball(0,hy-hr*.24,hz-hr*.68,hr*.76,hr*.47,hr*.72,muzzle)
-  m.ball(0,hy-hr*.13,hz-hr*1.31,hr*.31,hr*.18,hr*.16,'#302c2b',1)
+  nose_length=1.10 if k in ['moose','elk','wolf','fox','cow'] else .70
+  m.ball(0,hy-hr*.22,hz-hr*.75,hr*.74,hr*.49,hr*nose_length,muzzle,1)
+  m.ball(0,hy-hr*.13,hz-hr*(.75+nose_length*.92),hr*.31,hr*.18,hr*.16,'#302c2b',1)
   for s in [-1,1]:
    m.ball(s*hr*.71,hy+hr*.18,hz-hr*.50,hr*.19,hr*.20,hr*.12,'#302b29',1)
    m.ball(s*hr*.72,hy+hr*.23,hz-hr*.60,hr*.055,hr*.055,hr*.035,WHITE,0)
-   eh=hr*(1.8 if k=='hare' else .72 if k in ['fox','wolf'] else .38)
-   m.ball(s*hr*.67,hy+hr*.76+eh*.5,hz+hr*.28,hr*.29,eh,hr*.25,c,1)
-   m.ball(s*hr*.67,hy+hr*.76+eh*.45,hz+hr*.09,hr*.16,eh*.71,hr*.10,'#d9aaa0',1)
+   if k in ['fox','wolf']:
+    eh=hr*(1.0 if k=='fox' else .82)
+    # Pointed ears instead of hare-like oval ears; front inner ear is smaller.
+    m.add(f'cone({hr*.43},.015,{eh},segs=5) | scale(1,.53,1) | move'+xyz(s*hr*.70,hy+hr*.57,hz+hr*.22),c)
+    m.add(f'cone({hr*.25},.01,{eh*.66},segs=5) | scale(1,.24,1) | move'+xyz(s*hr*.70,hy+hr*.67,hz+hr*.03),'#d9aaa0')
+   else:
+    eh=hr*(1.8 if k=='hare' else .38)
+    m.ball(s*hr*.67,hy+hr*.76+eh*.5,hz+hr*.28,hr*.29,eh,hr*.25,c,1)
+    m.ball(s*hr*.67,hy+hr*.76+eh*.45,hz+hr*.09,hr*.16,eh*.71,hr*.10,'#d9aaa0',1)
    if k in ['elk','moose']:
     horn='#d7c39a'; root=(s*hr*.68,hy+hr*.66,hz+.13); joint=(s*(hr+.29),hy+.57,hz+.20); tip=(s*(hr+.65),hy+1.02,hz+.32)
     m.tube([root,joint,tip],.052,horn)
     for j in range(3):
      m.tube([(s*(hr+.26+j*.13),hy+.49+j*.16,hz+.19),(s*(hr+.32+j*.16),hy+.88+j*.20,hz-.12+j*.10)],.028,horn)
-    if k=='moose':m.ball(s*(hr+.47),hy+.87,hz+.27,.38,.19,.10,horn)
+    if k=='moose':
+     m.ball(s*(hr+.51),hy+.85,hz+.25,.47,.29,.14,horn,1)
+     m.ball(s*(hr+.67),hy+1.05,hz+.22,.16,.23,.12,horn,1)
    if k=='bighorn':
     pts=[(s*(hr+.04),hy+.09+.26*math.sin(a),hz+.05+.27*math.cos(a)) for a in [i*math.pi/5 for i in range(9)]]
     m.tube(pts,.085,'#d5bb91')
@@ -371,20 +485,26 @@ def props():
  return out
 
 def excavator():
- m=Model('excavator')
+ m=Model('excavator');m.polished=True
  for s in [-1,1]:
-  m.box(s*1.08,.39,0,.80,.78,3.52,RUBBER,.16)
+  m.profile([(.08,-1.40),(.27,-1.75),(.55,-1.75),(.79,-1.42),(.79,1.42),(.55,1.75),(.27,1.75),(.08,1.40)],s*1.08,.80,RUBBER)
+  m.box(s*1.08,.40,0,.82,.37,2.74,'#52595b',.08)
   for z in [-1.16,-.57,0,.57,1.16]:
    m.cyl(s*1.50,.37,z,.23,.10,METAL,'x',12)
+   m.cyl(s*1.56,.37,z,.09,.03,'#747d82','x',8)
   for z in [-1.45,-.96,-.48,0,.48,.96,1.45]:m.box(s*1.08,.795,z,.83,.06,.12,'#53585a',.015)
  m.box(0,.92,.06,2.18,.36,2.44,DARK,.09)
  m.cyl(0,1.16,.06,.79,.21,'#777c78','z',14)
- m.hull([(1.23,2.52,-1.18,1.53,.18),(1.94,2.49,-1.10,1.50,.18),(2.19,2.20,-.93,1.35,.18)],YELLOW)
+ m.hull([(1.23,2.52,-1.18,1.53,.18),(1.94,2.49,-1.10,1.50,.18),(2.19,2.20,-.93,1.35,.18)],YELLOW,True)
  m.box(-.58,2.48,-.47,1.14,1.31,1.24,YELLOW,.11)
- m.box(-.58,2.60,-1.106,1.00,.71,.05,GLASS,.035)
- m.box(-1.16,2.60,-.47,.05,.71,.91,GLASS,.015)
- m.box(-.01,2.60,-.47,.05,.71,.91,GLASS,.015)
+ m.box(-.58,2.60,-1.106,1.00,.71,.05,TOY_GLASS,.035)
+ m.box(-1.16,2.60,-.47,.05,.71,.91,TOY_GLASS,.015)
+ m.box(-.01,2.60,-.47,.05,.71,.91,TOY_GLASS,.015)
  m.box(-.58,3.16,-.47,1.28,.12,1.39,DARK,.06)
+ for y in [1.51,1.67,1.83]:m.box(.055,y,1.52,1.20,.065,.065,DARK,.012)
+ for z in [.49,.76,1.03]:m.box(1.235,1.68,z,.06,.35,.105,'#bc8727',.008)
+ m.box(-.58,2.29,-1.12,.70,.10,.05,LIGHT,.018)
+ m.box(-.58,2.61,-1.15,.055,.69,.04,DARK,.009)
  # Three linked mechanical pivots, each remains an instanced draw call.
  root=[.60,1.90,-.9]; elbow=[.60,4.10,-2.82]; wrist=[.60,2.0,-3.18]
  joints=[{'pivot':root,'amplitude':.13,'speed':.72,'phase':0},

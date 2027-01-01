@@ -11,10 +11,13 @@ if (!base || !output) throw new Error('Pass local DEV server URL and output dire
 await mkdir(output,{recursive:true});
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,headless:true,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 const rows=[];
+const worlds=process.env.SCULTA_WORLDS?.split(',') ?? ['construction','sea-to-sky','nature','winter','farm','city'];
+const [width,height]=(process.env.SCULTA_VIEWPORT ?? '640x360').split('x').map(Number);
+if(!Number.isInteger(width)||!Number.isInteger(height)||width<240||height<240)throw new Error('Invalid SCULTA_VIEWPORT');
 try {
- for (const world of ['construction','sea-to-sky','nature','winter','farm','city']) {
+ for (const world of worlds) {
   for (const asset of ['sculta','legacy']) {
-   const context=await browser.newContext({viewport:{width:640,height:360},deviceScaleFactor:1});
+   const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1});
    await context.addInitScript(({world})=>{
     window.localStorage.setItem('leo.settings',JSON.stringify({worldId:world,worldCatalogVersion:2, soundOn:false, trafficDensity:'busy',playTimeMinutes:15}));
     let n=12345;Math.random=()=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return n/4294967296;};

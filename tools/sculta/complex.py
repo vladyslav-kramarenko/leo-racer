@@ -43,10 +43,13 @@ def ring(m,x,y,z,r,minor,c,segs=16,rings=5,scale=(1,1,1),rot=(0,0,0)):
 def copy(m,src,at=(0,0,0),scale=1,rx=0,paint=None):
  # Named groups already flattened to one destination group; transform around model origin.
  for line in src.lines[1:]:
-  shape,color=line.split(' = ',1)[1].rsplit(' | color',1)
+  name,body=line.split(' = ',1)
+  shape,color=body.rsplit(' | color',1)
   if paint and color==rgb(PAINT): color=rgb(paint)
   n=len(m.lines)
-  m.lines.append(f'{m.group}__{n:03d} = {shape} | scale{fmt(scale,scale,scale)} | rot({rx:.5f},0,0) | move{xyz(*at)} | color{color}')
+  dest=f'{m.group}__{n:03d}'
+  m.lines.append(f'{dest} = {shape} | scale{fmt(scale,scale,scale)} | rot({rx:.5f},0,0) | move{xyz(*at)} | color{color}')
+  if name in src.smooth:m.smooth.add(dest)
 
 def pine(m,x,y,z,s=1,snow=False):
  m.cyl(x,y+1*s,z,.14*s,2*s,WOOD,'z',7)
