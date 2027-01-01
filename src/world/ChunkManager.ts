@@ -58,6 +58,7 @@ export class ChunkManager {
     bands: readonly GroundBand[] = [],
     wetRoad = false,
     private readonly crossingHalfWidth?: (index:number)=>number|undefined,
+    private readonly chunksAhead:number=CONFIG.world.chunksAhead,
   ) {
     const texture = createRoadTexture(preset);
     this.material = wetRoad
@@ -70,7 +71,7 @@ export class ChunkManager {
     ];
     this.roadIndex=indexPair(1);this.bandIndex=indexPair(this.strips.length);
 
-    const poolSize = CONFIG.world.chunksAhead + CONFIG.world.chunksBehind + 1;
+    const poolSize = this.chunksAhead + CONFIG.world.chunksBehind + 1;
     for (let slot = 0; slot < poolSize; slot++) {
       const chunk = this.createChunk(slot);
       this.chunks.push(chunk);
@@ -105,7 +106,7 @@ export class ChunkManager {
   update(progress: number): void {
     const current = Math.floor(progress / this.length);
     const min = current - CONFIG.world.chunksBehind;
-    const max = current + CONFIG.world.chunksAhead;
+    const max = current + this.chunksAhead;
     const present = new Set(this.chunks.map((c) => c.index));
     for (const chunk of this.chunks) {
       if (chunk.index >= min && chunk.index <= max) continue;

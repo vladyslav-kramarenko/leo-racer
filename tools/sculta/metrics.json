@@ -531,11 +531,16 @@
     "glbBytes": 14236
   },
   "pipeTrench": {
-    "triangles": 5196,
+    "triangles": 5308,
     "groups": {
-      "body": 5196
+      "body": 4792,
+      "boom": 124,
+      "bucket": 196,
+      "house": 96,
+      "soil": 20,
+      "stick": 80
     },
-    "glbBytes": 119884
+    "glbBytes": 128992
   },
   "quarry": {
     "triangles": 4764,
@@ -695,13 +700,15 @@
     "glbBytes": 53448
   },
   "excavator": {
-    "triangles": 2204,
+    "triangles": 2304,
     "groups": {
-      "body": 1736,
+      "body": 1384,
       "boom": 156,
       "bucket": 224,
+      "house": 432,
+      "soil": 20,
       "stick": 88
     },
-    "glbBytes": 96504
+    "glbBytes": 103492
   }
 }

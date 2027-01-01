@@ -1,3 +1,4 @@
+import { CONSTRUCTION_VIEW } from '../constructionView';
 import { DISTRICT_CYCLE, QUARRY_CHUNK, TRENCH_CHUNK } from '../constructionPlan';
 import type { GroundBand, PropKind, PropSpec, WorldPreset } from './types';
 
@@ -17,8 +18,8 @@ export const construction: WorldPreset = {
     top: '#5fb4ff',
     horizon: '#d9f0ff',
     fogColor: '#cde6f1',
-    fogNear: 100,
-    fogFar: 250,
+    fogNear: CONSTRUCTION_VIEW.fogNear,
+    fogFar: CONSTRUCTION_VIEW.fogFar,
     sunColor: '#fff4dc',
     sunIntensity: 2.2,
     hemiSky: '#cfeaff',
@@ -62,7 +63,7 @@ export const construction: WorldPreset = {
     ],
   },
   passengerFlypast: { altitude: 44, intervalSec: [42, 72] },
-  traffic: { enabled: true, vehicles: ['car', 'pickup', 'dumpTruck', 'mixer', 'van'] },
+  traffic: { enabled: true, vehicles: ['car', 'pickup', 'dumpTruck', 'mixer', 'van'], distantSpawn:{range:CONSTRUCTION_VIEW.spawnRange,recycleAhead:CONSTRUCTION_VIEW.recycleAhead,initialDistances:CONSTRUCTION_VIEW.initialDistances} },
   audio: {
     engineBaseHz: 52,
     ambience: { noiseLevel: 0.05, noiseCutoff: 700, events: ['clink'], eventInterval: [2.5, 7.5] },

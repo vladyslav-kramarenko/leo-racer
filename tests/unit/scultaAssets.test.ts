@@ -98,17 +98,21 @@ describe('Sculta baked assets', () => {
       m.parts!.forEach(p=>check(p.geometry));
     }
   });
-  it('has 3 linked excavator joints and actually animates instanced bucket position', () => {
+  it('has independently linked house, boom, stick, scoop and soil and animates the bucket', () => {
     const m=buildScultaProp('excavator')!;
-    expect(m.parts!.map(p=>p.anim.type)).toEqual(['chain','chain','chain']);
+    expect(m.parts!.map(p=>p.anim.type==='dig'?p.anim.part:null)).toEqual(['house','boom','stick','bucket','soil']);
     const preset=getPreset('construction'), road=new RoadGenerator(preset.road.curve);
     const props=new ObjectSpawner(road,{perChunk:[1,1],shoulderCones:0,items:[{kind:'excavator',weight:1,minDistance:12,maxDistance:12,scale:[1,1],maxPerChunk:1}]},1);
-    props.populate(0,0);
     const pool=(props as unknown as {pools: Map<string,{parts:{mesh:THREE.InstancedMesh}[]}>}).pools.get('excavator')!;
-    const bucket=pool.parts[2].mesh, matrix=new THREE.Matrix4();
-    props.animate(0);bucket.getMatrixAt(0,matrix);const start=new THREE.Vector3().setFromMatrixPosition(matrix);
+    const bucket=pool.parts[3].mesh, soil=pool.parts[4].mesh, matrix=new THREE.Matrix4();
+    props.animate(0);expect(bucket.visible).toBe(false);
+    props.populate(0,0);
+    props.animate(0);expect(bucket.visible).toBe(true);expect(soil.visible).toBe(false);
+    bucket.getMatrixAt(0,matrix);const start=new THREE.Vector3().setFromMatrixPosition(matrix);
     props.animate(2);bucket.getMatrixAt(0,matrix);const end=new THREE.Vector3().setFromMatrixPosition(matrix);
     expect(start.distanceTo(end)).toBeGreaterThan(.04);
+    props.animate(3);expect(soil.visible).toBe(true);
+    props.animate(8);expect(soil.visible).toBe(false);
   });
   it('uses the exact baked snowman pieces for the breakable body', () => {
     const whole=buildScultaProp('snowman')!.body, fragments=scultaSnowmanFragments()!;

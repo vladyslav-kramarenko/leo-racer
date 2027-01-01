@@ -495,6 +495,9 @@ def excavator():
   for z in [-1.45,-.96,-.48,0,.48,.96,1.45]:m.box(s*1.08,.795,z,.83,.06,.12,'#53585a',.015)
  m.box(0,.92,.06,2.18,.36,2.44,DARK,.09)
  m.cyl(0,1.16,.06,.79,.21,'#777c78','z',14)
+ m.ball(-2.6,.20,-3.45,1.15,.50,.90,'#b99568',1)
+ def dig(part):return {'type':'dig','rig':'standalone','part':part}
+ m.select('house',[0,1.16,.06],dig('house'))
  m.hull([(1.23,2.52,-1.18,1.53,.18),(1.94,2.49,-1.10,1.50,.18),(2.19,2.20,-.93,1.35,.18)],YELLOW,True)
  m.box(-.58,2.48,-.47,1.14,1.31,1.24,YELLOW,.11)
  m.box(-.58,2.60,-1.106,1.00,.71,.05,TOY_GLASS,.035)
@@ -505,24 +508,23 @@ def excavator():
  for z in [.49,.76,1.03]:m.box(1.235,1.68,z,.06,.35,.105,'#bc8727',.008)
  m.box(-.58,2.29,-1.12,.70,.10,.05,LIGHT,.018)
  m.box(-.58,2.61,-1.15,.055,.69,.04,DARK,.009)
- # Three linked mechanical pivots, each remains an instanced draw call.
+ # Baked pins are retained; the runtime poses the links with one coherent digging cycle.
  root=[.60,1.90,-.9]; elbow=[.60,4.10,-2.82]; wrist=[.60,2.0,-3.18]
- joints=[{'pivot':root,'amplitude':.13,'speed':.72,'phase':0},
-         {'pivot':elbow,'amplitude':.18,'speed':.72,'phase':1.2},
-         {'pivot':wrist,'amplitude':.23,'speed':.72,'phase':2.1}]
- m.select('boom',root,{'type':'chain','joints':joints[:1]})
+ m.select('boom',root,dig('boom'))
  m.tube([(.60,1.9,-.9),(.60,3.47,-2.0),(.60,4.1,-2.82)],.23,YELLOW)
  m.tube([(.40,1.63,-1.1),(.40,3.20,-1.95)],.10,METAL)
  m.cyl(.60,4.10,-2.82,.21,.60,DARK,'x',12)
- m.select('stick',elbow,{'type':'chain','joints':joints[:2]})
+ m.select('stick',elbow,dig('stick'))
  m.tube([(.60,4.1,-2.82),(.60,2.0,-3.18)],.19,'#edab30')
  m.cyl(.60,2.0,-3.18,.16,.58,DARK,'x',12)
- m.select('bucket',wrist,{'type':'chain','joints':joints})
+ m.select('bucket',wrist,dig('bucket'))
  # Scoop with separately modeled back, floor, cheeks and teeth (no filled cube).
  m.box(.6,1.75,-3.45,1.03,.16,.74,'#69747a',.04)
  m.box(.6,2.10,-3.09,1.03,.61,.14,'#69747a',.035)
  for s in [-1,1]:m.box(.6+s*.46,2.00,-3.44,.12,.42,.72,'#69747a',.035)
  for x in [.23,.47,.71,.95]:m.box(x,1.72,-3.86,.14,.11,.24,'#9ca5a5',.028)
+ m.select('soil',[.6,1.95,-3.48],dig('soil'))
+ m.ball(.6,1.95,-3.48,.43,.25,.32,'#a77947',0)
  return m
 
 def catalog():

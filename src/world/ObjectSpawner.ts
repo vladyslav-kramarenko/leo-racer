@@ -7,6 +7,7 @@ import { trafficImpact, type TrafficMotion, type SnowmanState, snowballPose, SNO
 import { conePose, touchesCone, CONE_FALL_SECONDS, type ConeState, type ConeBus } from './coneContact';
 import { contactShadowGeometry, contactShadowMaterial } from './contactShadow';
 import { circuitPose, type CircuitPose } from './circuitPath';
+import { digPose, digPartMatrix, newDigPose } from './excavation';
 import { buildPropModel, type PartAnim, type PropModel } from './props';
 import { nightPropGeometry } from './nightProps';
 import type { NightPreset, PropKind, PropSpec, PropsPreset } from './presets/types';
@@ -71,6 +72,7 @@ export class ObjectSpawner {
   private readonly sc = new THREE.Vector3();
   private readonly up = new THREE.Vector3(0, 1, 0);
   private readonly circuit: CircuitPose = { x: 0, z: 0, yaw: 0 };
+  private readonly digging = newDigPose();
   private readonly tow: CircuitPose = { x: 0, z: 0, yaw: 0 };
 
   constructor(
@@ -269,17 +271,29 @@ export class ObjectSpawner {
   animate(timeSec: number, dt = 0, bus?: { s: number; d: number }): void {
     for (const pool of this.pools.values()) {
       if (!pool.parts.length) continue;
+      const dig = pool.parts[0]?.anim;
+      let hasDig = false, hasSoil = false;
       for (let idx = 0; idx < pool.active.length; idx++) {
         if (!pool.active[idx]) continue;
         const phase = (idx * 1.618) % 6.283;
         const animal = pool.animals?.[idx];
         if (animal && bus && dt > 0) this.retreatAnimal(pool, idx, animal, bus, dt);
+        if (dig?.type === 'dig') {
+          digPose(dig.rig, timeSec, phase, this.digging);
+          hasDig = true;
+          hasSoil ||= this.digging.load > .001;
+        }
         for (const part of pool.parts) {
           this.partMatrix(part, pool.base[idx], timeSec, phase, animal?.stride ?? 0, animal?.moving ?? 0);
           part.mesh.setMatrixAt(idx, this.m);
         }
       }
-      for (const part of pool.parts) part.mesh.instanceMatrix.needsUpdate = true;
+      for (const part of pool.parts) {
+        if (dig?.type === 'dig') {
+          part.mesh.visible = hasDig && (part.anim.type !== 'dig' || part.anim.part !== 'soil' || hasSoil);
+        }
+        part.mesh.instanceMatrix.needsUpdate = true;
+      }
     }
   }
 
@@ -475,6 +489,9 @@ export class ObjectSpawner {
     let angle = 0;
     let visible = true;
     switch (a.type) {
+      case 'dig':
+        digPartMatrix(a,this.digging,base,part.pivot,this.m,this.m2,this.v);
+        return;
       case 'chain': {
         this.m.copy(base);
         // T(p) R T(-p) for every ancestor, then T(part pivot).

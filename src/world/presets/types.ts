@@ -223,6 +223,8 @@ export interface TrafficPreset {
   /** White/blue BC-inspired patrol SUV in Sea to Sky only. */
   bcPolice?: boolean;
   vehicles: TrafficKind[];
+  /** Optional fog-hidden activation distance and initial pre-render traffic. */
+  distantSpawn?: { range: readonly [number,number]; recycleAhead:number; initialDistances:readonly number[] };
   /** Kinds that come from behind and zoom past the bus here; elsewhere they drive like normal traffic. */
   overtaking?: TrafficKind[];
 }

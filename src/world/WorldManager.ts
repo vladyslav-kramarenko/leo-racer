@@ -18,6 +18,7 @@ import type { HillsPreset, SkylinePreset, SkyPreset, TerrainPreset, WorldPreset 
 import { createRng } from './random';
 import { createMountainRange } from './mountains';
 import { constructionHorizon } from './constructionHorizon';
+import { CONSTRUCTION_VIEW } from './constructionView';
 import { RoadGenerator } from './RoadGenerator';
 import { ConstructionDistrict, districtReserved } from './ConstructionDistrict';
 import { districtCrossingHalfWidth, districtShoulderSide } from './constructionPlan';
@@ -101,6 +102,7 @@ export class WorldManager {
 
     this.sky = createSkyDome(sky, this.scenicHigh || farmHigh);
     this.hills = preset.id === 'construction' ? constructionHorizon() : farmHigh ? farmHills() : createHills(sky.hills, !!highRenderer);
+    if(preset.id==='construction')this.hills.scale.setScalar(CONSTRUCTION_VIEW.horizonScale);
     this.farmDecor = preset.id === 'farm' ? farmSkyDecor(farmHigh) : null;
     if (this.farmDecor) this.group.add(this.farmDecor);
     this.skyline = preset.sky.skyline ? createSkyline(preset.sky.skyline, preset.sky.night?.windowColors) : null;
@@ -117,7 +119,7 @@ export class WorldManager {
     this.group.add(this.sky, this.hills, this.terrain);
 
     const farmBands = farmHigh ? preset.terrain.bands?.flatMap(b => Array.from({length:Math.ceil((b.to-b.from)/3.5)},(_,i)=>({...b,from:b.from+i*3.5,to:Math.min(b.to,b.from+(i+1)*3.5),color:(b.color==='#b58c5c'||b.color==='#a47a56') ? ['#b8a25c','#c4b270'][i%2] : ['#a3b64b','#bac459','#c6bc57'][i%3]}))) : preset.terrain.bands;
-    this.chunks = new ChunkManager(this.road, farmHigh ? {...preset.road,asphalt:'#a97249',asphaltSpeckle:'#c18c5e',shoulder:'#c5a76b'} : preset.road, farmBands, !!highRenderer && !!preset.alpineScenery, preset.id === 'construction' ? districtCrossingHalfWidth : undefined);
+    this.chunks = new ChunkManager(this.road, farmHigh ? {...preset.road,asphalt:'#a97249',asphaltSpeckle:'#c18c5e',shoulder:'#c5a76b'} : preset.road, farmBands, !!highRenderer && !!preset.alpineScenery, preset.id === 'construction' ? districtCrossingHalfWidth : undefined, preset.id === 'construction' ? CONSTRUCTION_VIEW.chunksAhead : undefined);
     if (preset.alpineScenery) this.chunks.group.traverse(object => {
       if (object instanceof THREE.Mesh) object.receiveShadow = true;
     });

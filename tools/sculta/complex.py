@@ -129,15 +129,27 @@ def pipeTrench():
  for x in [3.9,6.1]:
   m.box(x,.38,8.6,.72,.67,3.6,DARK,.22)
   for z in [7.4,8.6,9.8]:m.cyl(x,.38,z,.22,.75,STEEL,'x',10)
+ # Excavator upper carriage and each link have their own shared animation group.
+ def dig(part):return {'type':'dig','rig':'trench','part':part}
+ m.select('house',[5,1.12,8.6],dig('house'))
  m.box(5,1.12,8.6,3,.80,2.5,YELLOW,.17)
  m.box(5.8,2.2,8.6,1.4,1.8,1.7,YELLOW,.14)
  m.box(5.08,2.3,8.6,.05,1.18,1.27,GLASS)
  m.box(5.8,3.17,8.6,1.6,.18,1.9,DARK,.05)
- m.tube([(4.2,1.5,8.6),(2,3.8,8.6),(.2,-.4,8.6)],.22,YELLOW)
+ m.select('boom',[4.2,1.5,8.6],dig('boom'))
+ m.tube([(4.2,1.5,8.6),(2,3.8,8.6)],.22,YELLOW)
  m.tube([(4.2,1.6,8.35),(2.5,3.3,8.35)],.09,METAL)
+ m.cyl(2,3.8,8.6,.19,.48,DARK,'y',10)
+ m.select('stick',[2,3.8,8.6],dig('stick'))
+ m.tube([(2,3.8,8.6),(.2,-.4,8.6)],.18,YELLOW)
+ m.cyl(.2,-.4,8.6,.14,.49,DARK,'y',10)
+ m.select('bucket',[.2,-.4,8.6],dig('bucket'))
  m.box(.2,-.81,8.6,1.27,.15,.94,STEEL,.03);m.box(.67,-.55,8.6,.15,.58,.94,STEEL,.02)
  for z in [8.19,9.01]:m.box(.2,-.56,z,1.17,.54,.13,STEEL,.02)
  for z in [8.25,8.6,8.95]:m.box(-.47,-.79,z,.23,.10,.12,METAL,.02)
+ m.select('soil',[.2,-.56,8.6],dig('soil'))
+ m.ball(.2,-.56,8.6,.43,.25,.36,'#a77947',0)
+ m.select('body')
  for z in [-10,-5,0,5,10]:
   for dz in [-.85,.85]:
    m.box(-3.1,.52,z+dz,.12,1.05,.12,STEEL);m.box(-3.1,.05,z+dz,.55,.1,.4,DARK)

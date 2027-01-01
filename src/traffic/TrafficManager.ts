@@ -45,6 +45,7 @@ export class TrafficManager {
   private readonly bcPoliceMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: false });
   private density: TrafficDensity;
   private nextSpawnIn = 2;
+  private initialSeeded = false;
   private passListener: ((kind: TrafficKind) => void) | null = null;
   private spawnGuard: ((s: number) => boolean) | null = null;
   private contactListener: ((side: number) => void) | null = null;
@@ -142,6 +143,17 @@ export class TrafficManager {
     this.contactListener = listener;
   }
 
+  /** Called prior to the very first rendered frame. This avoids a long empty
+   * road while the first fog-hidden vehicles approach. Never seed mid-drive. */
+  seedInitial(bus:BusState,timeSec:number):void {
+    if(this.initialSeeded)return;this.initialSeeded=true;
+    const settings=this.preset.distantSpawn;if(!settings)return;
+    const max=CONFIG.traffic.density[this.density].max;
+    const count=Math.min(settings.initialDistances.length,Math.ceil(max/2));
+    for(let i=0;i<count;i++)this.spawn(bus,{distance:settings.initialDistances[i],oncoming:i%2===0});
+    for(const v of this.pool)if(v.active)this.pose(v,timeSec);
+  }
+
   update(dt: number, timeSec: number, bus: BusState): void {
     const density = CONFIG.traffic.density[this.density];
     this.nextSpawnIn -= dt;
@@ -218,7 +230,9 @@ export class TrafficManager {
       }
       const behindLimit = v.overtaking && !v.passed ? -100 : -30;
       // Recycle only off-camera, never because of a bump.
-      if (stopAt === undefined && (ds < behindLimit || ds > 280 || (v.age > 120 && Math.abs(ds) > 60))) {
+      const far=this.preset.distantSpawn?.recycleAhead??280;
+      const expired = !this.preset.distantSpawn && v.age > 120 && Math.abs(ds) > 60;
+      if (stopAt === undefined && (ds < behindLimit || ds > far || expired)) {
         this.release(v);
         continue;
       }
@@ -226,7 +240,7 @@ export class TrafficManager {
     }
   }
 
-  private spawn(bus: BusState): void {
+  private spawn(bus: BusState,initial?:{distance:number;oncoming:boolean}): void {
     const v = this.pool.find((p) => !p.active);
     if (!v || !this.preset.vehicles.length) return;
     const kind = this.preset.vehicles[Math.floor(this.rng() * this.preset.vehicles.length)];
@@ -235,10 +249,12 @@ export class TrafficManager {
 
     const cruise = CONFIG.driving.speed * (SPEED_FACTOR[kind] ?? 1);
     const overtaking = this.preset.overtaking?.includes(kind) ?? false;
-    const oncoming = !overtaking && this.rng() < 0.6;
+    const oncoming = !overtaking && (initial?.oncoming ?? this.rng() < 0.6);
     // Overtakers approach from behind in the normal lane before choosing a safe pass.
     const laneD = oncoming ? -CONFIG.lanes.laneOffset : CONFIG.lanes.laneOffset;
-    const s = overtaking ? bus.s - 75 : oncoming ? bus.s + 190 + this.rng() * 30 : bus.s + 130 + this.rng() * 40;
+    const range=this.preset.distantSpawn?.range;
+    const distance=initial?.distance??(range?range[0]+this.rng()*(range[1]-range[0]):oncoming?190+this.rng()*30:130+this.rng()*40);
+    const s=overtaking?bus.s-75:bus.s+distance;
     if (this.spawnGuard && !this.spawnGuard(s)) return;
     // Keep a gap to anything already in that lane.
     if (this.pool.some((o) => o.active && Math.sign(o.laneD) === Math.sign(laneD) && Math.abs(o.s - s) < 25)) return;

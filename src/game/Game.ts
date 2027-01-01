@@ -1,3 +1,4 @@
+import { CONSTRUCTION_VIEW } from '../world/constructionView';
 import { StartLights } from '../ui/StartLights';
 import * as THREE from 'three';
 import type { AudioManager } from '../audio/AudioManager';
@@ -86,6 +87,7 @@ export class Game {
       : CONFIG.shoulderBoundary;
     this.vehicle = new VehicleController(CONFIG.driving, this.boundary);
     this.scenes = new SceneManager(container, preset.alpineScenery === true);
+    if(preset.id==='construction'){this.scenes.camera.far=CONSTRUCTION_VIEW.cameraFar;this.scenes.camera.updateProjectionMatrix();}
     this.world = new WorldManager(preset, this.scenes.scene, this.scenes.renderer.shadowMap.enabled,
       this.scenes.graphicsMode === 'high' ? this.scenes.renderer : undefined);
     this.bus = new Bus();
@@ -147,6 +149,7 @@ export class Game {
     const state = this.vehicle.state;
     this.placeBus();
     this.world.update(state.progress, this.busPosition, this.timeSec, 0, false, state.lateralOffset);
+    this.traffic.seedInitial({s:state.progress,d:state.lateralOffset},this.timeSec);
     this.cameraRig.update(0, state.progress, state.lateralOffset, this.mixedSteer);
     this.loop.start();
   }
