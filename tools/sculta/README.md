@@ -56,3 +56,7 @@ The experimental Construction world uses a fictional, deterministic 20-chunk (80
 Two finished apartment courtyards instead have stone fountains with painted pool surfaces, low planted beds and benches. Each fountain uses one shared, gently animated low-poly water-stream mesh (no particle system or transparent material); a separate landscaped park features a small decorative pond. The playground at the first completed 12-storey building stays intact.
 
 Construction also has a silent distant twin-engine passenger-aircraft flypast, inspired by Lower Mainland airport traffic without claiming a real flight path. A single merged original silhouette follows the existing pooled RoadFlypast path above the tallest buildings, with no collision gameplay, sound, particles or airline markings.
+
+### Construction visual follow-up
+
+The transverse roads now physically clip the main road, grass verge, pavement and curb to the same crossing edges (including on curves) using pooled strip index buffers. The side-street asphalt is at the same elevation as the main road, with no grass or sidewalk intersections. Replaced the solid fountain tubes with a single shared bounded buffer of animated soft water droplets, splash and fading ripple points. The passenger jet now leaves two soft white contrails in world space, fading independently for about 5.3 seconds. The two effects use tiny procedural sprite textures, no external media, collision, or added audio; one point draw call per visible fountain or contrail.

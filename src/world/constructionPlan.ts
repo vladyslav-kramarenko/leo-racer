@@ -27,3 +27,9 @@ export function districtShoulderSide(index:number):-1|1|null {
   if(block[1]==='quarry')return 1;
   return null;
 }
+// Shared physical width of the transverse road and its opening in the
+// main road, verge, sidewalk and curb meshes.
+export const JUNCTION_HALF_WIDTH=4.8;
+export function districtCrossingHalfWidth(index:number):number|undefined {
+  return districtKind(index)==='junction'?JUNCTION_HALF_WIDTH:undefined;
+}

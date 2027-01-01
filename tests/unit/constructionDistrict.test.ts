@@ -40,7 +40,7 @@ describe('construction district',()=>{
   });
   it('reuses animated fountain jets on the two water plazas and hides them on other parcels',()=>{
     const district=new ConstructionDistrict(new RoadGenerator(construction.road.curve),1);
-    const fountain=(district.group.children[0] as THREE.Group).children[2] as THREE.Mesh;
+    const fountain=(district.group.children[0] as THREE.Group).children[2] as THREE.Points;
     const traffic={getDensity:()=>'off',vehicleMotions:[]} as unknown as TrafficManager;
     const geometry=fountain.geometry;
     for(const i of [4,18,24]){
@@ -48,9 +48,12 @@ describe('construction district',()=>{
       expect(fountain.visible).toBe(true);
       expect(fountain.geometry).toBe(geometry);
       expect(fountain.position.x).toBeCloseTo(17.6);
-      const before=fountain.scale.y;
+      const positions=geometry.getAttribute('position');
+      const before=positions.getX(0);
       district.update(.22,{s:0,speed:0},traffic);
-      expect(fountain.scale.y).not.toBe(before);
+      expect(positions.getX(0)).not.toBe(before);
+      expect(positions.count).toBeLessThan(500);
+      expect(fountain.material).toBeInstanceOf(THREE.PointsMaterial);
     }
     for(const i of [1,2,15]){district.assign(0,i);expect(fountain.visible).toBe(false);}
     expect(districtBlock(15)).toEqual(['green','pondPark']);

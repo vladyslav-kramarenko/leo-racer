@@ -3,8 +3,9 @@ import { CONFIG } from '../game/config';
 import type { RoadGenerator } from './RoadGenerator';
 import { box, buildColoredGeometry, cone, cyl, ico, prism, type ColoredPart } from './geometry';
 import type { TrafficManager } from '../traffic/TrafficManager';
+import { FountainWater } from './FountainWater';
 
-import { CONSTRUCTION_BLOCKS, DISTRICT_CYCLE, districtIndex, districtKind, type ConstructionBlock, type ConstructionLot } from './constructionPlan';
+import { CONSTRUCTION_BLOCKS, DISTRICT_CYCLE, JUNCTION_HALF_WIDTH, districtIndex, districtKind, type ConstructionBlock, type ConstructionLot } from './constructionPlan';
 export { districtKind, districtReserved } from './constructionPlan';
 
 const CROSS_SPEED = 8;
@@ -347,16 +348,16 @@ function districtGeometry(block: ConstructionBlock, variant: number): THREE.Buff
   }
 
   if(block==='junction') {
-    // The intersection overlays the main road markings only in the conflict
-    // area. Side road ends behind the neighborhood's distant trees.
-    b(0,.078,0,ROAD_END*2,.064,9.6,'#5a5e66');
+    // Main road and all roadside bands are physically cut to these edges.
+    // The cross street sits at the same elevation as the main road.
+    b(0,.01,0,ROAD_END*2,.02,JUNCTION_HALF_WIDTH*2,'#5a5e66');
     for(const side of [-1,1]) {
-      b(side*34,.078,5.45,52,.064,1.35,WALK);
-      b(side*34,.078,-5.45,52,.064,1.35,WALK);
-      for(let x=15;x<58;x+=6)b(side*x,.115,0,2.2,.011,.12,'#e6c450');
+      b(side*35.05,.031,5.45,49.9,.038,1.3,WALK);
+      b(side*35.05,.031,-5.45,49.9,.038,1.3,WALK);
+      for(let x=15;x<58;x+=6)b(side*x,.027,0,2.2,.009,.12,'#e6c450');
       // Stop bars on the right-hand approach lane, beyond the bus shoulder.
-      b(side*10,.115,-side*2.35,.28,.012,4.3,'#faf8e8');
-      for(let j=0;j<6;j++)b(side*7.75,.117,-3.85+j*1.54,.9,.012,.69,'#f1eee3');
+      b(side*11.0,.028,-side*2.35,.28,.009,4.3,'#faf8e8');
+      for(let j=0;j<6;j++)b(side*9.25,.028,-3.85+j*1.54,1.45,.009,.69,'#f1eee3');
       const x=side*10.35,z=-side*5.25;
       b(x,1.47,z,.12,2.94,.12,'#707e82');
       parts.push({geometry:cyl(.44,.44,.1,8),color:'#f4eee2',position:[x,3.0,z],rotation:[0,0,Math.PI/2]});
@@ -370,27 +371,11 @@ function districtGeometry(block: ConstructionBlock, variant: number): THREE.Buff
   return buildColoredGeometry(parts);
 }
 
-// One shared low-poly stream mesh; animated as a gentle fountain, with no
-// particle system, transparency pass, simulation or per-frame allocation.
-function fountainStreams():THREE.BufferGeometry {
-  const parts:ColoredPart[]=[];
-  for(let i=0;i<6;i++){
-    const a=i*Math.PI/3,points=[];
-    for(let j=0;j<=8;j++){
-      const t=j/8,r=.18+3.35*t;
-      points.push(new THREE.Vector3(Math.cos(a)*r,1.02*(1-t)+2.6*4*t*(1-t)-.19*t,Math.sin(a)*r));
-    }
-    parts.push({geometry:new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),12,.055,5,false),color:'#a5e1e8'});
-  }
-  parts.push({geometry:cyl(.065,.115,2.40,8),color:'#b6edf1',position:[0,1.77,0]});
-  return buildColoredGeometry(parts);
-}
-
 interface DistrictSlot {
   root: THREE.Group;
   scenery: THREE.Mesh;
   car: THREE.Mesh;
-  fountain: THREE.Mesh;
+  fountain: THREE.Points;
   index: number;
   kind: ReturnType<typeof districtKind> | null;
   x: number;
@@ -407,7 +392,7 @@ export class ConstructionDistrict {
   private readonly slots: DistrictSlot[]=[];
   private readonly staticMeshes:THREE.BufferGeometry[]=[];
   private readonly material=new THREE.MeshLambertMaterial({vertexColors:true});
-  private readonly streams=fountainStreams();
+  private readonly water=new FountainWater();
   private waterTime=0;
   constructor(private readonly road: RoadGenerator, slots:number) {
     for(const [i,block] of CONSTRUCTION_BLOCKS.entries()) this.staticMeshes.push(districtGeometry(block,i));
@@ -415,7 +400,7 @@ export class ConstructionDistrict {
       const root=new THREE.Group();
       const scenery=new THREE.Mesh(undefined,this.material);
       const car=new THREE.Mesh(undefined,this.material);
-      const fountain=new THREE.Mesh(this.streams,this.material);
+      const fountain=new THREE.Points(this.water.geometry,this.water.material);
       car.visible=false;fountain.visible=false;root.visible=false;root.add(scenery,car,fountain);this.group.add(root);
       this.slots.push({root,scenery,car,fountain,index:0,kind:null,x:0,direction:1,stage:'approach',timer:0});
     }
@@ -438,11 +423,8 @@ export class ConstructionDistrict {
   }
   update(dt:number,bus:{s:number;speed:number},traffic:TrafficManager):void {
     this.waterTime=(this.waterTime+dt)%1000;
+    if(dt>0&&this.slots.some(v=>v.fountain.visible))this.water.update(this.waterTime);
     for(const v of this.slots) {
-      if(v.fountain.visible){
-        v.fountain.scale.y=1+.07*Math.sin(this.waterTime*3+v.index);
-        v.fountain.rotation.y=.13*Math.sin(this.waterTime*.8+v.index);
-      }
       if(v.kind!=='junction')continue;
       const s=(v.index+.5)*CONFIG.world.chunkLength;
       // Spawn only within the visible approach. The density setting also
@@ -470,7 +452,7 @@ export class ConstructionDistrict {
           v.direction*=-1;v.x=-v.direction*ROAD_END;v.stage='approach';v.car.visible=false;
         }
       }
-      v.car.position.set(v.x,.115,v.direction*2.35);v.car.rotation.y=-v.direction*Math.PI/2;
+      v.car.position.set(v.x,.02,v.direction*2.35);v.car.rotation.y=-v.direction*Math.PI/2;
     }
   }
 }

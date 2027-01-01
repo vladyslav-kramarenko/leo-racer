@@ -19,7 +19,7 @@ import { createRng } from './random';
 import { createMountainRange } from './mountains';
 import { RoadGenerator } from './RoadGenerator';
 import { ConstructionDistrict, districtReserved } from './ConstructionDistrict';
-import { districtShoulderSide } from './constructionPlan';
+import { districtCrossingHalfWidth, districtShoulderSide } from './constructionPlan';
 
 /**
  * Builds a world from a preset: sky, lights, terrain, endless road and props.
@@ -116,7 +116,7 @@ export class WorldManager {
     this.group.add(this.sky, this.hills, this.terrain);
 
     const farmBands = farmHigh ? preset.terrain.bands?.flatMap(b => Array.from({length:Math.ceil((b.to-b.from)/3.5)},(_,i)=>({...b,from:b.from+i*3.5,to:Math.min(b.to,b.from+(i+1)*3.5),color:(b.color==='#b58c5c'||b.color==='#a47a56') ? ['#b8a25c','#c4b270'][i%2] : ['#a3b64b','#bac459','#c6bc57'][i%3]}))) : preset.terrain.bands;
-    this.chunks = new ChunkManager(this.road, farmHigh ? {...preset.road,asphalt:'#a97249',asphaltSpeckle:'#c18c5e',shoulder:'#c5a76b'} : preset.road, farmBands, !!highRenderer && !!preset.alpineScenery);
+    this.chunks = new ChunkManager(this.road, farmHigh ? {...preset.road,asphalt:'#a97249',asphaltSpeckle:'#c18c5e',shoulder:'#c5a76b'} : preset.road, farmBands, !!highRenderer && !!preset.alpineScenery, preset.id === 'construction' ? districtCrossingHalfWidth : undefined);
     if (preset.alpineScenery) this.chunks.group.traverse(object => {
       if (object instanceof THREE.Mesh) object.receiveShadow = true;
     });

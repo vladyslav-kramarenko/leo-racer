@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js';
 import { buildColoredGeometry, cyl, type ColoredPart } from './geometry';
 import { RoadFlypast } from './RoadFlypast';
+import { JetContrail } from './JetContrail';
 import type { RoadGenerator } from './RoadGenerator';
 import type { FlypastPreset } from './presets/types';
 
@@ -28,18 +29,25 @@ export function passengerJetGeometry(): THREE.BufferGeometry {
   return buildColoredGeometry(parts);
 }
 
-/** Silent ambient flypast: no gameplay collision, particles, or extra textures. */
+/** Silent ambient flypast with a bounded, fading contrail. */
 export class PassengerFlypast {
-  readonly group: THREE.Group;
+  readonly group=new THREE.Group();
   private readonly flight: RoadFlypast;
+  private readonly contrail=new JetContrail();
   constructor(road:RoadGenerator,cfg:FlypastPreset,rng:()=>number=Math.random){
     this.flight=new RoadFlypast(road,cfg,{firstDelay:6,duration:18,halfWidth:195,ahead:163,forwardRatio:1},rng);
-    this.group=this.flight.group;
-    this.group.name='construction-passenger-jet';
+    this.group.name='construction-passenger-flypast';
+    this.flight.group.name='construction-passenger-jet';
+    this.group.add(this.flight.group,this.contrail.points);
+    this.group.visible=false;
     // Haze is baked into the palette, so the sky silhouette does not vanish
     // into the short ground-fog distance. The scene still occludes it normally.
-    this.group.add(new THREE.Mesh(passengerJetGeometry(),new THREE.MeshLambertMaterial({vertexColors:true,fog:false,flatShading:true})));
+    this.flight.group.add(new THREE.Mesh(passengerJetGeometry(),new THREE.MeshLambertMaterial({vertexColors:true,fog:false,flatShading:true})));
   }
   isFlying():boolean{return this.flight.isFlying();}
-  update(dt:number,progress:number):void{this.flight.update(dt,progress);}
+  update(dt:number,progress:number):void{
+    this.flight.update(dt,progress);
+    this.contrail.update(dt,this.flight.group);
+    this.group.visible=this.flight.isFlying()||this.contrail.points.visible;
+  }
 }
