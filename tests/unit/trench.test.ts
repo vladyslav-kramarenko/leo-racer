@@ -4,14 +4,15 @@ import { CONFIG } from '../../src/game/config';
 import { ObjectSpawner } from '../../src/world/ObjectSpawner';
 import { getPreset } from '../../src/world/presets';
 import { pipeTrench } from '../../src/world/pipeTrench';
+import { DISTRICT_CYCLE, TRENCH_CHUNK } from '../../src/world/constructionPlan';
 import { RoadGenerator } from '../../src/world/RoadGenerator';
 
 it('opens the terrain only at active excavation sites and closes it on chunk recycling', () => {
   const preset = getPreset('construction');
   const road = new RoadGenerator(preset.road.curve);
   const props = new ObjectSpawner(road, preset.props, 2);
-  props.populate(0, 3);
-  props.populate(1, 11);
+  props.populate(0, TRENCH_CHUNK);
+  props.populate(1, TRENCH_CHUNK+DISTRICT_CYCLE);
   expect(props.groundCutouts.filter((hole) => hole.z > 0)).toHaveLength(2);
   for (const hole of props.groundCutouts) {
     let s = -hole.y;
@@ -23,9 +24,9 @@ it('opens the terrain only at active excavation sites and closes it on chunk rec
     const distance = Math.abs((hole.x - frame.x) * frame.rx + (hole.y - frame.z) * frame.rz);
     expect(distance - hole.z).toBeGreaterThan(CONFIG.road.halfWidth + CONFIG.road.shoulderWidth);
   }
-  props.populate(0, 4);
+  props.populate(0, TRENCH_CHUNK+1);
   expect(props.groundCutouts.filter((hole) => hole.z > 0)).toHaveLength(1);
-  props.populate(1, 12);
+  props.populate(1, TRENCH_CHUNK+DISTRICT_CYCLE+1);
   expect(props.groundCutouts.every((hole) => hole.z === 0)).toBe(true);
 });
 

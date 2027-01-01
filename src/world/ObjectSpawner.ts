@@ -84,6 +84,7 @@ export class ObjectSpawner {
     farmShadows = false,
     private readonly railwayOffset?: number,
     private readonly districtChunk?: (index: number) => boolean,
+    private readonly districtShoulderSide?: (index: number) => -1 | 1 | null,
   ) {
     this.shoulderProp = preset.shoulderProp ?? 'cone';
     const shadowMaterial = this.placementAllowed || farmShadows ? contactShadowMaterial() : null;
@@ -189,7 +190,9 @@ export class ObjectSpawner {
     // A tidy row along the shoulder (cones, fences, street lamps), alternating sides per chunk.
     const rowSide = chunkIndex % 2 === 0 ? 1 : -1;
     const rowDistance = this.preset.shoulderDistance ?? -1.6;
-    for (const side of this.districtChunk?.(chunkIndex) ? [] : this.preset.shoulderBothSides ? [-1, 1] : [rowSide]) {
+    const siteSide = this.districtShoulderSide?.(chunkIndex);
+    const sides = this.districtShoulderSide ? (siteSide == null ? [] : [siteSide]) : this.districtChunk?.(chunkIndex) ? [] : this.preset.shoulderBothSides ? [-1, 1] : [rowSide];
+    for (const side of sides) {
       for (let i = 0; i < this.preset.shoulderCones; i++) {
         const s = s0 + ((i + 0.5) / this.preset.shoulderCones) * L;
         const yaw = this.shoulderProp === 'cone' ? rng() * Math.PI : this.yawFor('road', s, side, rng);

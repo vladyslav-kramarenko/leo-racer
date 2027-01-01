@@ -9,6 +9,7 @@ import { Snowfall } from './Snowfall';
 import { NatureWeather } from './NatureWeather';
 import { SantaSleigh } from './SantaSleigh';
 import { CropDuster } from './CropDuster';
+import { PassengerFlypast } from './PassengerFlypast';
 import { NightLighting } from './NightLighting';
 import { applyGroundCutouts } from './groundCutouts';
 import { box, buildColoredGeometry, cone, makeCanvas, rbox } from './geometry';
@@ -18,6 +19,7 @@ import { createRng } from './random';
 import { createMountainRange } from './mountains';
 import { RoadGenerator } from './RoadGenerator';
 import { ConstructionDistrict, districtReserved } from './ConstructionDistrict';
+import { districtShoulderSide } from './constructionPlan';
 
 /**
  * Builds a world from a preset: sky, lights, terrain, endless road and props.
@@ -45,6 +47,7 @@ export class WorldManager {
   private readonly rainTint = new THREE.Color('#b9c3ce');
   readonly santaSleigh: SantaSleigh | null;
   readonly cropDuster: CropDuster | null;
+  readonly passengerFlypast: PassengerFlypast | null;
   private readonly sun: THREE.DirectionalLight;
   private readonly terrainTile = 24;
   private readonly skyStyle: SkyPreset;
@@ -126,7 +129,8 @@ export class WorldManager {
       items: preset.props.items.map(item => item.kind === 'flowers' ? { ...item, weight: 7, maxPerChunk: 5 } : item) } : preset.props;
     this.props = new ObjectSpawner(this.road, props, this.chunks.poolSize, preset.sky.night,
       this.alpine ? alpinePropClear : undefined, this.alpine ? alpineGroundHeight : undefined, !!highRenderer, farmHigh, preset.freightRailway?.offset,
-      preset.id === 'construction' ? districtReserved : undefined);
+      preset.id === 'construction' ? districtReserved : undefined,
+      preset.id === 'construction' ? districtShoulderSide : undefined);
     applyGroundCutouts(this.terrain.material as THREE.MeshLambertMaterial, this.props.groundCutouts, this.props.groundCutoutRotations);
     this.chunks.onChunkAssigned((slot, index) => this.props.populate(slot, index));
     this.nightLighting = preset.sky.night ? new NightLighting(this.road, preset.props, preset.sky.night, this.chunks.poolSize) : null;
@@ -162,6 +166,8 @@ export class WorldManager {
     if (this.santaSleigh) this.group.add(this.santaSleigh.group);
     this.cropDuster = preset.cropDuster ? new CropDuster(this.road, preset.cropDuster) : null;
     if (this.cropDuster) this.group.add(this.cropDuster.group);
+    this.passengerFlypast = preset.passengerFlypast ? new PassengerFlypast(this.road, preset.passengerFlypast) : null;
+    if (this.passengerFlypast) this.group.add(this.passengerFlypast.group);
     this.group.add(this.chunks.group, this.props.group);
     scene.add(this.group);
   }
@@ -189,6 +195,7 @@ export class WorldManager {
     }
     this.santaSleigh?.update(dt, progress);
     this.cropDuster?.update(dt, progress);
+    this.passengerFlypast?.update(dt, progress);
     this.nightLighting?.update(progress, focus);
 
     // Terrain follows the vehicle while its texture stays fixed in world space.

@@ -293,6 +293,7 @@ export interface WorldPreset {
   alpineScenery?: boolean;
   santaSleigh?: FlypastPreset;
   cropDuster?: FlypastPreset;
+  passengerFlypast?: FlypastPreset;
   audio: AudioPreset;
 }
 
